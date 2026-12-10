@@ -69,27 +69,39 @@ async function pageHome() {
     ['/live', I.live, 'مباشر', d.liveNow.length ? `${nf.format(d.liveNow.length)} يبثون الحين` : 'منو يبث في ميستري الحين'],
     ['/news', I.news, 'الأخبار', 'وش صار في المدينة اليوم'],
   ];
+  const top5 = d.board.today.slice(0, 5);
   view.innerHTML = `
   <section class="hero"><div class="ph"></div><div class="wrap">
     <span class="kicker">البلدة الغامضة</span>
     <h1>كل شي عن <em>ميستري تاون</em></h1>
-    <p>موسوعة السيرفر، تحدّي يومي، البث المباشر، وأخبار المدينة — من مقاطع ميستري بس.</p>
-    <div class="stats">
-      <div><b>${nf.format(d.stats.clips)}</b><span>مقطع مؤكد</span></div>
+    <p>موسوعة، تحدّي، بث مباشر، وأخبار — من مقاطع ميستري بس.</p>
+  </div></section>
+  <div class="wrap">
+    <div class="statbar">
+      <div><b>${nf.format(d.stats.clips)}</b><span>مقطع</span></div>
       <div><b>${nf.format(d.stats.channels)}</b><span>قناة</span></div>
       <div><b>${nc.format(d.stats.views)}</b><span>مشاهدة</span></div>
     </div>
-  </div></section>
-  <div class="wrap">
-    <div class="doors">${doors.map(([h, ic, t, p]) => `<a class="door" href="${h}" data-go><span class="ic">${ic}</span><h3>${t}</h3><p>${p}</p></a>`).join('')}</div>
-    <section class="sec">${d.liveNow.length
-      ? head('يبثون الحين في ميستري', '', ['/live', 'كل البثوث']) + `<div class="row">${d.liveNow.map(v => card(v, { live: true })).join('')}</div>`
-      : head('آخر البثوث', 'ما في أحد يبث الحين، هذي آخر البثوث الكاملة', ['/live', 'مباشر']) + `<div class="row">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div>`}
-    </section>
-    <section class="sec">${head('آخر الأخبار', '', ['/news', 'كل الأخبار'])}<div class="home-news">${d.news.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div></section>
-    <section class="sec">${head('تحدّي اليوم', 'عشر أسئلة عن ميستري تاون — شوف ترتيبك بين اللاعبين', ['/quiz', 'العب الحين'])}
-      ${boardHtml(d.board)}</section>
-    <section class="sec">${head('أشهر الشخصيات', '', ['/wiki', 'الموسوعة كاملة'])}<div class="ents">${d.characters.slice(0, 6).map(ent).join('')}</div></section>
+    <nav class="doors">${doors.map(([h, ic, t, p]) => `<a class="door" href="${h}" data-go><span class="ic">${ic}</span><span><b>${t}</b><small>${p}</small></span></a>`).join('')}</nav>
+    <div class="home">
+      <div class="hmain">
+        <section class="box o1">${d.liveNow.length
+          ? head('<i class="ldot"></i>يبثون الحين', '', ['/live', 'الكل']) + `<div class="row">${d.liveNow.map(v => card(v, { live: true })).join('')}</div>`
+          : head('آخر البثوث', 'ما في أحد يبث الحين', ['/live', 'الكل']) + `<div class="row">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div>`}
+        </section>
+        <section class="box o3">${head('آخر الأخبار', '', ['/news', 'الكل'])}<div class="nlist">${d.news.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div></section>
+      </div>
+      <aside class="hside">
+        <section class="box qbox o2">
+          ${head('تحدّي اليوم', '١٠ أسئلة عن ميستري')}
+          ${top5.length ? `<ol class="mini">${top5.map((e, i) => `<li><i>${i + 1}</i>${esc(e.name)}<b>${nf.format(e.score)}</b></li>`).join('')}</ol>` : '<p class="hint">ما أحد لعب اليوم — كن الأول!</p>'}
+          <a class="btn wide" href="/quiz" data-go>العب الحين</a>
+        </section>
+        <section class="box o4">${head('أشهر الشخصيات', '', ['/wiki', 'الموسوعة'])}
+          <div class="plist">${d.characters.slice(0, 6).map(c => `<a href="/wiki/${esc(c.id)}" data-go><img src="${esc(thumbOk(c.thumb))}" alt="" loading="lazy"><span><b>${esc(c.name)}</b><small>${nf.format(c.count)} مقطع</small></span></a>`).join('')}</div>
+        </section>
+      </aside>
+    </div>
   </div>`;
 }
 
