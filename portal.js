@@ -13,6 +13,7 @@ module.exports = function portal(ctx) {
   db.settings.approved ??= [];
 
   const AR = /[؀-ۿ]{2,}/;
+  const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b/i;
   const MT_WORD = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)/i;
   const TZ = 'Asia/Dubai';
   const dayOf = d => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ });
@@ -34,12 +35,14 @@ module.exports = function portal(ctx) {
     const set = new Set([...(db.settings.channels || []).map(c => c.id), ...(db.settings.approved || [])]);
     for (const [id, c] of Object.entries(st)) if (c.s >= 3 && (MT_NAME.test(c.name) || c.s / c.n >= 0.33)) set.add(id);
     for (const id of db.settings.unapproved || []) set.delete(id);
+    for (const id of db.settings.gtaChannels || []) set.delete(id);
     apCache = set; apAt = Date.now();
     return set;
   }
   function verified(v, ap = approved()) {
     if (!v || v.hidden || v.dup) return false;
     if ((db.settings.banned || []).includes(v.channelId)) return false;
+    if ((db.settings.gtaChannels || []).includes(v.channelId)) return GTA.test(v.title || '');
     if (strongIn(v.title || '')) return true;
     if (/mystery\s*town|mysterytown/i.test(v.title || '') && AR.test((v.title || '') + ' ' + (v.desc || ''))) return true;
     return ap.has(v.channelId) && AR.test(v.title || '');

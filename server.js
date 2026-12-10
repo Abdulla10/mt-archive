@@ -51,6 +51,10 @@ db.hall ??= [];
 db.live ??= { at: null, items: [] };
 db.events ??= [];
 db.characters ??= DEFAULT_CHARS;
+// ستريمرز ميستري الكبار: قنواتهم فيها محتوى ثاني، فناخذ منها بس مقاطع القراند (حتى لو العنوان ما يذكر ميستري)
+db.settings.gtaHandles ??= ['@SHoNgxxBoNg'];
+db.settings.gtaChannels ??= ['UCqKHQ4M9Y2TEGT6iAn6Y_Vw'];
+if (!db.state.forefill) db.state.backfillDone = false; // نبدأ نجمع من ٢٠١٩ للأمام
 db.likes ??= {};
 db.likeKeys ??= {};
 db.avatars ??= {};
@@ -98,11 +102,15 @@ function trustedChannels() {
   for (const v of Object.values(db.videos)) if (!v.dup && strongIn(v.title || '')) n[v.channelId] = (n[v.channelId] || 0) + 1;
   const set = new Set(Object.keys(n).filter(k => n[k] >= 3));
   for (const c of db.settings.channels || []) set.add(c.id);
+  for (const id of db.settings.gtaChannels || []) set.delete(id);
   trustCache = set; trustAt = Date.now();
   return set;
 }
+const GTA_WORDS = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b/i;
+const isGtaChannel = id => (db.settings.gtaChannels || []).includes(id);
 function isMT({ title = '', desc = '', tags = '', channelId = '', channelTitle = '' }) {
   if ((db.settings.banned || []).includes(channelId)) return false;
+  if (isGtaChannel(channelId)) return GTA_WORDS.test(title) && !REJECT_RE.test(title);
   const all = `${title} ${desc} ${tags} ${channelTitle}`;
   if (REJECT_RE.test(all) || FOREIGN_RE.test(all)) return false;
   const arTitle = AR_RE.test(title);
@@ -216,6 +224,25 @@ async function resolveSeeds() {
   }
 }
 
+// قنوات الستريمرز الكبار (مثل شونق): نجيب رقم القناة ونسحب كل مقاطعها، والفلتر ياخذ القراند بس
+async function resolveGta() {
+  const hs = db.settings.gtaHandles || [];
+  while (hs.length && quotaLeft() > 10) {
+    const h = hs.shift();
+    try {
+      const r = await yt('channels', { part: 'snippet', forHandle: h }, 1);
+      const c = r.items?.[0];
+      if (c && !db.settings.gtaChannels.includes(c.id)) db.settings.gtaChannels.push(c.id);
+    } catch (e) { log('ما قدرنا نضيف ' + h + ': ' + e.message); }
+  }
+  for (const id of db.settings.gtaChannels) {
+    if (db.settings.channels.some(c => c.id === id)) continue;
+    const v = Object.values(db.videos).find(x => x.channelId === id);
+    db.settings.channels.push({ id, title: v ? v.channelTitle : id, uploads: 'UU' + id.slice(2), done: false, gta: true });
+  }
+  save();
+}
+
 // القنوات اللي الموقع اعتمدها تلقائي لميستري: نسحب كل مقاطعها القديمة والجديدة
 function addTrustedChannels() {
   let n = 0;
@@ -256,17 +283,23 @@ async function backfill() {
   if (db.state.backfillDone) return 0;
   const terms = db.settings.terms.slice(0, 3);
   let bf = db.state.backfill || { end: new Date().toISOString(), term: 0, token: '' };
-  let added = 0;
-  while (quotaLeft() > 3500) { // نخلي حصة لجمع الجديد والبث المباشر باقي اليوم
-    const end = new Date(bf.end);
-    if (end <= new Date(BACKFILL_FROM)) { db.state.backfillDone = true; log('خلص جمع المقاطع القديمة كلها'); break; }
-    const start = new Date(end); start.setMonth(start.getMonth() - 1);
-    const { ids, next } = await searchIds(terms[bf.term], { publishedBefore: end.toISOString(), publishedAfter: start.toISOString(), pageToken: bf.token });
+  // مؤشر ثاني يبدأ من أول السيرفر (يوليو ٢٠١٩) ويمشي للأمام، عشان السنين القديمة تتعبى بسرعة
+  let ff = db.state.forefill || { start: '2019-07-01T00:00:00Z', term: 0, token: '' };
+  let added = 0, turn = 0;
+  while (quotaLeft() > 2500) { // نخلي حصة لجمع الجديد والبث المباشر
+    if (new Date(ff.start) >= new Date(bf.end)) { db.state.backfillDone = true; log('خلص جمع المقاطع القديمة كلها من ٢٠١٩ لين اليوم'); break; }
+    const old = turn++ % 3 !== 2; // مرتين للقديم ومرة للأحدث
+    const cur = old ? ff : bf;
+    let a, b;
+    if (old) { a = new Date(cur.start); b = new Date(a); b.setMonth(b.getMonth() + 1); }
+    else { b = new Date(cur.end); a = new Date(b); a.setMonth(a.getMonth() - 1); }
+    const { ids, next } = await searchIds(terms[cur.term], { publishedBefore: b.toISOString(), publishedAfter: a.toISOString(), pageToken: cur.token });
     added += await storeIds(ids, 'archive');
-    if (next && ids.length === 50) bf.token = next;
-    else if (bf.term + 1 < terms.length) { bf.term++; bf.token = ''; }
-    else bf = { end: start.toISOString(), term: 0, token: '' };
-    db.state.backfill = bf; save();
+    if (next && ids.length >= 45) cur.token = next;
+    else if (cur.term + 1 < terms.length) { cur.term++; cur.token = ''; }
+    else if (old) ff = { start: b.toISOString(), term: 0, token: '' };
+    else bf = { end: a.toISOString(), term: 0, token: '' };
+    db.state.backfill = bf; db.state.forefill = ff; save();
   }
   return added;
 }
@@ -344,6 +377,7 @@ async function runFetch(reason) {
   let added = 0;
   try {
     await resolveSeeds();
+    await resolveGta();
     addTrustedChannels();
     added += await fetchNew();
     added += await fetchChannels();
