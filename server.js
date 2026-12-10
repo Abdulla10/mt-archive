@@ -84,11 +84,41 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/
 function quotaLeft() { if (db.quota.day !== today()) db.quota = { day: today(), used: 0 }; return DAILY_BUDGET - db.quota.used; }
 function matchRe() { try { return new RegExp(db.settings.match, 'i'); } catch { return new RegExp(DEFAULT_MATCH, 'i'); } }
 if (db.settings.match === OLD_MATCH) db.settings.match = DEFAULT_MATCH;
-// هل المقطع فعلاً عن سيرفر ميستري تاون؟
-function isMT(text) {
-  if (REJECT_RE.test(text) || FOREIGN_RE.test(text)) return false;
-  if (matchRe().test(text)) return true;
-  return WEAK_RE.test(text) && CONTEXT_RE.test(text);
+// هل المقطع فعلاً عن سيرفر ميستري تاون؟ (فلتر صارم)
+// الدليل لازم يكون في العنوان أو الوصف — الهاشتاقات المخفية واسم القناة وحدهم ما يكفون
+const AR_RE = /[\u0600-\u06FF]{2,}/;
+const MT_TITLE_RE = /mystery\s*town|mysterytown/i;
+const GTA_RE = /gta|fivem|five\s*m|قراند|جراند|roleplay|\brp\b/i;
+const MT_CHANNEL_RE = /(^|[^a-z])mt([^a-z]|$)|ميستري|مستري|mystery\s*(town|clips)/i;
+function strongIn(t) { return matchRe().test(t); }
+let trustCache = null, trustAt = 0;
+function trustedChannels() {
+  if (trustCache && Date.now() - trustAt < 60000) return trustCache;
+  const n = {};
+  for (const v of Object.values(db.videos)) if (!v.dup && strongIn(v.title || '')) n[v.channelId] = (n[v.channelId] || 0) + 1;
+  const set = new Set(Object.keys(n).filter(k => n[k] >= 3));
+  for (const c of db.settings.channels || []) set.add(c.id);
+  trustCache = set; trustAt = Date.now();
+  return set;
+}
+function isMT({ title = '', desc = '', tags = '', channelId = '', channelTitle = '' }) {
+  if ((db.settings.banned || []).includes(channelId)) return false;
+  const all = `${title} ${desc} ${tags} ${channelTitle}`;
+  if (REJECT_RE.test(all) || FOREIGN_RE.test(all)) return false;
+  const arTitle = AR_RE.test(title);
+  // 1) العنوان نفسه فيه ميستري/مستري/MTRP
+  if (strongIn(title)) return true;
+  // 2) العنوان فيه Mystery Town ومعه سياق قراند أو كلام عربي
+  if (MT_TITLE_RE.test(title) && (GTA_RE.test(title + ' ' + desc) || AR_RE.test(title + ' ' + desc))) return true;
+  // من هني وطالع: لازم العنوان يكون عربي (الإنجليزي والإيموجي بس يترفض)
+  if (!arTitle) return false;
+  // 3) عنوان عربي والوصف يذكر ميستري تاون
+  if (strongIn(desc)) return true;
+  // 4) عنوان عربي فيه MT/ام تي ومعه سياق قراند/سيرفر
+  if (WEAK_RE.test(title) && CONTEXT_RE.test(title + ' ' + desc)) return true;
+  // 5) قناة معروفة إنها لميستري (متابَعة، أو اسمها فيه MT، أو عندها 3 مقاطع مؤكدة)
+  if (trustedChannels().has(channelId) || MT_CHANNEL_RE.test(channelTitle)) return true;
+  return false;
 }
 // تنظيف العنوان: يشيل الهاشتاقات والحروف المكررة الطويلة
 function cleanTitle(t) {
@@ -134,7 +164,7 @@ async function storeIds(ids, source, { force = false } = {}) {
       if (v.status && v.status.embeddable === false) continue; // ما يشتغل داخل المواقع
       const sn = v.snippet || {};
       const title = decode(sn.title), desc = decode(sn.description || '');
-      if (!force && !isMT(title + ' ' + desc + ' ' + (sn.tags || []).join(' ') + ' ' + (sn.channelTitle || ''))) continue; // مو له علاقة بـ MT
+      if (!force && !isMT({ title, desc, tags: (sn.tags || []).join(' '), channelId: sn.channelId, channelTitle: decode(sn.channelTitle || '') })) continue; // مو له علاقة بـ MT
       const old = db.videos[v.id] || {};
       const th = sn.thumbnails || {};
       db.videos[v.id] = {
@@ -247,8 +277,8 @@ async function fetchAvatars() {
 function purge() {
   let n = 0;
   for (const [id, v] of Object.entries(db.videos)) {
-    if (v.source === 'manual' || v.pinned) continue;
-    if (!isMT(v.title + ' ' + v.desc + ' ' + v.channelTitle)) { delete db.videos[id]; n++; }
+    if (v.source === 'manual' || v.pinned || (v.hidden && !v.dup)) continue; // اللي خفيته بيدك يظل مخفي وما يرجع
+    if (!isMT(v)) { delete db.videos[id]; n++; }
   }
   if (n) { log(`تنظيف: انشال ${n} مقطع ما له علاقة بميستري تاون`); save(); }
 }
@@ -409,7 +439,7 @@ async function checkLive() {
     const r = await yt('search', { part: 'snippet', type: 'video', eventType: 'live', q: 'ميستري تاون|مستري تاون|MTRP', maxResults: 25, relevanceLanguage: 'ar' }, 100);
     db.live = {
       at: new Date().toISOString(),
-      items: (r.items || []).filter(i => i.id?.videoId && isMT(decode(i.snippet?.title) + ' ' + decode(i.snippet?.description) + ' ' + decode(i.snippet?.channelTitle)))
+      items: (r.items || []).filter(i => i.id?.videoId && isMT({ title: decode(i.snippet?.title), desc: decode(i.snippet?.description), channelId: i.snippet?.channelId, channelTitle: decode(i.snippet?.channelTitle) }))
         .map(i => ({ id: i.id.videoId, title: cleanTitle(decode(i.snippet.title)), channelId: i.snippet.channelId, channelTitle: decode(i.snippet.channelTitle), thumb: (i.snippet.thumbnails?.high || i.snippet.thumbnails?.medium || {}).url || '' }))
         .slice(0, 12),
     };
@@ -694,6 +724,13 @@ const server = http.createServer(async (req, res) => {
         if ('pinned' in body) v.pinned = !!body.pinned;
         if (typeof body.title === 'string' && body.title.trim()) v.title = body.title.trim().slice(0, 200);
         save(); bust(); return send(res, 200, v);
+      }
+      if (route === 'ban-channel' && req.method === 'POST') {
+        const cid = String(body.channelId || ''); if (!/^UC[\w-]{22}$/.test(cid)) return send(res, 400, { error: 'قناة غلط' });
+        db.settings.banned = [...new Set([...(db.settings.banned || []), cid])];
+        db.settings.channels = (db.settings.channels || []).filter(c => c.id !== cid);
+        let n = 0; for (const [id, v] of Object.entries(db.videos)) if (v.channelId === cid && !v.pinned) { delete db.videos[id]; n++; }
+        trustCache = null; save(); bust(); log(`حظر قناة: انشال ${n} مقطع`); return send(res, 200, { ok: true, removed: n });
       }
       if (route === 'add' && req.method === 'POST') {
         const id = videoIdFrom(body.url);

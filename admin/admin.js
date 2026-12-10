@@ -101,12 +101,13 @@ async function loadVids(append) {
   if (!append) V.offset = 0;
   const r = await api('videos?' + new URLSearchParams({ show: V.show, q: V.q, offset: V.offset, limit: 30 }));
   if (n !== vn) return;
-  const html = r.items.map(v => `<div class="vi" data-id="${esc(v.id)}">
+  const html = r.items.map(v => `<div class="vi" data-id="${esc(v.id)}" data-ch="${esc(v.channelId)}" data-cht="${esc(v.channelTitle)}">
     <img src="${/^https:\/\/i\.ytimg\.com\//.test(v.thumb) ? esc(v.thumb) : ''}" alt="" loading="lazy">
     <div><h3>${v.dup ? '<span class="dupt">مكرر</span> ' : ''}${esc(v.title)}</h3><p>${esc(v.channelTitle)} · ${esc(new Date(v.publishedAt).toLocaleDateString('ar-u-nu-latn'))} · ${nc.format(v.views)} مشاهدة</p>
     <div class="vbtns">
       <button data-act="pin" class="${v.pinned ? 'on' : ''}">${v.pinned ? '★ حدث كبير' : '☆ حدث كبير'}</button>
       <button data-act="hide">${v.hidden ? 'إظهار' : 'إخفاء'}</button>
+      <button data-act="ban" class="ban">حظر القناة</button>
       <a href="/v/${esc(v.id)}" target="_blank">شوفه في الموقع</a>
     </div></div></div>`).join('');
   if (append) $('vlist').insertAdjacentHTML('beforeend', html);
@@ -123,6 +124,11 @@ $('vlist').onclick = async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const row = b.closest('.vi'), id = row.dataset.id;
   try {
+    if (b.dataset.act === 'ban') {
+      if (!confirm(`تحظر قناة «${row.dataset.cht}»؟ كل مقاطعها بتنشال وما بتنضاف مرة ثانية.`)) return;
+      const r = await api('ban-channel', { channelId: row.dataset.ch });
+      toast(`انحظرت القناة وانشال ${r.removed} مقطع`); loadVids(); loadStatus(); return;
+    }
     if (b.dataset.act === 'pin') { const on = !b.classList.contains('on'); await api('video/' + id, { pinned: on }); b.classList.toggle('on', on); b.textContent = on ? '★ حدث كبير' : '☆ حدث كبير'; toast(on ? 'صار حدث كبير' : 'انشال من الأحداث الكبيرة'); }
     else { await api('video/' + id, { hidden: V.show !== 'hidden' }); row.remove(); toast(V.show === 'hidden' ? 'رجع ظاهر' : 'انخفى من الموقع'); }
     loadStatus();
