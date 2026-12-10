@@ -258,7 +258,7 @@ start();
 let P = null;
 async function loadPortal() {
   try { P = await api('portal'); } catch { return; }
-  $('apList').innerHTML = P.approved.map(c => `<li><span>${esc(c.title)}</span>${c.fixed ? '<small class="sub">قناة ستريمر</small>' : `<button class="mini" data-ap="${esc(c.id)}" data-on="0">إلغاء</button>`}</li>`).join('') || '<li class="sub">ما في</li>';
+  $('apList').innerHTML = P.approved.map(c => `<li><span>${esc(c.title)}</span>${c.fixed ? '<small class="sub">قناة ستريمر</small>' : `<span>${c.auto ? '<small class="sub">تلقائي</small>' : ''}<button class="mini" data-ap="${esc(c.id)}" data-on="0">إلغاء</button></span>`}</li>`).join('') || '<li class="sub">ما في</li>';
   $('cdList').innerHTML = P.candidates.map(c => `<li><span>${esc(c.title)} <small class="sub">(${nf.format(c.n)} مقطع)</small><span class="smp">${esc(c.sample)}</span></span><button class="mini" data-ap="${esc(c.id)}" data-on="1">اعتماد</button></li>`).join('') || '<li class="sub">ما في</li>';
   $('nwList').innerHTML = P.news.map(n => `<li><span>${esc(n.title)}</span><span><button class="mini" data-nwe="${esc(n.id)}">تعديل</button><button class="mini" data-nwd="${esc(n.id)}">حذف</button></span></li>`).join('');
   $('qzList').innerHTML = P.quiz.map(q => `<li><span>${esc(q.q)}<span class="smp">✓ ${esc(q.opts[q.a])}</span></span><button class="mini" data-qzd="${esc(q.id)}">حذف</button></li>`).join('');

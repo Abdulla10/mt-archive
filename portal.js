@@ -19,7 +19,24 @@ module.exports = function portal(ctx) {
   const today = () => dayOf(Date.now());
 
   // ---------- المقاطع المؤكدة ----------
-  const approved = () => new Set([...(db.settings.channels || []).map(c => c.id), ...(db.settings.approved || [])]);
+  // القنوات المعتمدة تلقائياً: قناة عندها ٣ مقاطع أو أكثر عناوينها تذكر ميستري، واسمها فيه MT/ميستري
+  // أو ثلث مقاطعها على الأقل تذكر ميستري صراحة
+  const MT_NAME = /(^|[^a-z])mt([^a-z]|$)|ميستري|مستري|mystery/i;
+  let apCache = null, apAt = 0;
+  function approved() {
+    if (apCache && Date.now() - apAt < 60e3) return apCache;
+    const st = {};
+    for (const v of Object.values(db.videos)) {
+      if (v.dup) continue;
+      const c = st[v.channelId] ||= { n: 0, s: 0, name: v.channelTitle || '' };
+      c.n++; if (strongIn(v.title || '')) c.s++;
+    }
+    const set = new Set([...(db.settings.channels || []).map(c => c.id), ...(db.settings.approved || [])]);
+    for (const [id, c] of Object.entries(st)) if (c.s >= 3 && (MT_NAME.test(c.name) || c.s / c.n >= 0.33)) set.add(id);
+    for (const id of db.settings.unapproved || []) set.delete(id);
+    apCache = set; apAt = Date.now();
+    return set;
+  }
   function verified(v, ap = approved()) {
     if (!v || v.hidden || v.dup) return false;
     if ((db.settings.banned || []).includes(v.channelId)) return false;
@@ -35,7 +52,7 @@ module.exports = function portal(ctx) {
     vAt = Date.now();
     return vCache;
   }
-  const bust = () => { vCache = null; };
+  const bust = () => { vCache = null; apCache = null; };
   const norm = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
   const mentions = (v, ent) => { const t = norm(v.title); return ent.aliases.some(a => a && t.includes(norm(a))); };
   const pv = v => { const o = publicVideo(v); delete o.desc; return o; };
@@ -86,9 +103,28 @@ module.exports = function portal(ctx) {
     const others = [...(db.characters || []), ...(db.factions || [])].filter(o => o.id !== id)
       .map(o => ({ id: o.id, name: o.name, n: vids.filter(v => mentions(v, o)).length })).filter(o => o.n >= 2)
       .sort((a, b) => b.n - a.n).slice(0, 6);
+    if (!e.bio && vids.length) e.bio = autoBio(e, vids, chans, others);
     return { ...e, top: [...vids].sort(byViews).slice(0, 12).map(pv), latest: [...vids].sort(byNew).slice(0, 12).map(pv),
       channels: Object.entries(chans).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name, n })), related: others };
   }
+  function autoBio(e, vids, chans, others) {
+    const fac = e.kind === 'fac';
+    const top = [...vids].sort(byViews)[0];
+    const ch = Object.entries(chans).sort((a, b) => b[1] - a[1])[0];
+    const recent = vids.filter(v => Date.now() - new Date(v.publishedAt) < 30 * 864e5).length;
+    const lines = [
+      `${fac ? '' : ''}${e.name} ${fac ? 'من الجهات' : 'من الشخصيات'} اللي تنذكر في مقاطع ميستري تاون، وظهر${fac ? 'ت' : ''} في ${nfmt(vids.length)} مقطع بمجموع ${nfmt(e.views)} مشاهدة.`,
+      e.firstSeen ? `أول مقطع عن${fac ? 'ها' : 'ه'} في الأرشيف كان بتاريخ ${dfmt(e.firstSeen)}، وأكثر سنة انذكر${fac ? 'ت' : ''} فيها كانت ${e.topYear}.` : '',
+      top ? `أكثر مقطع انتشر عن${fac ? 'ها' : 'ه'}: «${cleanTitle(top.title)}» بـ ${nfmt(top.views)} مشاهدة.` : '',
+      ch ? `أكثر قناة تنزّل عن${fac ? 'ها' : 'ه'}: ${ch[0]}.` : '',
+      others.length ? `يتكرر اسم${fac ? 'ها' : 'ه'} كثير مع: ${others.slice(0, 3).map(o => o.name).join('، ')}.` : '',
+      recent ? `آخر ٣٠ يوم: ${nfmt(recent)} مقطع جديد.` : '',
+    ];
+    return lines.filter(Boolean).join('\n');
+  }
+  const nfmt = n => new Intl.NumberFormat('ar-u-nu-latn').format(n);
+  const dfmt = d => new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TZ }).format(new Date(d));
+
   function yearPage(y) {
     const vids = V().filter(v => v.publishedAt.startsWith(y));
     if (!vids.length) return null;
@@ -123,12 +159,37 @@ module.exports = function portal(ctx) {
     }
     return out;
   }
+  // ملخص كل أسبوع (من السبت للجمعة): أقوى مقطع، أكثر شخصية انذكرت، أنشط قناة
+  function weeklies(n = 6) {
+    const out = [];
+    const now = new Date();
+    const dow = (now.getUTCDay() + 1) % 7; // السبت = 0
+    for (let w = 1; w <= n; w++) {
+      const end = new Date(now.getTime() - (dow + (w - 1) * 7) * 864e5); const start = new Date(end.getTime() - 7 * 864e5);
+      const s0 = dayOf(start), e0 = dayOf(end);
+      const vids = V().filter(v => { const d = dayOf(v.publishedAt); return d >= s0 && d < e0; });
+      if (vids.length < 5) continue;
+      const top = [...vids].sort(byViews).slice(0, 4);
+      const chars = (db.characters || []).map(c => ({ c, n: vids.filter(v => mentions(v, c)).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
+      const ch = {}; for (const v of vids) ch[v.channelTitle] = (ch[v.channelTitle] || 0) + 1;
+      const bestCh = Object.entries(ch).sort((a, b) => b[1] - a[1])[0];
+      const body = [
+        `هالأسبوع نزل ${nfmt(vids.length)} مقطع عن ميستري تاون بمجموع ${nfmt(vids.reduce((a, v) => a + v.views, 0))} مشاهدة.`,
+        `أقوى مقطع: «${cleanTitle(top[0].title)}» من ${top[0].channelTitle} بـ ${nfmt(top[0].views)} مشاهدة.`,
+        chars[0] ? `شخصية الأسبوع: ${chars[0].c.name} — انذكر في ${nfmt(chars[0].n)} مقطع.` : '',
+        bestCh ? `أنشط قناة: ${bestCh[0]} (${nfmt(bestCh[1])} مقطع).` : '',
+      ].filter(Boolean).join('\n');
+      out.push({ id: 'w-' + s0, auto: true, weekly: true, date: e0 + 'T12:00:00+04:00', title: 'ملخص الأسبوع في ميستري تاون', body, items: top.map(pv) });
+    }
+    return out;
+  }
   function news() {
     const posts = db.news.map(n => ({ ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null }));
-    return [...posts, ...digests()].sort((a, b) => new Date(b.date) - new Date(a.date));
+    return [...posts, ...weeklies(), ...digests()].sort((a, b) => new Date(b.date) - new Date(a.date));
   }
   function newsItem(id) {
     if (id.startsWith('d-')) return digests(60).find(d => d.id === id) || null;
+    if (id.startsWith('w-')) return weeklies(12).find(d => d.id === id) || null;
     const n = db.news.find(x => x.id === id);
     return n ? { ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null } : null;
   }
@@ -302,14 +363,16 @@ module.exports = function portal(ctx) {
       }
       return send(res, 200, {
         news: db.news, quiz: db.quizCustom, bios: db.bios, verified: V().length,
-        approved: [...ap].map(id => ({ id, title: (db.settings.channels.find(c => c.id === id) || {}).title || (Object.values(db.videos).find(v => v.channelId === id) || {}).channelTitle || id, fixed: db.settings.channels.some(c => c.id === id) })),
+        approved: [...ap].map(id => ({ id, title: (db.settings.channels.find(c => c.id === id) || {}).title || (Object.values(db.videos).find(v => v.channelId === id) || {}).channelTitle || id, fixed: db.settings.channels.some(c => c.id === id), auto: !db.settings.approved.includes(id) })),
         candidates: Object.values(cnt).filter(c => c.n >= 3).sort((a, b) => b.n - a.n).slice(0, 25),
         entities: [...(db.characters || []).map(c => ({ key: 'char:' + c.name, name: c.name })), ...(db.factions || []).map(f => ({ key: 'fac:' + f.name, name: f.name }))],
       });
     }
     if (route === 'approve' ) {
       const id = String(body.id || ''); if (!/^UC[\w-]{22}$/.test(id)) return send(res, 400, { error: 'قناة غلط' });
-      const s = new Set(db.settings.approved); body.on ? s.add(id) : s.delete(id); db.settings.approved = [...s];
+      const s = new Set(db.settings.approved), u = new Set(db.settings.unapproved || []);
+      if (body.on) { s.add(id); u.delete(id); } else { s.delete(id); u.add(id); }
+      db.settings.approved = [...s]; db.settings.unapproved = [...u];
       return done({ ok: true });
     }
     if (route === 'news-save') {

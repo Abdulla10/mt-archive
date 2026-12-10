@@ -53,7 +53,7 @@ function newsCard(n) {
   const pic = n.auto
     ? `<div class="mosaic">${n.items.slice(0, n.items.length >= 4 ? 4 : 2).map(v => `<img src="${esc(thumbOk(v.thumb))}" alt="" loading="lazy">`).join('')}</div>`
     : n.video ? `<div class="thumb"><img src="${esc(thumbOk(n.video.thumb))}" alt="" loading="lazy"></div>` : `<div class="thumb" style="display:grid;place-items:center;color:var(--or2)">${I.news}</div>`;
-  const text = n.auto ? n.items.map(v => v.title).join(' · ') : n.body;
+  const text = n.body || (n.items || []).map(v => v.title).join(' · ');
   return `<a class="nitem" href="/news/${esc(n.id)}" data-go>${pic}<div><time>${date(n.date)}</time><h3>${esc(n.title)}</h3><p>${esc(text)}</p></div></a>`;
 }
 const loading = () => { view.innerHTML = '<div class="wrap sec"><div class="skel"></div></div>'; };
@@ -259,7 +259,7 @@ async function pageArticle(id) {
   view.innerHTML = `<div class="wrap"><article class="article fade">
     <a class="back" href="/news" data-go>${I.back} الأخبار</a>
     <h1>${esc(n.title)}</h1><time>${date(n.date)}</time>
-    ${n.auto ? `<p class="body" style="margin-top:10px">أقوى مقاطع ميستري تاون في هذا اليوم:</p>
+    ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nأقوى المقاطع:' : 'أقوى مقاطع ميستري تاون في هذا اليوم:'}</p>
       <div class="dlist">${n.items.map((v, i) => `<div class="ditem"><b>${nf.format(i + 1)}</b>${card(v)}</div>`).join('')}</div>`
       : `${n.body ? `<div class="body">${esc(n.body)}</div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
   </article></div>`;
