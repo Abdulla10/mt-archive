@@ -65,6 +65,7 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/versus" data-go>${I.vs}المواجهات</a>
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
   <a href="/streamers" data-go>${I.st}القنوات</a>
+  <a href="/kick" data-go>${I.live}ستريمرز كيك</a>
   <button data-surprise>${I.dice}فاجئني</button>
 </nav>`;
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
@@ -250,13 +251,14 @@ async function runQuiz(mode) {
 
 // ---------- مباشر ----------
 async function pageLive() {
-  const d = await get('live');
+  const [d, kick] = await Promise.all([get('live'), get('kick').catch(() => [])]);
   $('liveDot').hidden = !d.now.length;
   view.innerHTML = `<div class="wrap">
     <section class="sec">${head('يبثون الحين في ميستري تاون', d.at ? 'آخر تحديث ' + ago(d.at) + ' — يتحدث كل ساعة' : '')}
       ${d.now.length ? `<div class="livehero">${d.now.map(v => card(v, { live: true })).join('')}</div>`
         : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
     </section>
+    ${kick.length ? `<section class="sec">${head('ستريمرز ميستري على كيك', 'شاهد بثهم داخل الموقع', ['/kick', 'الكل'])}<div class="kgrid">${kick.map(kickCard).join('')}</div></section>` : ''}
     <section class="sec">${head('آخر البثوث الكاملة', 'بثوث ميستري خلال آخر أسبوعين')}<div class="grid">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div></section>
     <section class="sec">${head('قنوات البث', 'قنوات رفعت بثوث كاملة عنوانها يذكر ميستري')}<div class="streamers">${d.streamers.map(c => `<div class="st"><span class="av">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy">` : esc([...c.title.trim()][0] || '؟')}</span><div><b>${esc(c.title)}</b><small>${nf.format(c.streams)} بث · ${ago(c.last)}</small></div></div>`).join('') || '<div class="empty">ما في للحين</div>'}</div></section>
   </div>`;
@@ -388,6 +390,24 @@ async function loadTicker() {
 }
 loadTicker(); setInterval(loadTicker, 120e3);
 
+// ---------- ستريمرز كيك ----------
+const kickCard = k => `<div class="kcard"><span class="kav">${esc([...k.name][0].toUpperCase())}</span><div class="kinfo"><b>${esc(k.name)}</b><small>كيك</small></div>
+  <div class="kbtns"><button class="btn kbtn" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">شاهد البث</button><a class="btn ghost kbtn" href="https://kick.com/${esc(k.slug)}" target="_blank" rel="noopener">تابعه في كيك</a></div></div>`;
+async function pageKick() {
+  const list = await get('kick');
+  view.innerHTML = `<div class="wrap"><section class="sec">
+    <span class="kicker">ستريمرز ميستري</span>${head('ستريمرز ميستري تاون على كيك', 'اضغط «شاهد البث» وتشوف بثه داخل الموقع. إذا كان يبث الحين يطلع لك البث على طول')}
+    <div class="kgrid">${list.map(kickCard).join('')}</div>
+  </section></div>`;
+}
+function playKick(slug, name) {
+  if (!/^[\w-]{2,30}$/.test(slug)) return;
+  $('pFrame').innerHTML = `<iframe src="https://player.kick.com/${slug}?autoplay=true" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="بث ${esc(name)}"></iframe>`;
+  $('pTitle').textContent = 'بث ' + name + ' على كيك';
+  $('pMeta').innerHTML = `إذا ما كان يبث الحين يطلع لك إنه مو مباشر · <a href="https://kick.com/${slug}" target="_blank" rel="noopener" style="color:var(--or2)">صفحته في كيك</a>`;
+  $('player').hidden = false; document.body.style.overflow = 'hidden';
+}
+
 // ---------- المشغّل ----------
 function play(id) {
   const v = store.get(id); if (!v || !/^[\w-]{11}$/.test(id)) return;
@@ -411,6 +431,7 @@ const routes = [
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
+  [/^\/kick$/, 'live', pageKick, 'ستريمرز ميستري على كيك'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],
   [/^\/streamers$/, 'live', pageStreamers, 'قنوات ميستري تاون'],
@@ -426,6 +447,7 @@ async function render() {
 }
 document.addEventListener('click', e => {
   const pl = e.target.closest('[data-play]'); if (pl) { e.preventDefault(); return play(pl.dataset.play); }
+  const kb = e.target.closest('[data-kick]'); if (kb) { e.preventDefault(); return playKick(kb.dataset.kick, kb.dataset.kname); }
   const sp = e.target.closest('[data-surprise]'); if (sp) { e.preventDefault(); return surprise(sp); }
   const a = e.target.closest('a[data-go]');
   if (a && !e.metaKey && !e.ctrlKey) {

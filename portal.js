@@ -11,6 +11,8 @@ module.exports = function portal(ctx) {
   db.board ??= {};      // day -> [{name, score, ms, k}]
   db.boardAll ??= {};   // name -> {pts, plays}
   db.settings.approved ??= [];
+  // ستريمرز ميستري على كيك (القائمة من صاحب الموقع، تنعدل من اللوحة)
+  db.settings.kick ??= ['xEiD', 'D7MX', 'Fahad', 'AbuSwe7l', 'Firas', 'tmnaa', 'IAbdullahh', 'SXB'];
 
   const AR = /[؀-ۿ]{2,}/;
   const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
@@ -460,6 +462,7 @@ module.exports = function portal(ctx) {
       if (p === '/api/streamers') return ok(cached('sts', 120e3, streamers));
       if (/^\/api\/streamer\/UC[\w-]{22}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('st' + id, 120e3, () => streamer(id))); }
       if (p === '/api/timeline') return ok(cached('tl', 300e3, timeline), 300);
+      if (p === '/api/kick') return send(res, 200, db.settings.kick.map(n => ({ name: n, slug: n.toLowerCase() })));
       if (p === '/api/ticker') return ok(cached('tk', 60e3, ticker), 60);
     }
     if (req.method === 'POST' && p.startsWith('/api/quiz/')) {
@@ -483,7 +486,7 @@ module.exports = function portal(ctx) {
         c.n++; if (!c.sample) c.sample = cleanTitle(v.title);
       }
       return send(res, 200, {
-        news: db.news, quiz: db.quizCustom, bios: db.bios, verified: V().length,
+        news: db.news, quiz: db.quizCustom, kick: db.settings.kick, bios: db.bios, verified: V().length,
         approved: [...ap].map(id => ({ id, title: (db.settings.channels.find(c => c.id === id) || {}).title || (Object.values(db.videos).find(v => v.channelId === id) || {}).channelTitle || id, fixed: db.settings.channels.some(c => c.id === id), auto: !db.settings.approved.includes(id) })),
         candidates: Object.values(cnt).filter(c => c.n >= 3).sort((a, b) => b.n - a.n).slice(0, 25),
         entities: [...(db.characters || []).map(c => ({ key: 'char:' + c.name, name: c.name })), ...(db.factions || []).map(f => ({ key: 'fac:' + f.name, name: f.name }))],
@@ -516,6 +519,11 @@ module.exports = function portal(ctx) {
       return done({ ok: true, quiz: db.quizCustom });
     }
     if (route === 'quiz-delete') { db.quizCustom = db.quizCustom.filter(x => x.id !== body.id); return done({ ok: true, quiz: db.quizCustom }); }
+    if (route === 'kick') {
+      const list = String(body.list || '').split(/[\s,،]+/).map(x => x.trim().replace(/^https?:\/\/(www\.)?kick\.com\//i, '').replace(/\/.*$/, '')).filter(x => /^[\w-]{2,30}$/.test(x));
+      db.settings.kick = [...new Set(list)].slice(0, 60);
+      return done({ ok: true, kick: db.settings.kick });
+    }
     if (route === 'bio') {
       const key = String(body.key || ''); if (!/^(char|fac):/.test(key)) return send(res, 400, { error: 'غلط' });
       const t = String(body.text || '').trim().slice(0, 3000); if (t) db.bios[key] = t; else delete db.bios[key];

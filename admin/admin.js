@@ -262,11 +262,16 @@ async function loadPortal() {
   if ($('cdList')) $('cdList').innerHTML = P.candidates.map(c => `<li><span>${esc(c.title)} <small class="sub">(${nf.format(c.n)} مقطع)</small><span class="smp">${esc(c.sample)}</span></span><button class="mini" data-ap="${esc(c.id)}" data-on="1">اعتماد</button></li>`).join('') || '<li class="sub">ما في</li>';
   $('nwList').innerHTML = P.news.map(n => `<li><span>${esc(n.title)}</span><span><button class="mini" data-nwe="${esc(n.id)}">تعديل</button><button class="mini" data-nwd="${esc(n.id)}">حذف</button></span></li>`).join('');
   $('qzList').innerHTML = P.quiz.map(q => `<li><span>${esc(q.q)}<span class="smp">✓ ${esc(q.opts[q.a])}</span></span><button class="mini" data-qzd="${esc(q.id)}">حذف</button></li>`).join('');
+  if (document.activeElement !== $('kickList')) $('kickList').value = (P.kick || []).join('\n');
   const cur = $('bioKey').value;
   $('bioKey').innerHTML = P.entities.map(e => `<option value="${esc(e.key)}">${esc(e.name)}${P.bios[e.key] ? ' ✓' : ''}</option>`).join('');
   if (cur) $('bioKey').value = cur;
   $('bioText').value = P.bios[$('bioKey').value] || '';
 }
+$('kickForm').onsubmit = async e => {
+  e.preventDefault();
+  try { const r = await api('kick', { list: $('kickList').value }); $('kickList').value = r.kick.join('\n'); msg($('kickMsg'), 'انحفظت القائمة', true); } catch (err) { msg($('kickMsg'), err.message, false); }
+};
 $('bioKey').onchange = () => { $('bioText').value = (P && P.bios[$('bioKey').value]) || ''; };
 $('bioForm').onsubmit = async e => {
   e.preventDefault();
