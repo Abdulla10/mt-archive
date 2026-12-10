@@ -11,7 +11,7 @@ services:
       - "127.0.0.1:${HOST_PORT:-3100}:3100"
     volumes:
       - mt-data:/app/data
-    mem_limit: 160m
+    mem_limit: 768m
     logging:
       driver: json-file
       options: { max-size: "5m", max-file: "2" }

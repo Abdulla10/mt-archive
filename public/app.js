@@ -65,7 +65,7 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/versus" data-go>${I.vs}المواجهات</a>
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
   <a href="/streamers" data-go>${I.st}القنوات</a>
-  <a href="/kick" data-go>${I.live}ستريمرز كيك</a>
+  <a href="/kick" data-go>${I.live}أرشيف كيك</a>
   <button data-surprise>${I.dice}فاجئني</button>
 </nav>`;
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
@@ -258,7 +258,7 @@ async function pageLive() {
       ${d.now.length ? `<div class="livehero">${d.now.map(v => card(v, { live: true })).join('')}</div>`
         : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
     </section>
-    ${kick.length ? `<section class="sec">${head('ستريمرز ميستري على كيك', 'شاهد بثهم داخل الموقع', ['/kick', 'الكل'])}<div class="kgrid">${kick.map(kickCard).join('')}</div></section>` : ''}
+    ${kick.length ? `<section class="sec">${head('ستريمرز ميستري على كيك', 'شاهد بثهم داخل الموقع', ['/kick', 'أرشيف كيك'])}<div class="kgrid">${kick.map(kickCard).join('')}</div></section>` : ''}
     <section class="sec">${head('آخر البثوث الكاملة', 'بثوث ميستري خلال آخر أسبوعين')}<div class="grid">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div></section>
     <section class="sec">${head('قنوات البث', 'قنوات رفعت بثوث كاملة عنوانها يذكر ميستري')}<div class="streamers">${d.streamers.map(c => `<div class="st"><span class="av">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy">` : esc([...c.title.trim()][0] || '؟')}</span><div><b>${esc(c.title)}</b><small>${nf.format(c.streams)} بث · ${ago(c.last)}</small></div></div>`).join('') || '<div class="empty">ما في للحين</div>'}</div></section>
   </div>`;
@@ -392,13 +392,27 @@ loadTicker(); setInterval(loadTicker, 120e3);
 
 // ---------- ستريمرز كيك ----------
 const kickCard = k => `<div class="kcard"><span class="kav">${esc([...k.name][0].toUpperCase())}</span><div class="kinfo"><b>${esc(k.name)}</b><small>كيك</small></div>
-  <div class="kbtns"><button class="btn kbtn" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">شاهد البث</button></div></div>`;
+  <div class="kbtns"><button class="btn kbtn" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">شاهد بثه المباشر</button></div></div>`;
+const vodCard = v => `<button class="card" data-vod="${esc(v.uuid)}" data-vname="${esc(v.name)}" data-vtitle="${esc(v.title)}" data-vdate="${esc(v.date)}" data-vslug="${esc(v.slug)}">
+  <div class="thumb"><img src="/vod/${esc(v.uuid)}.jpg" alt="" loading="lazy"><span class="dur">${dur(v.duration)}</span><span class="badge kbadge">كيك</span></div>
+  <h4>${esc(v.title)}</h4><div class="m">بث ${esc(v.name)} · ${date(v.date)}</div></button>`;
 async function pageKick() {
-  const list = await get('kick');
-  view.innerHTML = `<div class="wrap"><section class="sec">
-    <span class="kicker">ستريمرز ميستري</span>${head('ستريمرز ميستري تاون على كيك', 'اضغط «شاهد البث» وتشوف بثه داخل الموقع. إذا كان يبث الحين يطلع لك البث على طول')}
-    <div class="kgrid">${list.map(kickCard).join('')}</div>
-  </section></div>`;
+  const [list, vods] = await Promise.all([get('kick'), get('kickvods').catch(() => [])]);
+  const by = {};
+  for (const v of vods) (by[v.name] ||= []).push(v);
+  view.innerHTML = `<div class="wrap">
+    <section class="sec"><span class="kicker">أرشيف كيك</span>${head('بثوث ميستري المحفوظة من كيك', 'بثوث ستريمرز ميستري محفوظة في الموقع للأبد، حتى لو انحذفت من كيك. كل بث مع اسم صاحبه')}
+      ${vods.length ? `<div class="grid">${vods.slice(0, 24).map(vodCard).join('')}</div>` : '<div class="empty">الحفظ شغّال — أول ما يخلص حفظ أول بث بيطلع هني</div>'}</section>
+    ${Object.keys(by).map(n => `<section class="sec">${head('بثوث ' + esc(n), nf.format(by[n].length) + ' بث محفوظ')}<div class="row">${by[n].map(vodCard).join('')}</div></section>`).join('')}
+    <section class="sec">${head('ستريمرز ميستري على كيك', 'اضغط وتشوف بثه المباشر داخل الموقع')}<div class="kgrid">${list.map(kickCard).join('')}</div></section>
+  </div>`;
+}
+function playVod(b) {
+  const id = b.dataset.vod; if (!/^[0-9a-f-]{36}$/.test(id)) return;
+  $('pFrame').innerHTML = `<video controls playsinline autoplay preload="metadata" poster="/vod/${id}.jpg" src="/vod/${id}.mp4" style="width:100%;height:100%;background:#000"></video>`;
+  $('pTitle').textContent = b.dataset.vtitle;
+  $('pMeta').textContent = `بث ${b.dataset.vname} على كيك (kick.com/${b.dataset.vslug}) · ${date(b.dataset.vdate)} · الحقوق لصاحب البث`;
+  $('player').hidden = false; document.body.style.overflow = 'hidden';
 }
 function playKick(slug, name) {
   if (!/^[\w-]{2,30}$/.test(slug)) return;
@@ -431,7 +445,7 @@ const routes = [
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
-  [/^\/kick$/, 'live', pageKick, 'ستريمرز ميستري على كيك'],
+  [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — ميستري تاون'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],
   [/^\/streamers$/, 'live', pageStreamers, 'قنوات ميستري تاون'],
@@ -447,6 +461,7 @@ async function render() {
 }
 document.addEventListener('click', e => {
   const pl = e.target.closest('[data-play]'); if (pl) { e.preventDefault(); return play(pl.dataset.play); }
+  const vb = e.target.closest('[data-vod]'); if (vb) { e.preventDefault(); return playVod(vb); }
   const kb = e.target.closest('[data-kick]'); if (kb) { e.preventDefault(); return playKick(kb.dataset.kick, kb.dataset.kname); }
   const sp = e.target.closest('[data-surprise]'); if (sp) { e.preventDefault(); return surprise(sp); }
   const a = e.target.closest('a[data-go]');

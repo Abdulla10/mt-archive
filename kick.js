@@ -1,0 +1,148 @@
+// أرشيف بثوث كيك: يحفظ بثوث ستريمرز ميستري (اللي عنوانها فيه MT) في الموقع للأبد
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+
+module.exports = function kickArchive({ db, save, log, DATA_DIR }) {
+  const DIR = path.join(DATA_DIR, 'vods');
+  fs.mkdirSync(DIR, { recursive: true });
+  db.kickVods ??= {};
+  db.settings.kickQuality ??= 720;      // أعلى دقة نحفظها (توفير مساحة)
+  db.settings.kickMinFreeGB ??= 8;      // نوقف الحفظ إذا المساحة الفاضية أقل من كذا
+  const MT = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)|ميستري|مستري|mystery\s*town/i;
+  const state = { running: false, current: null, lastRun: null, lastError: null };
+
+  function run(cmd, args, { timeout = 60e3, capture = true } = {}) {
+    return new Promise((ok, bad) => {
+      const p = spawn(cmd, args, { stdio: ['ignore', capture ? 'pipe' : 'ignore', 'pipe'] });
+      let out = '', err = '';
+      p.stdout?.on('data', d => { out += d; if (out.length > 5e6) p.kill(); });
+      p.stderr.on('data', d => { err = (err + d).slice(-2000); });
+      const t = setTimeout(() => { p.kill('SIGKILL'); bad(new Error('أخذ وقت طويل')); }, timeout);
+      p.on('error', e => { clearTimeout(t); bad(e); });
+      p.on('close', code => { clearTimeout(t); code === 0 ? ok(out) : bad(new Error(err.trim().split('\n').pop() || 'فشل ' + cmd)); });
+    });
+  }
+  // كيك يحجب الطلبات العادية، فنطلب كأننا متصفح كروم
+  async function getJSON(url) {
+    const py = 'import sys\nfrom curl_cffi import requests\nr=requests.get(sys.argv[1],impersonate="chrome",timeout=30)\nprint(r.status_code)\nprint(r.text)';
+    const out = await run('python3', ['-c', py, url]);
+    const i = out.indexOf('\n'), code = +out.slice(0, i);
+    if (code !== 200) throw new Error('كيك رد برقم ' + code);
+    return JSON.parse(out.slice(i + 1));
+  }
+  function freeGB() {
+    try { const s = fs.statfsSync(DIR); return (s.bavail * s.bsize) / 1e9; } catch { return 999; }
+  }
+  const usedGB = () => Object.values(db.kickVods).reduce((s, v) => s + (v.size || 0), 0) / 1e9;
+
+  async function scan() {
+    for (const name of db.settings.kick || []) {
+      const slug = name.toLowerCase();
+      let list;
+      try { list = await getJSON(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}/videos`); }
+      catch (e) { state.lastError = `${name}: ${e.message}`; log(`كيك ${name}: ${e.message}`); continue; }
+      for (const s of Array.isArray(list) ? list : []) {
+        const uuid = s.video?.uuid;
+        if (!uuid || !/^[0-9a-f-]{36}$/.test(uuid) || db.kickVods[uuid]) continue;
+        if (!MT.test(s.session_title || '')) continue; // بس بثوث ميستري
+        db.kickVods[uuid] = {
+          uuid, slug, name, title: String(s.session_title || '').slice(0, 200),
+          date: (s.start_time || s.created_at || '').replace(' ', 'T') + 'Z',
+          duration: Math.round((s.duration || 0) / 1000), kickViews: s.views || 0,
+          category: s.categories?.[0]?.name || '', status: 'queued', size: 0,
+        };
+        log(`كيك: انضاف للحفظ «${s.session_title}» من ${name}`);
+      }
+      save();
+    }
+  }
+
+  async function download(v) {
+    const file = path.join(DIR, v.uuid + '.mp4'), tmp = file + '.part';
+    v.status = 'downloading'; state.current = v.uuid; save();
+    const q = +db.settings.kickQuality || 720;
+    try {
+      let lastErr;
+      for (const url of [`https://kick.com/${v.slug}/videos/${v.uuid}`, `https://kick.com/video/${v.uuid}`]) {
+        try {
+          await run('yt-dlp', ['--impersonate', 'chrome', '--no-progress', '--no-part', '-N', '4',
+            '-f', `best[height<=${q}]/best`, '--remux-video', 'mp4', '-o', tmp, url], { timeout: 10 * 3600e3, capture: false });
+          lastErr = null; break;
+        } catch (e) { lastErr = e; }
+      }
+      if (lastErr) throw lastErr;
+      const got = fs.existsSync(tmp) ? tmp : fs.existsSync(tmp + '.mp4') ? tmp + '.mp4' : null;
+      if (!got) throw new Error('ما انحفظ الملف');
+      await run('ffmpeg', ['-y', '-v', 'error', '-i', got, '-c', 'copy', '-movflags', '+faststart', file], { timeout: 3600e3, capture: false });
+      fs.rmSync(got, { force: true });
+      const at = Math.min(600, Math.max(5, Math.floor((v.duration || 60) / 3)));
+      await run('ffmpeg', ['-y', '-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', path.join(DIR, v.uuid + '.jpg')], { timeout: 120e3, capture: false }).catch(() => {});
+      v.size = fs.statSync(file).size; v.status = 'saved'; v.savedAt = new Date().toISOString();
+      log(`كيك: انحفظ «${v.title}» (${(v.size / 1e9).toFixed(1)} جيجا)`);
+    } catch (e) {
+      for (const f of [tmp, tmp + '.mp4', file]) fs.rmSync(f, { force: true });
+      v.tries = (v.tries || 0) + 1;
+      v.status = v.tries >= 3 ? 'failed' : 'queued';
+      v.error = e.message.slice(0, 200);
+      state.lastError = e.message; log(`كيك: فشل حفظ «${v.title}»: ${e.message}`);
+    } finally { state.current = null; save(); }
+  }
+
+  async function tick() {
+    if (state.running || !(db.settings.kick || []).length) return;
+    state.running = true;
+    try {
+      await scan();
+      for (const v of Object.values(db.kickVods).filter(x => x.status === 'queued' || x.status === 'downloading').sort((a, b) => b.date.localeCompare(a.date))) {
+        if (freeGB() < db.settings.kickMinFreeGB) { state.lastError = 'المساحة الفاضية قليلة، وقفنا الحفظ لين تزيد مساحة السيرفر'; log('كيك: ' + state.lastError); break; }
+        await download(v);
+      }
+    } catch (e) { state.lastError = e.message; }
+    finally { state.running = false; state.lastRun = new Date().toISOString(); }
+  }
+
+  // ملف الفيديو مع دعم التقديم والتأخير (Range)
+  function serve(req, res, name, SEC) {
+    const m = /^([0-9a-f-]{36})\.(mp4|jpg)$/.exec(name);
+    const v = m && db.kickVods[m[1]];
+    if (!v || v.status !== 'saved' || v.hidden) { res.writeHead(404); return res.end(); }
+    const file = path.join(DIR, name);
+    let st; try { st = fs.statSync(file); } catch { res.writeHead(404); return res.end(); }
+    const type = m[2] === 'mp4' ? 'video/mp4' : 'image/jpeg';
+    const base = { ...SEC, 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=604800' };
+    const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (r && m[2] === 'mp4') {
+      let a = r[1] ? +r[1] : st.size - +r[2], b = r[1] && r[2] ? +r[2] : st.size - 1;
+      if (isNaN(a) || a < 0 || a >= st.size || b < a) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+      b = Math.min(b, st.size - 1);
+      res.writeHead(206, { ...base, 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'Content-Length': b - a + 1 });
+      return fs.createReadStream(file, { start: a, end: b }).pipe(res);
+    }
+    res.writeHead(200, { ...base, 'Content-Length': st.size });
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(file).pipe(res);
+  }
+
+  function list() {
+    return Object.values(db.kickVods).filter(v => v.status === 'saved' && !v.hidden)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map(({ uuid, slug, name, title, date, duration, kickViews, category }) => ({ uuid, slug, name, title, date, duration, kickViews, category }));
+  }
+  function status() {
+    const all = Object.values(db.kickVods);
+    return { ...state, saved: all.filter(v => v.status === 'saved').length, queued: all.filter(v => v.status === 'queued').length,
+      failed: all.filter(v => v.status === 'failed').length, usedGB: +usedGB().toFixed(1), freeGB: +freeGB().toFixed(1),
+      items: all.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40) };
+  }
+  function remove(uuid) {
+    const v = db.kickVods[uuid]; if (!v) return false;
+    for (const ext of ['mp4', 'jpg']) fs.rmSync(path.join(DIR, uuid + '.' + ext), { force: true });
+    v.status = 'removed'; v.hidden = true; v.size = 0; save(); return true;
+  }
+
+  setTimeout(tick, 60e3);
+  setInterval(tick, 30 * 60e3);
+  return { list, status, serve, remove, tick };
+};

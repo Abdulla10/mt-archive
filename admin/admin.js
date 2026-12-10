@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000);
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -272,6 +272,18 @@ $('kickForm').onsubmit = async e => {
   e.preventDefault();
   try { const r = await api('kick', { list: $('kickList').value }); $('kickList').value = r.kick.join('\n'); msg($('kickMsg'), 'انحفظت القائمة', true); } catch (err) { msg($('kickMsg'), err.message, false); }
 };
+const KS = { queued: 'بالانتظار', downloading: 'ينحفظ الحين…', saved: 'محفوظ ✓', failed: 'فشل', removed: 'انحذف' };
+async function loadKick() {
+  let k; try { k = await api('kick-status'); } catch { return; }
+  $('kickStat').textContent = `محفوظ: ${nf.format(k.saved)} بث · بالانتظار: ${nf.format(k.queued)} · المساحة المستخدمة: ${k.usedGB} جيجا · الفاضي في السيرفر: ${k.freeGB} جيجا` + (k.lastError ? ` · آخر مشكلة: ${k.lastError}` : '');
+  $('kickVods').innerHTML = k.items.filter(v => v.status !== 'removed').map(v => `<li><span>${esc(v.title)}<span class="smp">${esc(v.name)} · ${KS[v.status] || v.status}${v.size ? ' · ' + (v.size / 1e9).toFixed(1) + ' جيجا' : ''}${v.error ? ' · ' + esc(v.error) : ''}</span></span><button class="mini" data-kdel="${esc(v.uuid)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما في بثوث</li>';
+}
+$('kickRun').onclick = async () => { try { await api('kick-run', {}); toast('بدأ التشييك على كيك'); setTimeout(loadKick, 4000); } catch (err) { toast(err.message); } };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-kdel]'); if (!b) return;
+  if (!confirm('تحذف هذا البث من الموقع؟ ما بيرجع ينحفظ مرة ثانية.')) return;
+  try { await api('kick-remove', { uuid: b.dataset.kdel }); toast('انحذف'); loadKick(); } catch (err) { toast(err.message); }
+});
 $('bioKey').onchange = () => { $('bioText').value = (P && P.bios[$('bioKey').value]) || ''; };
 $('bioForm').onsubmit = async e => {
   e.preventDefault();

@@ -347,3 +347,5 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .kinfo small{color:#53fc18;font-size:12px;font-weight:600}
 .kbtns{grid-column:1/-1;display:grid;gap:8px}
 .kbtn{height:40px;padding:0 10px;font-size:13.5px}
+.kbadge{inset-inline-start:auto!important;inset-inline-end:8px;background:#53fc18!important;color:#000!important}
+.frame video{display:block}

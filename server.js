@@ -653,7 +653,7 @@ function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'",
 };
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
@@ -676,6 +676,7 @@ function readBody(req) {
 }
 const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
+const kick = require('./kick.js')({ db, save, log, DATA_DIR });
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -683,6 +684,9 @@ const server = http.createServer(async (req, res) => {
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
+    // ---- أرشيف بثوث كيك ----
+    if (p.startsWith('/vod/') && (req.method === 'GET' || req.method === 'HEAD')) return kick.serve(req, res, p.slice(5), SEC);
+    if (p === '/api/kickvods' && req.method === 'GET') return send(res, 200, kick.list(), undefined, { 'Cache-Control': 'public, max-age=60' });
     // ---- البوابة: موسوعة، تحدّي، مباشر، أخبار ----
     if (p.startsWith('/api/') && !p.startsWith('/api/admin/')) {
       const r = await portal.route(req, res, p, Q, ip, { send, readBody, likeKey });
@@ -847,6 +851,9 @@ const server = http.createServer(async (req, res) => {
         save(); bust(); return send(res, 200, { ok: true, factions: db.factions });
       }
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
+      if (route === 'kick-status') return send(res, 200, kick.status());
+      if (route === 'kick-run' && req.method === 'POST') { kick.tick(); return send(res, 200, { ok: true }); }
+      if (route === 'kick-remove' && req.method === 'POST') return send(res, kick.remove(String(body.uuid || '')) ? 200 : 404, { ok: true });
       if (route === 'backfill-restart' && req.method === 'POST') { db.state.backfill = null; db.state.backfillDone = false; save(); return send(res, 200, { ok: true }); }
       return send(res, 404, { error: 'مو موجود' });
     }
