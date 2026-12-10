@@ -16,7 +16,7 @@ const cache = new Map();
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let META = null, state = { q: '', channel: '', sort: 'new', year: '', type: '', cat: '', char: '', offset: 0, total: 0 };
+let META = null, state = { q: '', channel: '', sort: 'new', year: '', type: '', cat: '', char: '', fac: '', place: '', offset: 0, total: 0 };
 
 // ---------- الشريط العلوي ----------
 const nav = $('nav');
@@ -86,7 +86,13 @@ function renderMeta(m) {
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
   if (m.tagline) $('lead').textContent = m.tagline;
 
+  renderWeek(m.week);
+  renderLive(m.live);
   fillRow('rowTrend', 'trendSec', m.trending, { ranked: true });
+  renderMap(m.places);
+  renderFacs(m.factions);
+  renderRecords(m.records);
+  renderHall(m.hall);
   renderEvents(m.events);
   renderCats(m.categories);
   renderChars(m.characters);
@@ -146,6 +152,8 @@ function renderActive() {
   const chips = [];
   if (state.cat) chips.push(['cat', 'التصنيف: ' + (META.categories.find(c => c.id === state.cat)?.name || '')]);
   if (state.char) chips.push(['char', 'الشخصية: ' + (META.characters.find(c => c.id === state.char)?.name || '')]);
+  if (state.fac) chips.push(['fac', 'الجهة: ' + (META.factions.find(c => c.id === state.fac)?.name || '')]);
+  if (state.place) chips.push(['place', 'المكان: ' + (META.places.find(c => c.id === state.place)?.name || '')]);
   if (state.channel) chips.push(['channel', 'الستريمر: ' + (META.channels.find(c => c.id === state.channel)?.title || '')]);
   $('active').hidden = !chips.length;
   $('active').innerHTML = chips.map(([k, l]) => `<button data-rm="${k}">${esc(l)}<span aria-hidden="true">✕</span></button>`).join('') + (chips.length > 1 ? '<button data-rm="all" class="clear">مسح الكل</button>' : '');
@@ -153,10 +161,108 @@ function renderActive() {
 $('active').addEventListener('click', e => {
   const b = e.target.closest('[data-rm]'); if (!b) return;
   const k = b.dataset.rm;
-  if (k === 'all') { state.cat = state.char = state.channel = ''; } else state[k] = '';
+  if (k === 'all') { state.cat = state.char = state.channel = state.fac = state.place = ''; } else state[k] = '';
   $('channel').value = state.channel;
-  renderCats(META.categories); renderChars(META.characters); renderActive(); loadGrid();
+  renderCats(META.categories); renderChars(META.characters); renderFacs(META.factions); renderActive(); loadGrid();
 });
+
+// ---------- مقطع الأسبوع ----------
+function renderWeek(w) {
+  $('weekSec').hidden = !w?.candidates?.length;
+  if (!w?.candidates?.length) return;
+  const mine = store.get('mt_vote_' + w.key, '');
+  const total = w.candidates.reduce((s, v) => s + (v.votes || 0), 0);
+  $('voteBox').innerHTML = w.candidates.map((v, i) => {
+    cache.set(v.id, v);
+    const pct = total ? Math.round((v.votes || 0) / total * 100) : 0;
+    return `<div class="vc${mine === v.id ? ' mine' : ''}">
+      <button class="vc-img" data-v="${esc(v.id)}" aria-label="شغّل ${esc(v.title)}"><img src="${esc(thumbOk(v.thumb) ? v.thumb : '')}" alt="" loading="lazy"><span class="vc-n">${i + 1}</span></button>
+      <div class="vc-body"><b>${esc(v.title)}</b><small>${esc(v.channelTitle)}</small>
+        <div class="vc-bar"><i style="width:${mine ? pct : 0}%"></i></div>
+        <div class="vc-foot"><span>${mine ? `${pct}% · ${nfFull.format(v.votes || 0)} صوت` : 'صوّت عشان تشوف النتيجة'}</span>
+        <button class="vc-btn" data-vote="${esc(v.id)}">${mine === v.id ? '✓ صوتك' : 'صوّت'}</button></div></div></div>`;
+  }).join('');
+  $('weekSub').textContent = `صوّت لأقوى مقطع هالأسبوع. الفائز يدخل قاعة المشاهير. ${total ? '· ' + nfFull.format(total) + ' صوت للحين' : ''}`;
+}
+$('voteBox').addEventListener('click', async e => {
+  const b = e.target.closest('[data-vote]'); if (!b || !META?.week) return;
+  try {
+    const r = await api('/api/vote', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT': '1' }, body: JSON.stringify({ id: b.dataset.vote }) });
+    store.set('mt_vote_' + META.week.key, r.mine);
+    META.week.candidates.forEach(v => v.votes = r.votes[v.id] || 0);
+    renderWeek(META.week); toast('انحسب صوتك');
+  } catch { toast('ما قدرنا نحسب صوتك، جرّب بعد شوي'); }
+});
+
+// ---------- مباشر الحين ----------
+function renderLive(list) {
+  $('live').hidden = !list?.length;
+  if (!list?.length) return;
+  $('liveRow').innerHTML = list.map(v => { cache.set(v.id, { ...v, live: true }); return `<button class="lv" data-v="${esc(v.id)}"><span class="lv-img">${thumbOk(v.thumb) ? `<img src="${esc(v.thumb)}" alt="" loading="lazy">` : ''}</span><span><b>${esc(v.channelTitle)}</b><small>${esc(v.title)}</small></span></button>`; }).join('');
+}
+
+// ---------- الخريطة ----------
+function renderMap(list) {
+  const has = list?.some(p => p.count);
+  $('map').hidden = !has;
+  if (!has) return;
+  $('pins').innerHTML = list.map(p => `<button class="pin-btn${p.count ? '' : ' empty'}${state.place === p.id ? ' on' : ''}" data-place="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%" aria-label="${esc(p.name)}"><i></i><span>${esc(p.name)}</span></button>`).join('');
+}
+$('pins').addEventListener('click', e => {
+  const b = e.target.closest('[data-place]'); if (!b) return;
+  const p = META.places.find(x => x.id === b.dataset.place); if (!p) return;
+  $('pins').querySelectorAll('.pin-btn').forEach(x => x.classList.toggle('on', x === b));
+  $('placeCard').innerHTML = `<span class="eyebrow">مكان في المدينة</span><h3>${esc(p.name)}</h3><p class="sub">${p.count ? `${nfFull.format(p.count)} مقطع صار هنا` : 'ما في مقاطع هنا للحين'}</p>
+    ${p.count ? `<div class="st-acts"><button class="btn primary sm" data-pgo="${esc(p.id)}">شوف المقاطع</button><button class="btn outline sm" data-ptv="${esc(p.id)}">شغّلها ورا بعض</button></div>` : ''}`;
+});
+$('placeCard').addEventListener('click', async e => {
+  const g = e.target.closest('[data-pgo]'), t = e.target.closest('[data-ptv]');
+  if (g) filterArchive('place', g.dataset.pgo);
+  if (t) { try { const r = await api('/api/videos?' + new URLSearchParams({ place: t.dataset.ptv, sort: 'views', limit: 60 })); startTV(r.items, META.places.find(x => x.id === t.dataset.ptv)?.name); } catch {} }
+});
+
+// ---------- العصابات والفصائل ----------
+function renderFacs(list) {
+  $('facs').hidden = !list?.length;
+  if (!list?.length) return;
+  $('rowFacs').innerHTML = list.map(c => `<button class="fac" data-fac="${esc(c.id)}" aria-pressed="${c.id === state.fac}">
+    <span class="fac-img">${thumbOk(c.thumb) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : ''}</span><span class="fac-txt"><b>${esc(c.name)}</b><small>${nfFull.format(c.count)} مقطع</small></span></button>`).join('');
+}
+$('rowFacs').addEventListener('click', e => {
+  const b = e.target.closest('[data-fac]'); if (!b) return;
+  state.fac = b.dataset.fac; renderFacs(META.factions); filterArchive('fac', state.fac);
+});
+
+// ---------- الأرقام القياسية ----------
+const REC_ICON = { views: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', long: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>', likes: '<path d="M12 20s-7-4.4-9.2-8.6C1.2 8.2 3 4.5 6.6 4.5c2 0 3.4 1.1 4.4 2.6 1-1.5 2.4-2.6 4.4-2.6 3.6 0 5.4 3.7 3.8 6.9C19 15.6 12 20 12 20z"/>', active: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>', chviews: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', month: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', event: '<path d="m12 2 2.4 4.9 5.4.8-3.9 3.8.9 5.3L12 14.3 7.2 16.8l.9-5.3L4.2 7.7l5.4-.8z"/>' };
+const dMonth = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'long', year: 'numeric' });
+function renderRecords(list) {
+  $('records').hidden = !list?.length;
+  if (!list?.length) return;
+  $('recGrid').innerHTML = list.map(r => {
+    const val = r.unit === 'duration' ? fmtDur(r.value) : (r.value >= 10000 ? nf.format(r.value) : nfFull.format(r.value));
+    const unit = r.unit === 'duration' ? 'ساعة:دقيقة' : r.unit;
+    let sub = '', attr = '';
+    if (r.video) { sub = r.video.title + ' · ' + r.video.channelTitle; attr = `data-v="${esc(r.video.id)}"`; cache.set(r.video.id, r.video); }
+    if (r.channel) { sub = r.channel.title; attr = `data-stv="${esc(r.channel.id)}"`; }
+    if (r.month) { try { sub = dMonth.format(new Date(r.month + '-15')); } catch {} }
+    if (r.event) { sub = r.event.title; attr = `data-ev="${esc(r.event.id)}"`; }
+    return `<button class="rec" ${attr}><span class="ci"><svg viewBox="0 0 24 24">${REC_ICON[r.k] || REC_ICON.event}</svg></span><small>${esc(r.label)}</small><b>${esc(val)} <em>${esc(unit)}</em></b><span class="rec-sub">${esc(sub)}</span></button>`;
+  }).join('');
+}
+$('recGrid').addEventListener('click', e => {
+  const s1 = e.target.closest('[data-stv]'), ev = e.target.closest('[data-ev]');
+  if (s1) openStreamer(s1.dataset.stv);
+  if (ev) openEvent(ev.dataset.ev);
+});
+
+// ---------- قاعة المشاهير ----------
+const dWeek = new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+function renderHall(list) {
+  $('hallSec').hidden = !list?.length;
+  if (!list?.length) return;
+  $('rowHall').innerHTML = list.map(h => card(h.video).replace('<div class="c-title">', `<div class="hall-tag">🏆 أسبوع ${esc(dWeek.format(new Date(h.week)))} · ${nfFull.format(h.votes)} صوت</div><div class="c-title">`)).join('');
+}
 
 let stAll = false;
 function renderStreamers(all) {
@@ -182,15 +288,16 @@ function renderYears() {
   $('years').innerHTML = [{ y: '', n: META.count }, ...META.years].map(y => `<button class="chip" data-y="${esc(y.y)}" aria-pressed="${y.y === state.year}">${y.y || 'كل السنوات'}<small>${nfFull.format(y.n)}</small></button>`).join('');
 }
 $('years').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; state.year = b.dataset.y; renderYears(); loadGrid(); });
-$('stGrid').addEventListener('click', e => {
-  const b = e.target.closest('[data-ch]'); if (!b) return;
-  state.channel = b.dataset.ch; $('channel').value = state.channel; renderActive(); loadGrid();
+$('stGrid').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) openStreamer(b.dataset.ch); });
+function filterArchive(k, v) {
+  state[k] = v; if (k === 'channel') $('channel').value = v;
+  renderActive(); loadGrid();
   $('archive').scrollIntoView({ behavior: 'smooth' });
-});
+}
 
 // ---------- الأرشيف ----------
 let reqN = 0;
-const filterQS = extra => new URLSearchParams({ q: state.q, channel: state.channel, sort: state.sort, year: state.year, type: state.type, cat: state.cat, char: state.char, ...extra });
+const filterQS = extra => new URLSearchParams({ q: state.q, channel: state.channel, sort: state.sort, year: state.year, type: state.type, cat: state.cat, char: state.char, fac: state.fac, place: state.place, ...extra });
 async function loadGrid(append = false) {
   const n = ++reqN;
   if (!append) { state.offset = 0; $('grid').innerHTML = Array(8).fill('<div class="card skel"><div class="thumb"></div><div class="c-title"></div></div>').join(''); }
@@ -248,7 +355,10 @@ async function openPlayer(id, fromUrl) {
   lastFocus = document.activeElement; curId = id;
   $('pFrame').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&hl=ar" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   $('pTitle').textContent = v.title;
-  $('pMeta').textContent = [v.channelTitle, fmtDate(v.publishedAt), v.views ? nfFull.format(v.views) + ' مشاهدة' : ''].filter(Boolean).join('  ·  ');
+  $('pCh').innerHTML = (avOk(v.avatar) ? `<img src="${esc(v.avatar)}" alt="">` : '') + esc(v.channelTitle);
+  $('pCh').dataset.ch = v.channelId || '';
+  $('pMeta').textContent = [v.live ? 'بث مباشر الحين' : fmtDate(v.publishedAt), v.views ? nfFull.format(v.views) + ' مشاهدة' : ''].filter(Boolean).join('  ·  ');
+  setSaveUI(id);
   $('pDesc').textContent = (v.desc || '').trim();
   setLikeUI(id, v.likes || 0);
   const url = location.origin + '/v/' + id, txt = v.title + ' — ' + (META?.siteName || 'أرشيف ميستري تاون');
@@ -268,12 +378,77 @@ async function openPlayer(id, fromUrl) {
 function closePlayer(fromPop) {
   if (player.hidden) return;
   player.hidden = true; $('pFrame').innerHTML = ''; curId = null;
-  if ($('evPage').hidden) document.body.style.overflow = '';
-  if (!fromPop && location.pathname.startsWith('/v/')) history.pushState({}, '', curEvent ? '/e/' + curEvent : '/');
+  if ([...document.querySelectorAll('.evpage')].every(x => x.hidden)) document.body.style.overflow = '';
+  if (!fromPop && location.pathname.startsWith('/v/')) history.pushState({}, '', curEvent ? '/e/' + curEvent : curSt ? '/s/' + curSt : '/');
   lastFocus?.focus?.();
 }
 player.addEventListener('click', e => { if (e.target.closest('[data-close]')) closePlayer(); });
 $('pLike').onclick = () => curId && toggleLike(curId);
+$('pCh').onclick = () => { const ch = $('pCh').dataset.ch; if (ch) { closePlayer(); openStreamer(ch); } };
+
+// ---------- قائمتي ----------
+let later = store.get('mt_later', []);
+function setSaveUI(id) {
+  const on = later.includes(id);
+  $('pSave').setAttribute('aria-pressed', on);
+  $('pSave').querySelector('span').textContent = on ? 'محفوظ' : 'أشوفه بعدين';
+}
+function myCount() { const n = later.length; $('myCount').hidden = !n; $('myCount').textContent = n > 99 ? '99+' : n; }
+$('pSave').onclick = () => {
+  if (!curId) return;
+  later = later.includes(curId) ? later.filter(x => x !== curId) : [...later, curId].slice(-100);
+  store.set('mt_later', later); setSaveUI(curId); myCount();
+  toast(later.includes(curId) ? 'انحفظ في قائمتي' : 'انشال من قائمتي');
+};
+let myTab = 'later', myItems = [];
+async function openMy() {
+  $('myPage').hidden = false; document.body.style.overflow = 'hidden';
+  $('myLaterN').textContent = nfFull.format(later.length);
+  $('myLikedN').textContent = nfFull.format(liked.size);
+  await drawMy();
+}
+async function drawMy() {
+  $('myTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.my === myTab));
+  const ids = myTab === 'later' ? later : [...liked];
+  if (!ids.length) { myItems = []; $('myGrid').innerHTML = `<div class="empty"><h3>${myTab === 'later' ? 'ما حفظت شي للحين' : 'ما عجبك شي للحين'}</h3>${myTab === 'later' ? 'افتح أي مقطع واضغط «أشوفه بعدين».' : 'افتح أي مقطع واضغط القلب.'}</div>`; $('myPlay').hidden = true; return; }
+  try {
+    const r = await api('/api/videos?' + new URLSearchParams({ ids: ids.slice(-100).join(','), sort: 'saved', limit: 60 }));
+    myItems = r.items;
+    $('myGrid').innerHTML = r.items.map(v => card(v)).join('') || '<div class="empty"><h3>المقاطع انشالت من الأرشيف</h3></div>';
+    $('myPlay').hidden = !r.items.length;
+  } catch { $('myGrid').innerHTML = '<div class="empty"><h3>صار خطأ</h3></div>'; }
+}
+$('myTabs').addEventListener('click', e => { const b = e.target.closest('[data-my]'); if (!b) return; myTab = b.dataset.my; drawMy(); });
+$('myBtn').onclick = openMy;
+$('myClose').onclick = () => closePage('myPage');
+$('myPlay').onclick = () => startTV(myItems, 'قائمتي');
+myCount();
+
+// ---------- صفحة الستريمر ----------
+let curSt = null, stTop = [];
+async function openStreamer(id, fromUrl) {
+  let s1;
+  try { s1 = await api('/api/streamer/' + id); } catch { toast('القناة مو موجودة'); return; }
+  curSt = id; stTop = s1.top;
+  $('stAv').innerHTML = avOk(s1.avatar) ? `<img src="${esc(s1.avatar)}" alt="">` : `<b>${esc([...s1.title.trim()][0] || '؟')}</b>`;
+  $('stName').textContent = s1.title;
+  $('stStats').innerHTML = [['مقطع', nfFull.format(s1.count)], ['مشاهدة', nf.format(s1.views)], ['كليب قصير', nfFull.format(s1.clips)], ['بث كامل', nfFull.format(s1.streams)], ['قلب', nfFull.format(s1.likes)]]
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  $('stTop').innerHTML = s1.top.map(v => card(v)).join('');
+  $('stFirsts').innerHTML = `<div><h3 class="ev-h">أول مقطع له في السيرفر</h3>${card(s1.first)}</div><div><h3 class="ev-h">آخر مقطع</h3>${card(s1.last)}</div>`;
+  $('stPage').hidden = false; $('stPage').scrollTop = 0; document.body.style.overflow = 'hidden';
+  if (!fromUrl && location.pathname !== '/s/' + id) history.pushState({ s: id }, '', '/s/' + id);
+}
+function closePage(pid, fromPop) {
+  if ($(pid).hidden) return;
+  $(pid).hidden = true;
+  if (pid === 'stPage') curSt = null;
+  if ([...document.querySelectorAll('.evpage,.player')].every(x => x.hidden)) document.body.style.overflow = '';
+  if (!fromPop && pid === 'stPage' && location.pathname.startsWith('/s/')) history.pushState({}, '', '/');
+}
+$('stClose').onclick = () => closePage('stPage');
+$('stPlay').onclick = () => startTV(stTop, $('stName').textContent);
+$('stAll').onclick = () => { const id = curSt; closePage('stPage'); filterArchive('channel', id); };
 $('pShare').onclick = async () => {
   try { await navigator.clipboard.writeText(location.origin + '/v/' + curId); toast('انسخ الرابط'); }
   catch { toast(location.origin + '/v/' + curId); }
@@ -349,7 +524,7 @@ function tvStep(d) {
 }
 function stopTV() {
   $('tv').hidden = true; tvYT?.stopVideo?.();
-  if (player.hidden && $('evPage').hidden) document.body.style.overflow = '';
+  if (player.hidden && [...document.querySelectorAll('.evpage')].every(x => x.hidden)) document.body.style.overflow = '';
 }
 $('tvNext').onclick = () => tvStep(1);
 $('tvPrev').onclick = () => tvStep(-1);
@@ -371,12 +546,13 @@ $('playAll').onclick = async () => {
 // ---------- التنقل ----------
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (!$('tv').hidden) stopTV(); else if (!player.hidden) closePlayer(); else closeEvent();
+  if (!$('tv').hidden) stopTV(); else if (!player.hidden) closePlayer(); else if (!$('myPage').hidden) closePage('myPage'); else if (!$('stPage').hidden) closePage('stPage'); else closeEvent();
 });
 function route(fromUrl) {
-  const v = /^\/v\/([\w-]{11})$/.exec(location.pathname), ev = /^\/e\/([a-f0-9]{10})$/.exec(location.pathname);
+  const v = /^\/v\/([\w-]{11})$/.exec(location.pathname), ev = /^\/e\/([a-f0-9]{10})$/.exec(location.pathname), st = /^\/s\/(UC[\w-]{22})$/.exec(location.pathname);
   if (v) openPlayer(v[1], fromUrl); else closePlayer(true);
   if (ev) { if (curEvent !== ev[1]) openEvent(ev[1], fromUrl); } else if (!v) closeEvent(true);
+  if (st) { if (curSt !== st[1]) openStreamer(st[1], fromUrl); } else if (!v) closePage('stPage', true);
 }
 addEventListener('popstate', () => route(true));
 

@@ -40,6 +40,15 @@ const DEFAULT_CHARS = [
   ['فراس أبو فهدة', 'ابو فهدة,ابو فهده,أبو فهدة'], ['كافح المكافح', 'كافح,المكافح'],
   ['ليون ليموني', 'ليون ليموني,ليموني'], ['سايكو', 'سايكو'], ['ألفا', 'الفا,ألفا'],
 ].map(([name, a], i) => ({ id: 'c' + (i + 1), name, aliases: a.split(',') }));
+const DEFAULT_FACTIONS = [
+  ['الكتيبة', 'الكتيبة,الكتيبه,كتيبة'], ['السكراب جانق', 'سكراب,scrab,scrap'], ['السوات', 'سوات,swat'],
+  ['CIA', 'cia,سي اي ايه'], ['IAA', 'iaa'], ['FIB', 'fib'], ['الشرطة LSPD', 'lspd,الشرطه,الشرطة'],
+  ['الإسعاف', 'اسعاف,إسعاف,ems'], ['المافيا', 'مافيا,mafia'], ['الكارتيل', 'كارتيل,cartel'],
+].map(([name, a], i) => ({ id: 'f' + (i + 1), name, aliases: a.split(',') }));
+db.factions ??= DEFAULT_FACTIONS;
+db.weekly ??= {};
+db.hall ??= [];
+db.live ??= { at: null, items: [] };
 db.events ??= [];
 db.characters ??= DEFAULT_CHARS;
 db.likes ??= {};
@@ -202,7 +211,7 @@ async function backfill() {
   const terms = db.settings.terms.slice(0, 3);
   let bf = db.state.backfill || { end: new Date().toISOString(), term: 0, token: '' };
   let added = 0;
-  while (quotaLeft() > 2500) { // نخلي حصة لجمع الجديد باقي اليوم
+  while (quotaLeft() > 3500) { // نخلي حصة لجمع الجديد والبث المباشر باقي اليوم
     const end = new Date(bf.end);
     if (end <= new Date(BACKFILL_FROM)) { db.state.backfillDone = true; log('خلص جمع المقاطع القديمة كلها'); break; }
     const start = new Date(end); start.setMonth(start.getMonth() - 1);
@@ -280,6 +289,18 @@ const CATS = [
   { id: 'heist', name: 'سرقات', re: /سرق|سطو|بنك|heist|مجوهرات/i },
   { id: 'funny', name: 'مواقف مضحكة', re: /هه|😂|🤣|ضحك|مضحك|funny|طيح/i },
 ];
+const PLACES = [
+  { id: 'bank', name: 'البنك المركزي', x: 47, y: 46, re: /بنك|فليكا|fleeca|باسيفيك|pacific/i },
+  { id: 'pd', name: 'قسم الشرطة', x: 58, y: 54, re: /قسم الشرط|مركز الشرط|mrpd/i },
+  { id: 'hospital', name: 'المستشفى', x: 40, y: 58, re: /مستشفى|المستشفى|pillbox/i },
+  { id: 'court', name: 'المحكمة', x: 52, y: 38, re: /محكم|القاضي|محاكم|بلدي/i },
+  { id: 'jewel', name: 'محل المجوهرات', x: 34, y: 42, re: /مجوهرات|jewel/i },
+  { id: 'airport', name: 'المطار', x: 30, y: 82, re: /(^|\s)(ال)?مطار($|[\s.,!؟?])|airport/i },
+  { id: 'port', name: 'الميناء', x: 64, y: 84, re: /ميناء|دوكس|سفين|\bport\b/i },
+  { id: 'prison', name: 'السجن', x: 74, y: 30, re: /سجن|السجن|مسجون|بولينبروك|bolingbroke/i },
+  { id: 'desert', name: 'الصحراء وساندي', x: 62, y: 16, re: /صحرا|ساندي|sandy|باليتو|paleto/i },
+  { id: 'mountain', name: 'الجبل', x: 24, y: 18, re: /جبل|تشيلياد|chiliad/i },
+];
 const catOf = v => { const t = cleanTitle(v.title); return CATS.filter(c => c.re.test(t)).map(c => c.id); };
 const charHit = (v, ch) => { const t = cleanTitle(v.title).toLowerCase(); return ch.aliases.some(a => a && t.includes(a.toLowerCase())); };
 const dayKey = () => new Date().toISOString().slice(0, 10);
@@ -311,6 +332,54 @@ function trendScore(v) {
   return age <= 14 ? v.views / Math.max(1, age) : 0;
 }
 
+// ---------- مقطع الأسبوع ----------
+function weekKey(t = Date.now()) {
+  const d = new Date(t + 4 * 3600e3); // توقيت الإمارات
+  const day = (d.getUTCDay() + 1) % 7; // الأسبوع يبدأ السبت
+  d.setUTCDate(d.getUTCDate() - day);
+  return d.toISOString().slice(0, 10);
+}
+function finalizeWeeks() {
+  const cur = weekKey();
+  for (const [k, w] of Object.entries(db.weekly)) {
+    if (k === cur || w.done) continue;
+    const ranked = w.candidates.filter(id => db.videos[id]).map(id => [id, w.votes[id] || 0]).sort((a, b) => b[1] - a[1] || (db.videos[b[0]].views - db.videos[a[0]].views));
+    if (ranked.length) db.hall.unshift({ week: k, id: ranked[0][0], votes: ranked[0][1], total: Object.values(w.votes).reduce((s, n) => s + n, 0) });
+    w.done = true; w.voters = {};
+  }
+  for (const k of Object.keys(db.weekly)) if (db.weekly[k].done && k < weekKey(Date.now() - 60 * 864e5)) delete db.weekly[k];
+}
+function currentWeek() {
+  finalizeWeeks();
+  const k = weekKey();
+  if (!db.weekly[k]) {
+    const vis = Object.values(db.videos).filter(v => !v.hidden);
+    let pool = vis.map(v => [v, trendScore(v)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([v]) => v);
+    if (pool.length < 5) pool = [...pool, ...vis.filter(v => Date.now() - new Date(v.publishedAt).getTime() < 30 * 864e5).sort((a, b) => b.views - a.views)];
+    if (pool.length < 5) pool = [...pool, ...[...vis].sort((a, b) => b.views - a.views)];
+    const ids = [...new Set(pool.map(v => v.id))].slice(0, 5);
+    if (ids.length < 2) return null;
+    db.weekly[k] = { candidates: ids, votes: {}, voters: {} };
+    save();
+  }
+  return { key: k, ...db.weekly[k] };
+}
+
+// ---------- مباشر الحين (كل ساعة، 100 وحدة) ----------
+async function checkLive() {
+  if (!API_KEY || quotaLeft() < 400) return;
+  try {
+    const r = await yt('search', { part: 'snippet', type: 'video', eventType: 'live', q: 'ميستري تاون|مستري تاون|MTRP', maxResults: 25, relevanceLanguage: 'ar' }, 100);
+    db.live = {
+      at: new Date().toISOString(),
+      items: (r.items || []).filter(i => i.id?.videoId && isMT(decode(i.snippet?.title) + ' ' + decode(i.snippet?.description) + ' ' + decode(i.snippet?.channelTitle)))
+        .map(i => ({ id: i.id.videoId, title: cleanTitle(decode(i.snippet.title)), channelId: i.snippet.channelId, channelTitle: decode(i.snippet.channelTitle), thumb: (i.snippet.thumbnails?.high || i.snippet.thumbnails?.medium || {}).url || '' }))
+        .slice(0, 12),
+    };
+    save(); bust();
+  } catch (e) { log('مباشر الحين: ' + e.message); }
+}
+
 // ---------- الاستعلام ----------
 function publicVideo(v) {
   const { id, desc, channelId, channelTitle, publishedAt, thumb, duration, views, pinned, live } = v;
@@ -318,7 +387,7 @@ function publicVideo(v) {
   return { id, title: cleanTitle(v.title), desc, channelId, channelTitle, avatar: av && av !== '-' ? av : '', publishedAt, thumb, duration, views, pinned, live, likes: db.likes[id] || 0 };
 }
 const CLIP_MAX = 180, STREAM_MIN = 900; // كليب: ٣ دقايق أو أقل — بث: ربع ساعة أو أكثر
-function query({ q = '', channel = '', sort = 'new', year = '', type = '', cat = '', char = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
+function query({ q = '', channel = '', sort = 'new', year = '', type = '', cat = '', char = '', fac = '', place = '', ids = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
   let list = Object.values(db.videos);
   if (!admin || show === 'visible') list = list.filter(v => !v.hidden);
   if (admin && show === 'hidden') list = Object.values(db.videos).filter(v => v.hidden);
@@ -329,12 +398,15 @@ function query({ q = '', channel = '', sort = 'new', year = '', type = '', cat =
   if (type === 'streams') list = list.filter(v => v.duration >= STREAM_MIN);
   if (cat) { const c = CATS.find(x => x.id === cat); if (c) list = list.filter(v => c.re.test(cleanTitle(v.title))); }
   if (char) { const c = db.characters.find(x => x.id === char); if (c) list = list.filter(v => charHit(v, c)); }
+  if (fac) { const c = db.factions.find(x => x.id === fac); if (c) list = list.filter(v => charHit(v, c)); }
+  if (place) { const c = PLACES.find(x => x.id === place); if (c) list = list.filter(v => c.re.test(cleanTitle(v.title))); }
+  if (ids) { const want = String(ids).split(',').filter(id => /^[\w-]{11}$/.test(id)).slice(0, 100); const order = new Map(want.map((id, i) => [id, i])); list = list.filter(v => order.has(v.id)); if (sort === 'saved') { list.sort((a, b) => order.get(b.id) - order.get(a.id)); } }
   if (q) {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     list = list.filter(v => { const t = (v.title + ' ' + v.channelTitle + ' ' + v.desc).toLowerCase(); return words.every(w => t.includes(w)); });
   }
   const by = { new: (a, b) => b.publishedAt.localeCompare(a.publishedAt), old: (a, b) => a.publishedAt.localeCompare(b.publishedAt), views: (a, b) => b.views - a.views, likes: (a, b) => (db.likes[b.id] || 0) - (db.likes[a.id] || 0) || b.views - a.views };
-  list.sort(by[sort] || by.new);
+  if (sort !== 'saved') list.sort(by[sort] || by.new);
   const total = list.length;
   offset = Math.max(0, +offset || 0); limit = Math.min(60, Math.max(1, +limit || 24));
   return { total, items: list.slice(offset, offset + limit).map(admin ? (v => v) : publicVideo) };
@@ -373,13 +445,40 @@ function buildMeta() {
     return { id: c.id, name: c.name, count: hits.length, thumb: hits[0]?.thumb || '' };
   }).filter(c => c.count).sort((a, b) => b.count - a.count);
   const events = [...db.events].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(eventCard);
+  const groupCards = list => list.map(c => {
+    const hits = vis.filter(v => charHit(v, c)).sort((a, b) => b.views - a.views);
+    return { id: c.id, name: c.name, count: hits.length, thumb: hits[0]?.thumb || '' };
+  }).filter(c => c.count).sort((a, b) => b.count - a.count);
+  const factions = groupCards(db.factions);
+  const places = PLACES.map(pl => ({ id: pl.id, name: pl.name, x: pl.x, y: pl.y, count: vis.filter(v => pl.re.test(cleanTitle(v.title))).length }));
+  const wk = currentWeek();
+  const week = wk && { key: wk.key, total: Object.values(wk.votes).reduce((s, n) => s + n, 0), candidates: wk.candidates.map(id => db.videos[id]).filter(Boolean).map(v => ({ ...publicVideo(v), votes: wk.votes[v.id] || 0 })) };
+  const hall = db.hall.slice(0, 30).map(h => db.videos[h.id] && { week: h.week, votes: h.votes, total: h.total, video: publicVideo(db.videos[h.id]) }).filter(Boolean);
+  // الأرقام القياسية
+  const rec = [];
+  const longest = vis.reduce((m, v) => v.duration > (m?.duration || 0) ? v : m, null);
+  const mostViewed = vis.reduce((m, v) => v.views > (m?.views || 0) ? v : m, null);
+  const mostLiked = vis.reduce((m, v) => (db.likes[v.id] || 0) > (db.likes[m?.id] || 0) ? v : m, null);
+  const topActive = allCh.reduce((m, c) => c.count > (m?.count || 0) ? c : m, null);
+  const topViewsCh = allCh.reduce((m, c) => c.views > (m?.views || 0) ? c : m, null);
+  const months = {}; for (const v of vis) { const k = (v.publishedAt || '').slice(0, 7); if (k) months[k] = (months[k] || 0) + 1; }
+  const busy = Object.entries(months).sort((a, b) => b[1] - a[1])[0];
+  const bigEvent = events.reduce((m, e) => e.count > (m?.count || 0) ? e : m, null);
+  if (mostViewed) rec.push({ k: 'views', label: 'أكثر مقطع مشاهدة', value: mostViewed.views, unit: 'مشاهدة', video: publicVideo(mostViewed) });
+  if (longest) rec.push({ k: 'long', label: 'أطول بث', value: longest.duration, unit: 'duration', video: publicVideo(longest) });
+  if (mostLiked && db.likes[mostLiked.id]) rec.push({ k: 'likes', label: 'أكثر مقطع حبّه الجمهور', value: db.likes[mostLiked.id], unit: 'قلب', video: publicVideo(mostLiked) });
+  if (topActive) rec.push({ k: 'active', label: 'أنشط قناة', value: topActive.count, unit: 'مقطع', channel: { id: topActive.id, title: topActive.title, avatar: db.avatars[topActive.id] !== '-' ? db.avatars[topActive.id] || '' : '' } });
+  if (topViewsCh) rec.push({ k: 'chviews', label: 'أكثر قناة مشاهدات', value: topViewsCh.views, unit: 'مشاهدة', channel: { id: topViewsCh.id, title: topViewsCh.title, avatar: db.avatars[topViewsCh.id] !== '-' ? db.avatars[topViewsCh.id] || '' : '' } });
+  if (busy) rec.push({ k: 'month', label: 'أكثر شهر فيه أحداث', value: busy[1], unit: 'مقطع', month: busy[0] });
+  if (bigEvent?.count) rec.push({ k: 'event', label: 'أكبر حدث', value: bigEvent.count, unit: 'مقطع', event: bigEvent });
   return {
     siteName: db.settings.siteName, tagline: db.settings.tagline,
     count: vis.length, totalViews: vis.reduce((s, v) => s + v.views, 0), types,
     streamerCount: allCh.length,
     channels: allCh.filter(c => c.count >= 3).sort((a, b) => b.count - a.count).map(c => ({ ...c, avatar: db.avatars?.[c.id] && db.avatars[c.id] !== '-' ? db.avatars[c.id] : '' })),
     years: Object.entries(years).sort((a, b) => b[0].localeCompare(a[0])).map(([y, n]) => ({ y, n })),
-    pinned, top, streams, latest, trending, onThisDay, loved, categories, characters, events, lastFetch: db.state.lastFetch,
+    pinned, top, streams, latest, trending, onThisDay, loved, categories, characters, events, factions, places, week, hall, records: rec,
+    live: Date.now() - new Date(db.live.at || 0).getTime() < 2 * 3600e3 ? db.live.items : [], lastFetch: db.state.lastFetch,
   };
 }
 
@@ -451,6 +550,33 @@ const server = http.createServer(async (req, res) => {
       const e = db.events.find(x => x.id === p.split('/')[3]);
       return e ? send(res, 200, eventFull(e)) : send(res, 404, { error: 'الحدث مو موجود' });
     }
+    if (p.startsWith('/api/streamer/') && req.method === 'GET') {
+      const id = p.split('/')[3];
+      const vids = Object.values(db.videos).filter(v => !v.hidden && v.channelId === id);
+      if (!vids.length) return send(res, 404, { error: 'القناة مو موجودة' });
+      const byDate = [...vids].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+      const av = db.avatars[id];
+      return send(res, 200, {
+        id, title: vids[0].channelTitle, avatar: av && av !== '-' ? av : '', count: vids.length,
+        views: vids.reduce((s, v) => s + v.views, 0), likes: vids.reduce((s, v) => s + (db.likes[v.id] || 0), 0),
+        first: publicVideo(byDate[0]), last: publicVideo(byDate.at(-1)),
+        top: [...vids].sort((a, b) => b.views - a.views).slice(0, 12).map(publicVideo),
+        streams: vids.filter(v => v.duration >= STREAM_MIN).length, clips: vids.filter(v => v.duration && v.duration <= CLIP_MAX).length,
+      }, undefined, { 'Cache-Control': 'public, max-age=60' });
+    }
+    if (p === '/api/vote' && req.method === 'POST') {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const { id } = await readBody(req);
+      const w = currentWeek(); if (!w) return send(res, 400, { error: 'ما في تصويت هالأسبوع' });
+      const wk = db.weekly[w.key];
+      if (!wk.candidates.includes(id)) return send(res, 400, { error: 'المقطع مو من المرشحين' });
+      const k = likeKey(ip, 'vote' + w.key), prev = wk.voters[k];
+      if (prev === id) return send(res, 200, { ok: true, votes: wk.votes, mine: id });
+      if (prev) wk.votes[prev] = Math.max(0, (wk.votes[prev] || 1) - 1);
+      wk.voters[k] = id; wk.votes[id] = (wk.votes[id] || 0) + 1;
+      save(); bust();
+      return send(res, 200, { ok: true, votes: wk.votes, mine: id });
+    }
     if (p.startsWith('/api/like/') && req.method === 'POST') {
       if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
       const id = p.split('/')[3], v = db.videos[id];
@@ -496,7 +622,7 @@ const server = http.createServer(async (req, res) => {
           hasKey: !!API_KEY, total: all.length, hidden: all.filter(v => v.hidden).length, pinned: all.filter(v => v.pinned).length,
           quotaUsed: quotaLeft() >= 0 ? db.quota.used : DAILY_BUDGET, quotaBudget: DAILY_BUDGET, running,
           lastFetch: db.state.lastFetch, lastError: db.state.lastError, backfill: db.state.backfill, backfillDone: db.state.backfillDone,
-          backfillFrom: BACKFILL_FROM, settings: db.settings, characters: db.characters, log: db.state.log.slice(0, 25), everyMin: FETCH_EVERY_MIN,
+          backfillFrom: BACKFILL_FROM, settings: db.settings, characters: db.characters, factions: db.factions, log: db.state.log.slice(0, 25), everyMin: FETCH_EVERY_MIN,
         });
       }
       if (route === 'videos') return send(res, 200, query({ ...Q, admin: true }));
@@ -556,13 +682,19 @@ const server = http.createServer(async (req, res) => {
           .filter(c => c.name).slice(0, 60).map((c, i) => ({ id: 'c' + (i + 1), ...c, aliases: c.aliases.length ? c.aliases : [c.name] }));
         save(); bust(); return send(res, 200, { ok: true, characters: db.characters });
       }
+      if (route === 'factions' && req.method === 'POST') {
+        if (!Array.isArray(body.list)) return send(res, 400, { error: 'بيانات غلط' });
+        db.factions = body.list.map(c => ({ name: String(c.name || '').trim().slice(0, 60), aliases: String(c.aliases || c.name || '').split(/[,،]/).map(a => a.trim()).filter(Boolean).slice(0, 10) }))
+          .filter(c => c.name).slice(0, 60).map((c, i) => ({ id: 'f' + (i + 1), ...c, aliases: c.aliases.length ? c.aliases : [c.name] }));
+        save(); bust(); return send(res, 200, { ok: true, factions: db.factions });
+      }
       if (route === 'backfill-restart' && req.method === 'POST') { db.state.backfill = null; db.state.backfillDone = false; save(); return send(res, 200, { ok: true }); }
       return send(res, 404, { error: 'مو موجود' });
     }
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {
     console.error(e);
@@ -575,5 +707,7 @@ server.listen(PORT, () => {
   if (!ADMIN_PASSWORD) console.log('تنبيه: ما في ADMIN_PASSWORD، اللوحة مقفلة');
   setTimeout(() => runFetch('تشغيل'), 5000);
   setInterval(() => runFetch('تلقائي'), FETCH_EVERY_MIN * 60e3);
+  setTimeout(checkLive, 20e3);
+  setInterval(checkLive, 60 * 60e3);
 });
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch {} process.exit(0); });

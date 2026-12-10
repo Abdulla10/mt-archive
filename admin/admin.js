@@ -64,7 +64,7 @@ async function loadStatus() {
     $('sTerms').value = S.settings.terms.join('\n'); $('sMatch').value = S.settings.match;
     settingsFilled = true;
   }
-  fillChars(S.characters);
+  fillChars(S.characters); fillFacs(S.factions);
   $('log').innerHTML = S.log.map(l => `<li><time>${esc(dt(l.t))}</time>${esc(l.msg)}</li>`).join('') || '<li>ما في عمليات للحين.</li>';
   $('fetchNow').disabled = S.running; $('fetchNow').textContent = S.running ? 'يجمع الحين…' : 'اجمع من يوتيوب الحين';
 }
@@ -220,6 +220,22 @@ $('chForm2').onsubmit = async e => {
     return { name: (name || '').trim(), aliases: (al || name || '').trim() };
   });
   try { await api('characters', { list }); msg($('charsMsg'), 'انحفظت الشخصيات', true); } catch (err) { msg($('charsMsg'), err.message, false); }
+};
+
+// ---------- العصابات ----------
+let facsFilled = false;
+function fillFacs(list) {
+  if (facsFilled || !list) return;
+  $('facsIn').value = list.map(c => `${c.name}: ${c.aliases.join('، ')}`).join('\n');
+  facsFilled = true;
+}
+$('facForm').onsubmit = async e => {
+  e.preventDefault();
+  const list = $('facsIn').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const [name, al] = l.split(/[:：]/);
+    return { name: (name || '').trim(), aliases: (al || name || '').trim() };
+  });
+  try { await api('factions', { list }); msg($('facsMsg'), 'انحفظت العصابات', true); } catch (err) { msg($('facsMsg'), err.message, false); }
 };
 
 // ---------- البداية ----------

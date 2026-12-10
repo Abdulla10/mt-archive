@@ -24,10 +24,14 @@
     </a>
     <nav class="links" aria-label="الأقسام">
       <a href="#events">الأحداث</a>
+      <a href="#map">الخريطة</a>
       <a href="#cats">التصنيفات</a>
       <a href="#archive">الأرشيف</a>
       <a href="#streamers">الستريمرز</a>
     </nav>
+    <button class="mylist-btn" id="myBtn" aria-label="قائمتي">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>قائمتي</span><i id="myCount" hidden></i>
+    </button>
     <label class="nav-search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="navQ" type="search" placeholder="ابحث عن حدث أو ستريمر" aria-label="بحث">
@@ -66,8 +70,19 @@
   </div>
 </section>
 <div class="statbar"><dl class="stats" id="stats"></dl></div>
+<div class="livebar" id="live" hidden>
+  <div class="live-in"><span class="live-tag">مباشر الحين</span><div class="live-row" id="liveRow"></div></div>
+</div>
+<nav class="jump" id="jump" aria-label="أقسام الموقع">
+  <a href="#weekSec">مقطع الأسبوع</a><a href="#events">الأحداث</a><a href="#map">الخريطة</a><a href="#cats">التصنيفات</a><a href="#chars">الشخصيات</a><a href="#facs">العصابات</a><a href="#records">الأرقام القياسية</a><a href="#hallSec">قاعة المشاهير</a><a href="#archive">الأرشيف</a><a href="#streamers">الستريمرز</a>
+</nav>
 
 <main>
+  <section class="block" id="weekSec" hidden>
+    <div class="shelf-head"><div><h2>مقطع الأسبوع</h2><p class="sub" id="weekSub">صوّت لأقوى مقطع هالأسبوع. الفائز يدخل قاعة المشاهير.</p></div></div>
+    <div class="vote" id="voteBox"></div>
+  </section>
+
   <section class="shelf" id="trendSec" hidden>
     <div class="shelf-head"><h2>ترند الأسبوع</h2><div class="arrows" data-for="rowTrend"></div></div>
     <div class="row" id="rowTrend"></div>
@@ -78,6 +93,32 @@
     <div class="row ev-row" id="rowEvents"></div>
   </section>
 
+  <section class="block" id="map" hidden>
+    <div class="shelf-head"><div><h2>خريطة المدينة</h2><p class="sub">اضغط على أي مكان وشوف كل اللي صار فيه.</p></div></div>
+    <div class="map-wrap">
+      <div class="map" id="mapBox">
+        <svg class="map-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1418"/><stop offset="1" stop-color="#061015"/></linearGradient>
+            <linearGradient id="land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1d14"/><stop offset=".55" stop-color="#1d1611"/><stop offset="1" stop-color="#171210"/></linearGradient>
+            <radialGradient id="glow" cx=".52" cy=".5" r=".35"><stop offset="0" stop-color="#ff5500" stop-opacity=".28"/><stop offset="1" stop-color="#ff5500" stop-opacity="0"/></radialGradient>
+            <pattern id="grid" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><path d="M3.2 0H0V3.2" fill="none" stroke="#ff8a3d" stroke-opacity=".08" stroke-width=".25"/></pattern>
+          </defs>
+          <rect width="100" height="100" fill="url(#sea)"/>
+          <path d="M8 4 C22 2 40 5 58 3 C72 2 86 6 96 4 L97 34 C94 44 96 52 92 60 C88 70 82 74 78 82 C72 92 60 95 48 94 C36 93 24 96 16 90 C10 84 12 74 8 66 C4 56 6 44 5 32 C4 22 6 12 8 4Z" fill="url(#land)" stroke="#3a2a1d" stroke-width=".6"/>
+          <path d="M8 4 C22 2 40 5 58 3 C72 2 86 6 96 4 L97 24 C80 26 70 22 56 26 C44 29 30 24 14 28 L6 30 C5 20 6 12 8 4Z" fill="#2b2317" opacity=".7"/>
+          <path d="M14 8 l6 -3 4 4 5 -5 5 6 M10 20 l5 -4 4 3 4 -6 6 7" fill="none" stroke="#5a4532" stroke-width=".5"/>
+          <rect x="28" y="32" width="44" height="40" rx="2" fill="url(#grid)"/>
+          <rect width="100" height="100" fill="url(#glow)"/>
+          <path d="M10 60 C30 56 50 64 70 58 C80 55 88 50 95 46 M50 6 C52 30 48 50 52 92 M20 30 C34 40 60 36 86 20 M26 72 C40 70 58 76 74 72" fill="none" stroke="#ff7a26" stroke-opacity=".35" stroke-width=".55" stroke-dasharray="1.6 1"/>
+          <path d="M22 78 h16 l2 6 h-20z M24 82 l14 -2" fill="none" stroke="#6b5240" stroke-width=".5"/>
+        </svg>
+        <div class="pins" id="pins"></div>
+      </div>
+      <div class="place-card" id="placeCard"><p class="sub">اختر مكان من الخريطة.</p></div>
+    </div>
+  </section>
+
   <section class="block" id="cats" hidden>
     <div class="shelf-head"><h2>التصنيفات</h2></div>
     <div class="cat-grid" id="catGrid"></div>
@@ -86,6 +127,11 @@
   <section class="block" id="chars" hidden>
     <div class="shelf-head"><div><h2>الشخصيات</h2><p class="sub">أشهر شخصيات المدينة، وكل مقاطعها.</p></div><div class="arrows" data-for="rowChars"></div></div>
     <div class="row ch-row" id="rowChars"></div>
+  </section>
+
+  <section class="block" id="facs" hidden>
+    <div class="shelf-head"><div><h2>العصابات والفصائل</h2><p class="sub">كل جهة في المدينة، وكل مقاطعها.</p></div><div class="arrows" data-for="rowFacs"></div></div>
+    <div class="row fac-row" id="rowFacs"></div>
   </section>
 
   <section class="shelf" id="big" hidden>
@@ -116,6 +162,16 @@
   <section class="shelf" id="newSec" hidden>
     <div class="shelf-head"><h2>أحدث ما انضاف</h2><div class="arrows" data-for="rowNew"></div></div>
     <div class="row" id="rowNew"></div>
+  </section>
+
+  <section class="block" id="records" hidden>
+    <div class="shelf-head"><h2>الأرقام القياسية</h2></div>
+    <div class="rec-grid" id="recGrid"></div>
+  </section>
+
+  <section class="block" id="hallSec" hidden>
+    <div class="shelf-head"><div><h2>قاعة المشاهير</h2><p class="sub">الفائز بمقطع الأسبوع من كل أسبوع.</p></div><div class="arrows" data-for="rowHall"></div></div>
+    <div class="row" id="rowHall"></div>
   </section>
 
   <section class="archive" id="archive">
@@ -172,12 +228,15 @@
       <div class="p-top">
         <div>
           <h3 id="pTitle"></h3>
-          <p class="p-meta" id="pMeta"></p>
+          <p class="p-meta"><button class="p-ch" id="pCh"></button><span id="pMeta"></span></p>
         </div>
+        <div class="p-btns">
+        <button class="like save" id="pSave" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>أشوفه بعدين</span></button>
         <button class="like" id="pLike" aria-pressed="false" aria-label="أعجبني">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6C1.2 8.2 3 4.5 6.6 4.5c2 0 3.4 1.1 4.4 2.6 1-1.5 2.4-2.6 4.4-2.6 3.6 0 5.4 3.7 3.8 6.9C19 15.6 12 20 12 20z"/></svg>
           <span id="pLikes">0</span>
         </button>
+        </div>
       </div>
       <div class="share">
         <a id="shWa" target="_blank" rel="noopener" class="sh wa">واتساب</a>
@@ -203,6 +262,35 @@
     </div>
   </div>
   <div class="ev-body"><h3 class="ev-h" id="evCount"></h3><div class="grid" id="evGrid"></div></div>
+</div>
+
+<div class="evpage" id="stPage" role="dialog" aria-modal="true" aria-labelledby="stName" hidden>
+  <div class="st-hero">
+    <button class="p-close" id="stClose" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="st-head">
+      <span class="st-av" id="stAv"></span>
+      <div><span class="eyebrow">ستريمر</span><h2 id="stName"></h2></div>
+    </div>
+    <dl class="st-stats" id="stStats"></dl>
+  </div>
+  <div class="ev-body">
+    <div class="st-acts"><button class="btn primary sm" id="stPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg> شغّل أقوى مقاطعه</button><button class="btn outline sm" id="stAll">كل مقاطعه في الأرشيف</button></div>
+    <h3 class="ev-h">أقوى مقاطعه</h3><div class="grid" id="stTop"></div>
+    <div class="st-firsts" id="stFirsts"></div>
+  </div>
+</div>
+
+<div class="evpage" id="myPage" role="dialog" aria-modal="true" aria-labelledby="myTitle" hidden>
+  <div class="my-head">
+    <button class="p-close" id="myClose" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="myTitle">قائمتي</h2>
+    <p class="sub">محفوظة في جوالك بس، بدون تسجيل.</p>
+    <div class="types" id="myTabs" role="tablist">
+      <button role="tab" data-my="later" aria-selected="true">أشوفه بعدين<small id="myLaterN">0</small></button>
+      <button role="tab" data-my="liked" aria-selected="false">اللي عجبتني<small id="myLikedN">0</small></button>
+    </div>
+  </div>
+  <div class="ev-body"><div class="st-acts"><button class="btn primary sm" id="myPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg> شغّل القائمة</button></div><div class="grid" id="myGrid"></div></div>
 </div>
 
 <div class="tv" id="tv" role="dialog" aria-modal="true" aria-label="وضع التلفزيون" hidden>
