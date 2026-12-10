@@ -254,6 +254,42 @@ function purge() {
 }
 purge();
 
+// ---------- منع تكرار نفس المقطع من قنوات مختلفة ----------
+// نفس المقطع لو انرفع من أكثر من قناة (الستريمر وصفحات الكليبات): نخلي الأقدم (الأصلي) ونخفي الباقي
+const normT = t => cleanTitle(t).toLowerCase()
+  .replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+  .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+function sameClip(a, b) {
+  if (!a.duration || !b.duration || Math.abs(a.duration - b.duration) > 2) return false;
+  const x = normT(a.title), y = normT(b.title);
+  if (x.length < 6 || y.length < 6) return false;
+  const nx = (x.match(/\d+/g) || []).join(','), ny = (y.match(/\d+/g) || []).join(',');
+  if (nx !== ny) return false; // جزء 2 غير جزء 3، والمقطع غير الجزء الثاني
+  if (x === y || (x.length >= 12 && (x.includes(y) || y.includes(x)))) return true;
+  const A = new Set(x.split(' ')), B = new Set(y.split(' '));
+  const inter = [...A].filter(w => B.has(w)).length;
+  return inter / Math.max(A.size, B.size) >= 0.8;
+}
+function dedupe() {
+  const list = Object.values(db.videos).filter(v => !v.dup && v.duration).sort((a, b) => (a.publishedAt || '').localeCompare(b.publishedAt || ''));
+  const byDur = new Map();
+  let n = 0;
+  for (const v of list) {
+    let orig = null;
+    for (let d = v.duration - 2; d <= v.duration + 2 && !orig; d++) for (const o of byDur.get(d) || []) if (o.channelId !== v.channelId && sameClip(o, v)) { orig = o; break; }
+    if (orig && v.source !== 'manual' && !v.pinned) {
+      v.dup = orig.id; v.hidden = true; n++;
+      orig.views = Math.max(orig.views, v.views); // نخلي أعلى رقم مشاهدات
+      continue;
+    }
+    if (!byDur.has(v.duration)) byDur.set(v.duration, []);
+    byDur.get(v.duration).push(v);
+  }
+  if (n) { log(`منع التكرار: انخفى ${n} مقطع مكرر من قنوات ثانية`); save(); }
+  return n;
+}
+dedupe();
+
 let running = false;
 async function runFetch(reason) {
   if (running) return { ok: false, msg: 'الجمع شغّال الحين' };
@@ -265,6 +301,7 @@ async function runFetch(reason) {
     added += await fetchNew();
     added += await fetchChannels();
     added += await backfill();
+    dedupe();
     await fetchAvatars();
     await refreshStats();
     db.state.lastError = null;

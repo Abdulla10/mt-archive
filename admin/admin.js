@@ -103,7 +103,7 @@ async function loadVids(append) {
   if (n !== vn) return;
   const html = r.items.map(v => `<div class="vi" data-id="${esc(v.id)}">
     <img src="${/^https:\/\/i\.ytimg\.com\//.test(v.thumb) ? esc(v.thumb) : ''}" alt="" loading="lazy">
-    <div><h3>${esc(v.title)}</h3><p>${esc(v.channelTitle)} · ${esc(new Date(v.publishedAt).toLocaleDateString('ar-u-nu-latn'))} · ${nc.format(v.views)} مشاهدة</p>
+    <div><h3>${v.dup ? '<span class="dupt">مكرر</span> ' : ''}${esc(v.title)}</h3><p>${esc(v.channelTitle)} · ${esc(new Date(v.publishedAt).toLocaleDateString('ar-u-nu-latn'))} · ${nc.format(v.views)} مشاهدة</p>
     <div class="vbtns">
       <button data-act="pin" class="${v.pinned ? 'on' : ''}">${v.pinned ? '★ حدث كبير' : '☆ حدث كبير'}</button>
       <button data-act="hide">${v.hidden ? 'إظهار' : 'إخفاء'}</button>

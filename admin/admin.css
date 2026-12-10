@@ -67,3 +67,4 @@
 .evlist .acts{display:flex;gap:6px;flex:none}
 .evlist button{height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--s1);font-size:13px}
 .evlist a{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);font-size:13px;text-decoration:none;color:var(--mute)}
+.dupt{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:6px;background:rgba(255,85,0,.15);color:var(--ruby2);margin-inline-end:4px}
