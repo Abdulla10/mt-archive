@@ -64,6 +64,7 @@ async function loadStatus() {
     $('sTerms').value = S.settings.terms.join('\n'); $('sMatch').value = S.settings.match;
     settingsFilled = true;
   }
+  fillChars(S.characters);
   $('log').innerHTML = S.log.map(l => `<li><time>${esc(dt(l.t))}</time>${esc(l.msg)}</li>`).join('') || '<li>ما في عمليات للحين.</li>';
   $('fetchNow').disabled = S.running; $('fetchNow').textContent = S.running ? 'يجمع الحين…' : 'اجمع من يوتيوب الحين';
 }
@@ -128,12 +129,105 @@ $('vlist').onclick = async e => {
   } catch (err) { toast(err.message); }
 };
 
+// ---------- الأحداث ----------
+let EV = { id: '', sel: [], cover: '' };
+const thumbOk = u => /^https:\/\/i\.ytimg\.com\//.test(u || '');
+function itRow(v, actions) {
+  return `<div class="it" data-id="${esc(v.id)}"><img src="${thumbOk(v.thumb) ? esc(v.thumb) : ''}" alt="" loading="lazy"><div><b>${esc(v.title)}</b><small>${esc(v.channelTitle || '')} · ${esc((v.publishedAt || '').slice(0, 10))}</small></div><div class="acts">${actions}</div></div>`;
+}
+function drawSel() {
+  $('evSelCount').textContent = `(${nf.format(EV.sel.length)})`;
+  $('evSel').innerHTML = EV.sel.map(v => itRow(v, `<button type="button" data-cover class="${EV.cover === v.id ? 'on' : ''}" aria-label="صورة الغلاف">★</button><button type="button" data-rmv aria-label="شيل">✕</button>`)).join('');
+}
+$('evSel').onclick = e => {
+  const row = e.target.closest('.it'); if (!row) return;
+  if (e.target.closest('[data-rmv]')) { EV.sel = EV.sel.filter(v => v.id !== row.dataset.id); if (EV.cover === row.dataset.id) EV.cover = EV.sel[0]?.id || ''; }
+  if (e.target.closest('[data-cover]')) EV.cover = row.dataset.id;
+  drawSel();
+};
+let es;
+$('evSearch').oninput = e => {
+  clearTimeout(es);
+  const q = e.target.value.trim();
+  if (!q) { $('evPick').innerHTML = ''; return; }
+  es = setTimeout(async () => {
+    try {
+      const r = await api('videos?' + new URLSearchParams({ q, limit: 12 }));
+      $('evPick').innerHTML = r.items.map(v => itRow(v, EV.sel.some(x => x.id === v.id) ? '<button type="button" class="add" disabled>مضاف</button>' : '<button type="button" class="add" data-add>+ أضف</button>')).join('') || '<p class="sub">ما لقينا شي.</p>';
+      $('evPick')._items = r.items;
+    } catch {}
+  }, 300);
+};
+$('evPick').onclick = e => {
+  const b = e.target.closest('[data-add]'); if (!b) return;
+  const id = b.closest('.it').dataset.id, v = ($('evPick')._items || []).find(x => x.id === id);
+  if (v && !EV.sel.some(x => x.id === id)) { EV.sel.push(v); if (!EV.cover) EV.cover = id; drawSel(); }
+  b.textContent = 'مضاف'; b.disabled = true;
+};
+$('evLinkAdd').onclick = async () => {
+  try {
+    const v = await api('add', { url: $('evLink').value });
+    if (!EV.sel.some(x => x.id === v.id)) { EV.sel.push(v); if (!EV.cover) EV.cover = v.id; drawSel(); }
+    $('evLink').value = ''; msg($('evMsg'), 'انضاف المقطع للحدث', true);
+  } catch (err) { msg($('evMsg'), err.message, false); }
+};
+function resetEvent() {
+  EV = { id: '', sel: [], cover: '' };
+  $('evName').value = ''; $('evDescIn').value = ''; $('evDateIn').value = new Date().toLocaleDateString('en-CA');
+  $('evFormTitle').textContent = 'سوّ حدث جديد'; $('evNew').hidden = true; drawSel();
+}
+$('evNew').onclick = resetEvent;
+$('evForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!EV.sel.length) { msg($('evMsg'), 'أضف مقطع واحد على الأقل', false); return; }
+  try {
+    await api('event', { id: EV.id, title: $('evName').value, date: $('evDateIn').value, desc: $('evDescIn').value, videoIds: EV.sel.map(v => v.id), cover: EV.cover });
+    msg($('evMsg'), 'انحفظ الحدث، ويطلع في الموقع خلال دقيقة', true); resetEvent(); loadEvents();
+  } catch (err) { msg($('evMsg'), err.message, false); }
+};
+let EVS = [];
+async function loadEvents() {
+  try { EVS = (await api('events')).events; } catch { return; }
+  $('evList').innerHTML = EVS.map(e => `<li data-id="${esc(e.id)}"><span><b>${esc(e.title)}</b><small>${esc(e.date)} · ${nf.format(e.videos.length)} مقطع</small></span><span class="acts"><a class="vbtn" href="/e/${esc(e.id)}" target="_blank">شوفه</a><button data-edit>تعديل</button><button data-del>حذف</button></span></li>`).join('') || '<li><span class="sub" style="margin:0">ما سويت أحداث للحين.</span></li>';
+}
+$('evList').onclick = async e => {
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  const ev = EVS.find(x => x.id === li.dataset.id); if (!ev) return;
+  if (e.target.closest('[data-edit]')) {
+    EV = { id: ev.id, sel: [...ev.videos], cover: ev.cover };
+    $('evName').value = ev.title; $('evDateIn').value = ev.date; $('evDescIn').value = ev.desc || '';
+    $('evFormTitle').textContent = 'تعديل: ' + ev.title; $('evNew').hidden = false; drawSel();
+    $('evPanel').scrollIntoView({ behavior: 'smooth' });
+  }
+  const b = e.target.closest('[data-del]');
+  if (b) {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'متأكد؟'; return; }
+    try { await api('event-delete', { id: ev.id }); toast('انحذف الحدث'); loadEvents(); } catch (err) { toast(err.message); }
+  }
+};
+
+// ---------- الشخصيات ----------
+let charsFilled = false;
+function fillChars(list) {
+  if (charsFilled || !list) return;
+  $('charsIn').value = list.map(c => `${c.name}: ${c.aliases.join('، ')}`).join('\n');
+  charsFilled = true;
+}
+$('chForm2').onsubmit = async e => {
+  e.preventDefault();
+  const list = $('charsIn').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const [name, al] = l.split(/[:：]/);
+    return { name: (name || '').trim(), aliases: (al || name || '').trim() };
+  });
+  try { await api('characters', { list }); msg($('charsMsg'), 'انحفظت الشخصيات', true); } catch (err) { msg($('charsMsg'), err.message, false); }
+};
+
 // ---------- البداية ----------
 let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids();
+  loadVids(); resetEvent(); loadEvents();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();

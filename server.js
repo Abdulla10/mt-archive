@@ -33,6 +33,20 @@ let db = {
   quota: { day: '', used: 0 },
 };
 try { const saved = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); db = { ...db, ...saved, settings: { ...db.settings, ...saved.settings }, state: { ...db.state, ...saved.state } }; } catch {}
+// بيانات المميزات الجديدة
+const DEFAULT_CHARS = [
+  ['كيلر تشاندلر', 'كيلر,تشاندلر,chandler'], ['عبدالصمد القرشي', 'عبدالصمد,عبد الصمد,القرشي'],
+  ['ماثيو ستانلي', 'ماثيو'], ['فواز جنازة', 'فواز,جنازه,جنازة'], ['فلاديمير', 'فلاديمير,فلادمير'],
+  ['فراس أبو فهدة', 'ابو فهدة,ابو فهده,أبو فهدة'], ['كافح المكافح', 'كافح,المكافح'],
+  ['ليون ليموني', 'ليون ليموني,ليموني'], ['سايكو', 'سايكو'], ['ألفا', 'الفا,ألفا'],
+].map(([name, a], i) => ({ id: 'c' + (i + 1), name, aliases: a.split(',') }));
+db.events ??= [];
+db.characters ??= DEFAULT_CHARS;
+db.likes ??= {};
+db.likeKeys ??= {};
+db.avatars ??= {};
+const SALT = (() => { db.state.salt ??= crypto.randomBytes(16).toString('hex'); return db.state.salt; })();
+
 let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
@@ -243,6 +257,7 @@ async function runFetch(reason) {
     added += await fetchChannels();
     added += await backfill();
     await fetchAvatars();
+    await refreshStats();
     db.state.lastError = null;
   } catch (e) {
     db.state.lastError = e.message;
@@ -255,14 +270,55 @@ async function runFetch(reason) {
   return { ok: true, added };
 }
 
+// ---------- التصنيفات والشخصيات والترند ----------
+const CATS = [
+  { id: 'chase', name: 'مطاردات', re: /مطارد|هروب|هرب|تهريب|chase/i },
+  { id: 'raid', name: 'مداهمات وحروب', re: /مداهم|اقتحام|هجوم|غزو|raid|حرب|معرك/i },
+  { id: 'gang', name: 'عصابات', re: /عصاب|قانق|جانق|gang|كارتيل|مافيا|كتيب/i },
+  { id: 'police', name: 'الشرطة', re: /شرط|بوليس|lspd|police|سوات|swat|عسكر|ضابط|المحقق|قسم ال/i },
+  { id: 'kill', name: 'اغتيالات وإعدامات', re: /اغتي|اعدام|إعدام|قتل|تصفي|اختطاف|خطف/i },
+  { id: 'heist', name: 'سرقات', re: /سرق|سطو|بنك|heist|مجوهرات/i },
+  { id: 'funny', name: 'مواقف مضحكة', re: /هه|😂|🤣|ضحك|مضحك|funny|طيح/i },
+];
+const catOf = v => { const t = cleanTitle(v.title); return CATS.filter(c => c.re.test(t)).map(c => c.id); };
+const charHit = (v, ch) => { const t = cleanTitle(v.title).toLowerCase(); return ch.aliases.some(a => a && t.includes(a.toLowerCase())); };
+const dayKey = () => new Date().toISOString().slice(0, 10);
+const dubaiMD = d => new Date(new Date(d).getTime() + 4 * 3600e3).toISOString().slice(5, 10);
+
+// تحديث المشاهدات للمقاطع الجديدة عشان نعرف الترند (رخيص: وحدة لكل 50 مقطع)
+async function refreshStats() {
+  const now = Date.now();
+  const list = Object.values(db.videos)
+    .filter(v => !v.hidden && now - new Date(v.publishedAt).getTime() < 45 * 864e5)
+    .filter(v => !(v.vh || []).some(([d]) => d === dayKey()))
+    .slice(0, 600);
+  for (let i = 0; i < list.length && quotaLeft() > 100; i += 50) {
+    const chunk = list.slice(i, i + 50);
+    const r = await yt('videos', { part: 'statistics', id: chunk.map(v => v.id).join(','), maxResults: 50 }, 1);
+    for (const it of r.items || []) {
+      const v = db.videos[it.id]; if (!v) continue;
+      v.views = +(it.statistics?.viewCount || v.views);
+      v.vh = [...(v.vh || []).filter(([d]) => d !== dayKey()), [dayKey(), v.views]].slice(-10);
+    }
+  }
+  save();
+}
+function trendScore(v) {
+  const age = (Date.now() - new Date(v.publishedAt).getTime()) / 864e5;
+  if (age > 30) return 0;
+  const old = (v.vh || []).find(([d]) => (Date.now() - new Date(d).getTime()) / 864e5 >= 5);
+  if (old) return v.views - old[1];
+  return age <= 14 ? v.views / Math.max(1, age) : 0;
+}
+
 // ---------- الاستعلام ----------
 function publicVideo(v) {
   const { id, desc, channelId, channelTitle, publishedAt, thumb, duration, views, pinned, live } = v;
   const av = db.avatars?.[channelId];
-  return { id, title: cleanTitle(v.title), desc, channelId, channelTitle, avatar: av && av !== '-' ? av : '', publishedAt, thumb, duration, views, pinned, live };
+  return { id, title: cleanTitle(v.title), desc, channelId, channelTitle, avatar: av && av !== '-' ? av : '', publishedAt, thumb, duration, views, pinned, live, likes: db.likes[id] || 0 };
 }
 const CLIP_MAX = 180, STREAM_MIN = 900; // كليب: ٣ دقايق أو أقل — بث: ربع ساعة أو أكثر
-function query({ q = '', channel = '', sort = 'new', year = '', type = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
+function query({ q = '', channel = '', sort = 'new', year = '', type = '', cat = '', char = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
   let list = Object.values(db.videos);
   if (!admin || show === 'visible') list = list.filter(v => !v.hidden);
   if (admin && show === 'hidden') list = Object.values(db.videos).filter(v => v.hidden);
@@ -271,17 +327,26 @@ function query({ q = '', channel = '', sort = 'new', year = '', type = '', offse
   if (type === 'clips') list = list.filter(v => v.duration && v.duration <= CLIP_MAX);
   if (type === 'videos') list = list.filter(v => v.duration > CLIP_MAX && v.duration < STREAM_MIN);
   if (type === 'streams') list = list.filter(v => v.duration >= STREAM_MIN);
+  if (cat) { const c = CATS.find(x => x.id === cat); if (c) list = list.filter(v => c.re.test(cleanTitle(v.title))); }
+  if (char) { const c = db.characters.find(x => x.id === char); if (c) list = list.filter(v => charHit(v, c)); }
   if (q) {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     list = list.filter(v => { const t = (v.title + ' ' + v.channelTitle + ' ' + v.desc).toLowerCase(); return words.every(w => t.includes(w)); });
   }
-  const by = { new: (a, b) => b.publishedAt.localeCompare(a.publishedAt), old: (a, b) => a.publishedAt.localeCompare(b.publishedAt), views: (a, b) => b.views - a.views };
+  const by = { new: (a, b) => b.publishedAt.localeCompare(a.publishedAt), old: (a, b) => a.publishedAt.localeCompare(b.publishedAt), views: (a, b) => b.views - a.views, likes: (a, b) => (db.likes[b.id] || 0) - (db.likes[a.id] || 0) || b.views - a.views };
   list.sort(by[sort] || by.new);
   const total = list.length;
   offset = Math.max(0, +offset || 0); limit = Math.min(60, Math.max(1, +limit || 24));
   return { total, items: list.slice(offset, offset + limit).map(admin ? (v => v) : publicVideo) };
 }
+let metaCache = null, metaAt = 0;
+const bust = () => { metaCache = null; };
 function meta() {
+  if (metaCache && Date.now() - metaAt < 30e3) return metaCache;
+  metaCache = buildMeta(); metaAt = Date.now();
+  return metaCache;
+}
+function buildMeta() {
   const vis = Object.values(db.videos).filter(v => !v.hidden);
   const chans = {}, years = {};
   for (const v of vis) {
@@ -297,15 +362,42 @@ function meta() {
   const types = { clips: 0, videos: 0, streams: 0 };
   for (const v of vis) { if (v.duration >= STREAM_MIN) types.streams++; else if (v.duration > CLIP_MAX) types.videos++; else if (v.duration) types.clips++; }
   const allCh = Object.values(chans);
+  const trending = vis.map(v => [v, trendScore(v)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v]) => publicVideo(v));
+  const md = dubaiMD(Date.now()), yr = new Date().getFullYear();
+  const onThisDay = vis.filter(v => v.publishedAt && dubaiMD(v.publishedAt) === md && +v.publishedAt.slice(0, 4) < yr)
+    .sort((a, b) => b.views - a.views).slice(0, 12).map(publicVideo);
+  const loved = vis.filter(v => db.likes[v.id] > 0).sort((a, b) => db.likes[b.id] - db.likes[a.id] || b.views - a.views).slice(0, 12).map(publicVideo);
+  const categories = CATS.map(c => ({ id: c.id, name: c.name, count: vis.filter(v => c.re.test(cleanTitle(v.title))).length })).filter(c => c.count);
+  const characters = db.characters.map(c => {
+    const hits = vis.filter(v => charHit(v, c)).sort((a, b) => b.views - a.views);
+    return { id: c.id, name: c.name, count: hits.length, thumb: hits[0]?.thumb || '' };
+  }).filter(c => c.count).sort((a, b) => b.count - a.count);
+  const events = [...db.events].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(eventCard);
   return {
     siteName: db.settings.siteName, tagline: db.settings.tagline,
     count: vis.length, totalViews: vis.reduce((s, v) => s + v.views, 0), types,
     streamerCount: allCh.length,
     channels: allCh.filter(c => c.count >= 3).sort((a, b) => b.count - a.count).map(c => ({ ...c, avatar: db.avatars?.[c.id] && db.avatars[c.id] !== '-' ? db.avatars[c.id] : '' })),
     years: Object.entries(years).sort((a, b) => b[0].localeCompare(a[0])).map(([y, n]) => ({ y, n })),
-    pinned, top, streams, latest, lastFetch: db.state.lastFetch,
+    pinned, top, streams, latest, trending, onThisDay, loved, categories, characters, events, lastFetch: db.state.lastFetch,
   };
 }
+
+// ---------- الأحداث ----------
+function eventCard(e) {
+  const vids = (e.videoIds || []).map(id => db.videos[id]).filter(v => v && !v.hidden);
+  const cover = db.videos[e.cover] && !db.videos[e.cover].hidden ? db.videos[e.cover] : [...vids].sort((a, b) => b.views - a.views)[0];
+  return { id: e.id, title: e.title, date: e.date, desc: e.desc || '', count: vids.length, thumb: cover?.thumb || '' };
+}
+function eventFull(e) {
+  const vids = (e.videoIds || []).map(id => db.videos[id]).filter(v => v && !v.hidden)
+    .sort((a, b) => (a.publishedAt || '').localeCompare(b.publishedAt || ''));
+  return { ...eventCard(e), videos: vids.map(publicVideo) };
+}
+
+// ---------- الإعجاب ----------
+const likeRate = new Map(); // ip -> {n, day}
+function likeKey(ip, id) { return crypto.createHash('sha256').update(SALT + ip + id).digest('hex').slice(0, 20); }
 
 // ---------- الدخول للوحة ----------
 const sessions = new Map(); // token -> expiry
@@ -318,7 +410,7 @@ function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'",
 };
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
@@ -355,6 +447,24 @@ const server = http.createServer(async (req, res) => {
       return v && !v.hidden ? send(res, 200, publicVideo(v)) : send(res, 404, { error: 'المقطع مو موجود' });
     }
     if (p === '/healthz') return send(res, 200, { ok: true });
+    if (p.startsWith('/api/event/') && req.method === 'GET') {
+      const e = db.events.find(x => x.id === p.split('/')[3]);
+      return e ? send(res, 200, eventFull(e)) : send(res, 404, { error: 'الحدث مو موجود' });
+    }
+    if (p.startsWith('/api/like/') && req.method === 'POST') {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const id = p.split('/')[3], v = db.videos[id];
+      if (!v || v.hidden) return send(res, 404, { error: 'المقطع مو موجود' });
+      const r = likeRate.get(ip) || { n: 0, day: dayKey() };
+      if (r.day !== dayKey()) { r.n = 0; r.day = dayKey(); }
+      if (++r.n > 300) return send(res, 429, { error: 'كثير، جرّب بكرة' });
+      likeRate.set(ip, r);
+      const { on } = await readBody(req), k = likeKey(ip, id);
+      if (on && !db.likeKeys[k]) { db.likeKeys[k] = 1; db.likes[id] = (db.likes[id] || 0) + 1; }
+      if (!on && db.likeKeys[k]) { delete db.likeKeys[k]; db.likes[id] = Math.max(0, (db.likes[id] || 1) - 1); }
+      save(); bust();
+      return send(res, 200, { likes: db.likes[id] || 0 });
+    }
 
     // ---- اللوحة ----
     if (p === ADMIN_PATH) { res.writeHead(302, { Location: ADMIN_PATH + '/' }); return res.end(); }
@@ -386,7 +496,7 @@ const server = http.createServer(async (req, res) => {
           hasKey: !!API_KEY, total: all.length, hidden: all.filter(v => v.hidden).length, pinned: all.filter(v => v.pinned).length,
           quotaUsed: quotaLeft() >= 0 ? db.quota.used : DAILY_BUDGET, quotaBudget: DAILY_BUDGET, running,
           lastFetch: db.state.lastFetch, lastError: db.state.lastError, backfill: db.state.backfill, backfillDone: db.state.backfillDone,
-          backfillFrom: BACKFILL_FROM, settings: db.settings, log: db.state.log.slice(0, 25), everyMin: FETCH_EVERY_MIN,
+          backfillFrom: BACKFILL_FROM, settings: db.settings, characters: db.characters, log: db.state.log.slice(0, 25), everyMin: FETCH_EVERY_MIN,
         });
       }
       if (route === 'videos') return send(res, 200, query({ ...Q, admin: true }));
@@ -395,7 +505,7 @@ const server = http.createServer(async (req, res) => {
         if ('hidden' in body) v.hidden = !!body.hidden;
         if ('pinned' in body) v.pinned = !!body.pinned;
         if (typeof body.title === 'string' && body.title.trim()) v.title = body.title.trim().slice(0, 200);
-        save(); return send(res, 200, v);
+        save(); bust(); return send(res, 200, v);
       }
       if (route === 'add' && req.method === 'POST') {
         const id = videoIdFrom(body.url);
@@ -425,13 +535,34 @@ const server = http.createServer(async (req, res) => {
         save(); return send(res, 200, { ok: true, settings: db.settings });
       }
       if (route === 'fetch' && req.method === 'POST') { runFetch('يدوي'); return send(res, 200, { ok: true, msg: 'بدأ الجمع' }); }
+      if (route === 'events' && req.method === 'GET') return send(res, 200, { events: [...db.events].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(e => ({ ...e, videos: (e.videoIds || []).map(id => db.videos[id]).filter(Boolean).map(publicVideo) })) });
+      if (route === 'event' && req.method === 'POST') {
+        const title = String(body.title || '').trim().slice(0, 120);
+        if (!title) return send(res, 400, { error: 'اكتب اسم الحدث' });
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date || '') ? body.date : dayKey();
+        const ids = [...new Set((Array.isArray(body.videoIds) ? body.videoIds : []).filter(id => /^[\w-]{11}$/.test(id)))].slice(0, 200);
+        const missing = ids.filter(id => !db.videos[id]);
+        if (missing.length) await storeIds(missing, 'manual', { force: true });
+        const videoIds = ids.filter(id => db.videos[id]);
+        let e = db.events.find(x => x.id === body.id);
+        if (!e) { e = { id: crypto.randomBytes(5).toString('hex'), createdAt: Date.now() }; db.events.push(e); }
+        Object.assign(e, { title, date, desc: String(body.desc || '').trim().slice(0, 1500), videoIds, cover: videoIds.includes(body.cover) ? body.cover : videoIds[0] || '' });
+        save(); bust(); return send(res, 200, { ok: true, event: e });
+      }
+      if (route === 'event-delete' && req.method === 'POST') { db.events = db.events.filter(e => e.id !== body.id); save(); bust(); return send(res, 200, { ok: true }); }
+      if (route === 'characters' && req.method === 'POST') {
+        if (!Array.isArray(body.list)) return send(res, 400, { error: 'بيانات غلط' });
+        db.characters = body.list.map(c => ({ name: String(c.name || '').trim().slice(0, 60), aliases: String(c.aliases || c.name || '').split(/[,،]/).map(a => a.trim()).filter(Boolean).slice(0, 10) }))
+          .filter(c => c.name).slice(0, 60).map((c, i) => ({ id: 'c' + (i + 1), ...c, aliases: c.aliases.length ? c.aliases : [c.name] }));
+        save(); bust(); return send(res, 200, { ok: true, characters: db.characters });
+      }
       if (route === 'backfill-restart' && req.method === 'POST') { db.state.backfill = null; db.state.backfillDone = false; save(); return send(res, 200, { ok: true }); }
       return send(res, 404, { error: 'مو موجود' });
     }
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (p === '/' || /^\/v\/[\w-]{11}$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {
     console.error(e);

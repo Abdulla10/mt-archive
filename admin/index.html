@@ -68,6 +68,39 @@
       </section>
     </div>
 
+    <section class="panel" id="evPanel">
+      <div class="ph"><h2 id="evFormTitle">سوّ حدث جديد</h2><button class="btn outline sm" id="evNew" hidden>حدث جديد</button></div>
+      <p class="sub">الحدث يجمع كل المقاطع اللي صوّرت نفس اللحظة من أكثر من ستريمر (حرب، مداهمة، إعدام، افتتاح موسم...). ويطلع في الصفحة الرئيسية في قسم «أحداث ميستري تاون».</p>
+      <form id="evForm" class="setf">
+        <label>اسم الحدث<span class="field"><input id="evName" maxlength="120" placeholder="مثال: مداهمة مقر الكتيبة" required></span></label>
+        <label>تاريخ الحدث<span class="field"><input id="evDateIn" type="date" required></span></label>
+        <label>وصف قصير (اختياري)<textarea id="evDescIn" rows="3" maxlength="1500" placeholder="شو صار في هالحدث؟"></textarea></label>
+        <div>
+          <b class="lbl">مقاطع الحدث <span id="evSelCount">(0)</span></b>
+          <p class="sub small">اضغط ★ عشان تختار صورة الغلاف.</p>
+          <div class="sel" id="evSel"></div>
+        </div>
+        <div>
+          <b class="lbl">أضف مقاطع</b>
+          <label class="field grow" style="margin-top:8px"><input id="evSearch" type="search" placeholder="ابحث في الأرشيف عن مقاطع الحدث"></label>
+          <div class="pick" id="evPick"></div>
+          <div class="inline"><label class="field grow"><input id="evLink" placeholder="أو الصق رابط مقطع يوتيوب" dir="ltr"></label><button class="btn outline sm" type="button" id="evLinkAdd">إضافة</button></div>
+        </div>
+        <div class="inline"><button class="btn primary sm" type="submit">حفظ الحدث</button><span class="msg" id="evMsg"></span></div>
+      </form>
+      <h3 class="lbl" style="margin-top:26px">الأحداث المحفوظة</h3>
+      <ul class="evlist" id="evList"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>الشخصيات</h2>
+      <p class="sub">كل سطر شخصية: الاسم، وبعده نقطتين، وبعدها الكلمات اللي تدل عليها في عناوين المقاطع، بينها فاصلة. الموقع يجمع مقاطع كل شخصية بروحه.</p>
+      <form id="chForm2" class="setf">
+        <textarea id="charsIn" rows="10" dir="rtl" placeholder="كيلر تشاندلر: كيلر، تشاندلر"></textarea>
+        <div class="inline"><button class="btn primary sm" type="submit">حفظ الشخصيات</button><span class="msg" id="charsMsg"></span></div>
+      </form>
+    </section>
+
     <section class="panel">
       <div class="ph">
         <h2>المقاطع</h2>

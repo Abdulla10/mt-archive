@@ -5,15 +5,18 @@ const nf = new Intl.NumberFormat('ar-u-nu-latn', { notation: 'compact', maximumF
 const nfFull = new Intl.NumberFormat('ar-u-nu-latn');
 const df = new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
 const dShort = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'short', year: 'numeric' });
+const dDay = new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'long' });
 const fmtDate = (s, short) => { try { return (short ? dShort : df).format(new Date(s)); } catch { return ''; } };
 const fmtDur = s => { if (!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const thumbOk = u => /^https:\/\/i\.ytimg\.com\//.test(u || '');
-const idOk = id => /^[\w-]{11}$/.test(id || '');
-const api = async (p) => { const r = await fetch(p); if (!r.ok) throw new Error(r.status); return r.json(); };
-const cache = new Map();
-
-let META = null, state = { q: '', channel: '', sort: 'new', year: '', type: '', offset: 0, total: 0 };
 const avOk = u => /^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//.test(u || '');
+const idOk = id => /^[\w-]{11}$/.test(id || '');
+const api = async (p, opt) => { const r = await fetch(p, opt); if (!r.ok) throw new Error(r.status); return r.json(); };
+const cache = new Map();
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let META = null, state = { q: '', channel: '', sort: 'new', year: '', type: '', cat: '', char: '', offset: 0, total: 0 };
 
 // ---------- الشريط العلوي ----------
 const nav = $('nav');
@@ -30,9 +33,11 @@ function card(v, opts = {}) {
       <span class="play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></span>
       ${v.live ? '<span class="dur live">مباشر</span>' : v.duration ? `<span class="dur">${fmtDur(v.duration)}</span>` : ''}
       ${v.pinned && !opts.noPin ? '<span class="pin">حدث كبير</span>' : ''}
+      ${opts.rank ? `<span class="rank">${opts.rank}</span>` : ''}
+      ${v.likes ? `<span class="hearts">♥ ${nf.format(v.likes)}</span>` : ''}
     </div>
     <div class="c-title">${esc(v.title)}</div>
-    <div class="c-meta"><span class="ch">${avOk(v.avatar) ? `<img src="${esc(v.avatar)}" alt="" loading="lazy">` : ''}${esc(v.channelTitle)}</span><span>${fmtDate(v.publishedAt, true)}</span>${v.views ? `<span>${nf.format(v.views)} مشاهدة</span>` : ''}</div>
+    <div class="c-meta"><span class="ch">${avOk(v.avatar) ? `<img src="${esc(v.avatar)}" alt="" loading="lazy">` : ''}${esc(v.channelTitle)}</span><span>${opts.year ? esc((v.publishedAt || '').slice(0, 4)) : fmtDate(v.publishedAt, true)}</span>${v.views ? `<span>${nf.format(v.views)} مشاهدة</span>` : ''}</div>
   </button>`;
 }
 document.addEventListener('click', e => {
@@ -41,11 +46,11 @@ document.addEventListener('click', e => {
 });
 
 // ---------- الصفوف ----------
-function fillRow(rowId, secId, list, opts) {
+function fillRow(rowId, secId, list, opts = {}) {
   const sec = $(secId);
   if (!list?.length) { sec.hidden = true; return; }
   sec.hidden = false;
-  $(rowId).innerHTML = list.map(v => card(v, opts)).join('');
+  $(rowId).innerHTML = list.map((v, i) => card(v, { ...opts, rank: opts.ranked ? i + 1 : 0 })).join('');
 }
 document.querySelectorAll('.arrows').forEach(box => {
   const row = $(box.dataset.for);
@@ -55,8 +60,19 @@ document.querySelectorAll('.arrows').forEach(box => {
   prev.onclick = () => step(1); next.onclick = () => step(-1); // اتجاه عربي
 });
 
+// ---------- أيقونات التصنيفات ----------
+const ICONS = {
+  chase: '<path d="M3 16h1m16 0h1M5 16l1.5-5h11L19 16M5 16h14v3H5zM7.5 19v1.5M16.5 19v1.5"/><path d="M2 8h4M1 11h3"/>',
+  raid: '<path d="M12 3 4 6v6c0 4.5 3.4 7.7 8 9 4.6-1.3 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  gang: '<path d="M4 9c0-3 3.6-5 8-5s8 2 8 5c0 5-3 9-8 11-5-2-8-6-8-11z"/><path d="M8 10h2.5M13.5 10H16"/>',
+  police: '<path d="m12 2 2.4 4.9 5.4.8-3.9 3.8.9 5.3L12 14.3 7.2 16.8l.9-5.3L4.2 7.7l5.4-.8z"/><path d="M8 21h8"/>',
+  kill: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.5"/>',
+  heist: '<path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M10 14h4"/>',
+  funny: '<circle cx="12" cy="12" r="9"/><path d="M8 14c1 2 2.4 3 4 3s3-1 4-3M9 9.5h.01M15 9.5h.01"/>',
+};
+
 // ---------- الواجهة ----------
-const AV = ['#e3243f', '#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6'];
+const AV = ['#ff5500', '#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6'];
 function renderMeta(m) {
   META = m;
   document.title = m.siteName;
@@ -68,22 +84,80 @@ function renderMeta(m) {
     ['قناة', nfFull.format(m.streamerCount || m.channels.length)],
     ['الفترة', yrs.length ? (yrs.at(-1) === yrs[0] ? yrs[0] : `${yrs.at(-1)} – ${yrs[0]}`) : '—'],
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
-
   if (m.tagline) $('lead').textContent = m.tagline;
-  const hero = m.pinned[0] || m.top[0];
-  if (hero) { cache.set(hero.id, hero); $('heroPlay').hidden = false; $('heroPlay').onclick = () => openPlayer(hero.id); }
 
+  fillRow('rowTrend', 'trendSec', m.trending, { ranked: true });
+  renderEvents(m.events);
+  renderCats(m.categories);
+  renderChars(m.characters);
   fillRow('rowBig', 'big', m.pinned, { noPin: true });
+  fillRow('rowOtd', 'otdSec', m.onThisDay, { year: true });
+  $('otdSub').textContent = `مقاطع صارت يوم ${dDay.format(new Date())} في السنوات اللي فاتت.`;
+  fillRow('rowLoved', 'lovedSec', m.loved);
   fillRow('rowTop', 'topSec', m.top);
   fillRow('rowStream', 'streamSec', m.streams);
   fillRow('rowNew', 'newSec', m.latest);
 
   $('channel').innerHTML = '<option value="">كل الستريمرز</option>' + m.channels.map(c => `<option value="${esc(c.id)}">${esc(c.title)} (${c.count})</option>`).join('');
   $('channel').value = state.channel;
-  renderYears(); renderTypes();
+  renderYears(); renderTypes(); renderActive();
   renderStreamers(false);
   if (m.lastFetch) $('upd').textContent = 'آخر تحديث: ' + new Intl.DateTimeFormat('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(m.lastFetch));
 }
+
+function renderEvents(list) {
+  $('events').hidden = !list?.length;
+  if (!list?.length) return;
+  $('rowEvents').innerHTML = list.map(e => `<button class="ev" data-ev="${esc(e.id)}">
+    <div class="ev-img">${thumbOk(e.thumb) ? `<img src="${esc(e.thumb)}" alt="" loading="lazy">` : ''}<span class="ev-date">${esc(fmtDate(e.date))}</span></div>
+    <b>${esc(e.title)}</b><small>${nfFull.format(e.count)} مقطع</small></button>`).join('');
+}
+$('rowEvents').addEventListener('click', e => { const b = e.target.closest('[data-ev]'); if (b) openEvent(b.dataset.ev); });
+
+function renderCats(list) {
+  $('cats').hidden = !list?.length;
+  if (!list?.length) return;
+  $('catGrid').innerHTML = list.map(c => `<button class="cat" data-cat="${esc(c.id)}" aria-pressed="${c.id === state.cat}">
+    <span class="ci"><svg viewBox="0 0 24 24">${ICONS[c.id] || ICONS.raid}</svg></span><b>${esc(c.name)}</b><small>${nfFull.format(c.count)} مقطع</small></button>`).join('');
+}
+$('catGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  state.cat = state.cat === b.dataset.cat ? '' : b.dataset.cat;
+  renderCats(META.categories); renderActive(); loadGrid();
+  if (state.cat) $('archive').scrollIntoView({ behavior: 'smooth' });
+});
+
+function renderChars(list) {
+  $('chars').hidden = !list?.length;
+  if (!list?.length) return;
+  $('rowChars').innerHTML = list.map(c => `<button class="chr" data-char="${esc(c.id)}" aria-pressed="${c.id === state.char}">
+    <span class="chr-img">${thumbOk(c.thumb) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : ''}</span><b>${esc(c.name)}</b><small>${nfFull.format(c.count)} مقطع</small></button>`).join('');
+}
+$('rowChars').addEventListener('click', e => {
+  const b = e.target.closest('[data-char]'); if (!b) return;
+  state.char = b.dataset.char;
+  renderChars(META.characters); renderActive(); loadGrid();
+  $('archive').scrollIntoView({ behavior: 'smooth' });
+});
+
+// الفلاتر المختارة فوق الأرشيف
+function renderActive() {
+  if (!META) return;
+  const chips = [];
+  if (state.cat) chips.push(['cat', 'التصنيف: ' + (META.categories.find(c => c.id === state.cat)?.name || '')]);
+  if (state.char) chips.push(['char', 'الشخصية: ' + (META.characters.find(c => c.id === state.char)?.name || '')]);
+  if (state.channel) chips.push(['channel', 'الستريمر: ' + (META.channels.find(c => c.id === state.channel)?.title || '')]);
+  $('active').hidden = !chips.length;
+  $('active').innerHTML = chips.map(([k, l]) => `<button data-rm="${k}">${esc(l)}<span aria-hidden="true">✕</span></button>`).join('') + (chips.length > 1 ? '<button data-rm="all" class="clear">مسح الكل</button>' : '');
+}
+$('active').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return;
+  const k = b.dataset.rm;
+  if (k === 'all') { state.cat = state.char = state.channel = ''; } else state[k] = '';
+  $('channel').value = state.channel;
+  renderCats(META.categories); renderChars(META.characters); renderActive(); loadGrid();
+});
+
 let stAll = false;
 function renderStreamers(all) {
   stAll = all;
@@ -110,18 +184,18 @@ function renderYears() {
 $('years').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; state.year = b.dataset.y; renderYears(); loadGrid(); });
 $('stGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-ch]'); if (!b) return;
-  state.channel = b.dataset.ch; $('channel').value = state.channel; loadGrid();
+  state.channel = b.dataset.ch; $('channel').value = state.channel; renderActive(); loadGrid();
   $('archive').scrollIntoView({ behavior: 'smooth' });
 });
 
 // ---------- الأرشيف ----------
 let reqN = 0;
+const filterQS = extra => new URLSearchParams({ q: state.q, channel: state.channel, sort: state.sort, year: state.year, type: state.type, cat: state.cat, char: state.char, ...extra });
 async function loadGrid(append = false) {
   const n = ++reqN;
   if (!append) { state.offset = 0; $('grid').innerHTML = Array(8).fill('<div class="card skel"><div class="thumb"></div><div class="c-title"></div></div>').join(''); }
-  const qs = new URLSearchParams({ q: state.q, channel: state.channel, sort: state.sort, year: state.year, type: state.type, offset: state.offset, limit: 24 });
   try {
-    const r = await api('/api/videos?' + qs);
+    const r = await api('/api/videos?' + filterQS({ offset: state.offset, limit: 24 }));
     if (n !== reqN) return;
     state.total = r.total;
     const html = r.items.map(v => card(v)).join('');
@@ -131,6 +205,7 @@ async function loadGrid(append = false) {
       : '<div class="empty"><h3>الأرشيف يتجهّز</h3>الموقع يجمع المقاطع من يوتيوب الحين، ارجع بعد شوي.</div>');
     state.offset += r.items.length;
     $('more').hidden = state.offset >= r.total;
+    $('playAll').hidden = !r.total;
     $('archCount').textContent = r.total ? `${nfFull.format(r.total)} مقطع` : '';
   } catch {
     if (n === reqN && !append) $('grid').innerHTML = '<div class="empty"><h3>صار خطأ في التحميل</h3>حدّث الصفحة وجرّب مرة ثانية.</div>';
@@ -142,21 +217,44 @@ const setQ = v => { clearTimeout(tq); tq = setTimeout(() => { state.q = v.trim()
 $('q').addEventListener('input', e => { $('navQ').value = e.target.value; setQ(e.target.value); });
 $('navQ').addEventListener('input', e => { $('q').value = e.target.value; setQ(e.target.value); });
 $('navQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('archive').scrollIntoView({ behavior: 'smooth' }); });
-$('channel').onchange = e => { state.channel = e.target.value; loadGrid(); };
+$('channel').onchange = e => { state.channel = e.target.value; renderActive(); loadGrid(); };
 $('sort').onchange = e => { state.sort = e.target.value; loadGrid(); };
+
+// ---------- الإعجاب ----------
+let liked = new Set(store.get('mt_liked', []));
+async function toggleLike(id) {
+  const on = !liked.has(id);
+  on ? liked.add(id) : liked.delete(id);
+  store.set('mt_liked', [...liked].slice(-2000));
+  setLikeUI(id, (cache.get(id)?.likes || 0) + (on ? 1 : -1));
+  try {
+    const r = await api('/api/like/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT': '1' }, body: JSON.stringify({ on }) });
+    const v = cache.get(id); if (v) v.likes = r.likes;
+    setLikeUI(id, r.likes);
+  } catch { toast('ما قدرنا نحفظ إعجابك، جرّب بعد شوي'); }
+}
+function setLikeUI(id, n) {
+  $('pLike').setAttribute('aria-pressed', liked.has(id));
+  $('pLikes').textContent = nfFull.format(Math.max(0, n || 0));
+}
 
 // ---------- المشغّل ----------
 const player = $('player');
-let lastFocus = null;
+let lastFocus = null, curId = null;
 async function openPlayer(id, fromUrl) {
   if (!idOk(id)) return;
   let v = cache.get(id);
   if (!v) { try { v = await api('/api/video/' + id); cache.set(id, v); } catch { toast('المقطع مو موجود'); return; } }
-  lastFocus = document.activeElement;
+  lastFocus = document.activeElement; curId = id;
   $('pFrame').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&hl=ar" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   $('pTitle').textContent = v.title;
   $('pMeta').textContent = [v.channelTitle, fmtDate(v.publishedAt), v.views ? nfFull.format(v.views) + ' مشاهدة' : ''].filter(Boolean).join('  ·  ');
   $('pDesc').textContent = (v.desc || '').trim();
+  setLikeUI(id, v.likes || 0);
+  const url = location.origin + '/v/' + id, txt = v.title + ' — ' + (META?.siteName || 'أرشيف ميستري تاون');
+  $('shWa').href = 'https://wa.me/?text=' + encodeURIComponent(txt + '\n' + url);
+  $('shSc').href = 'https://www.snapchat.com/scan?attachmentUrl=' + encodeURIComponent(url);
+  $('shX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(txt) + '&url=' + encodeURIComponent(url);
   player.hidden = false; document.body.style.overflow = 'hidden';
   player.querySelector('.p-close').focus();
   if (!fromUrl && location.pathname !== '/v/' + id) history.pushState({ v: id }, '', '/v/' + id);
@@ -169,20 +267,119 @@ async function openPlayer(id, fromUrl) {
 }
 function closePlayer(fromPop) {
   if (player.hidden) return;
-  player.hidden = true; $('pFrame').innerHTML = ''; document.body.style.overflow = '';
-  if (!fromPop && location.pathname.startsWith('/v/')) history.pushState({}, '', '/');
+  player.hidden = true; $('pFrame').innerHTML = ''; curId = null;
+  if ($('evPage').hidden) document.body.style.overflow = '';
+  if (!fromPop && location.pathname.startsWith('/v/')) history.pushState({}, '', curEvent ? '/e/' + curEvent : '/');
   lastFocus?.focus?.();
 }
 player.addEventListener('click', e => { if (e.target.closest('[data-close]')) closePlayer(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closePlayer(); });
-addEventListener('popstate', () => {
-  const m = /^\/v\/([\w-]{11})$/.exec(location.pathname);
-  if (m) openPlayer(m[1], true); else closePlayer(true);
-});
+$('pLike').onclick = () => curId && toggleLike(curId);
 $('pShare').onclick = async () => {
-  try { await navigator.clipboard.writeText(location.href); toast('انسخ الرابط'); }
-  catch { toast(location.href); }
+  try { await navigator.clipboard.writeText(location.origin + '/v/' + curId); toast('انسخ الرابط'); }
+  catch { toast(location.origin + '/v/' + curId); }
 };
+
+// ---------- صفحة الحدث ----------
+let curEvent = null, evVideos = [];
+async function openEvent(id, fromUrl) {
+  let e;
+  try { e = await api('/api/event/' + id); } catch { toast('الحدث مو موجود'); return; }
+  curEvent = id; evVideos = e.videos;
+  $('evHero').style.backgroundImage = thumbOk(e.thumb) ? `url('${e.thumb}')` : '';
+  $('evDate').textContent = fmtDate(e.date);
+  $('evTitle').textContent = e.title;
+  $('evDesc').textContent = e.desc;
+  $('evCount').textContent = `${nfFull.format(e.videos.length)} مقطع من الحدث، مرتبة من أول لحظة`;
+  $('evGrid').innerHTML = e.videos.map(v => card(v)).join('') || '<div class="empty"><h3>ما في مقاطع للحين</h3></div>';
+  $('evPlay').hidden = !e.videos.length;
+  $('evPage').hidden = false; $('evPage').scrollTop = 0; document.body.style.overflow = 'hidden';
+  $('evClose').focus();
+  if (!fromUrl && location.pathname !== '/e/' + id) history.pushState({ e: id }, '', '/e/' + id);
+}
+function closeEvent(fromPop) {
+  if ($('evPage').hidden) return;
+  $('evPage').hidden = true; curEvent = null;
+  if (player.hidden) document.body.style.overflow = '';
+  if (!fromPop) history.pushState({}, '', '/');
+}
+$('evClose').onclick = () => closeEvent();
+$('evPlay').onclick = () => startTV(evVideos, 'الحدث: ' + $('evTitle').textContent);
+
+// ---------- وضع التلفزيون ----------
+let tvQ = [], tvI = 0, tvYT = null, tvLabel = '';
+function loadYT() {
+  if (window.YT?.Player) return Promise.resolve();
+  return new Promise((ok, bad) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); ok(); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = bad;
+    document.head.appendChild(s);
+  });
+}
+async function startTV(list, label) {
+  list = (list || []).filter(v => idOk(v.id));
+  if (!list.length) { toast('ما في مقاطع للتشغيل'); return; }
+  closePlayer();
+  tvQ = list; tvI = 0; tvLabel = label || 'تلفزيون ميستري تاون';
+  list.forEach(v => cache.set(v.id, v));
+  $('tv').hidden = false; document.body.style.overflow = 'hidden';
+  try { await loadYT(); } catch { toast('ما قدرنا نشغّل التلفزيون'); stopTV(); return; }
+  if (tvYT) { tvYT.loadVideoById(tvQ[0].id); }
+  else tvYT = new YT.Player('tvPlayer', {
+    host: 'https://www.youtube-nocookie.com', videoId: tvQ[0].id,
+    playerVars: { autoplay: 1, rel: 0, playsinline: 1, hl: 'ar' },
+    events: {
+      onReady: e => e.target.playVideo(),
+      onStateChange: e => { if (e.data === 0) tvStep(1); },
+      onError: () => tvStep(1),
+    },
+  });
+  tvInfo();
+}
+function tvInfo() {
+  const v = tvQ[tvI]; if (!v) return;
+  $('tvTitle').textContent = v.title;
+  $('tvMeta').textContent = [tvLabel, v.channelTitle].filter(Boolean).join('  ·  ');
+  $('tvCount').textContent = `${nfFull.format(tvI + 1)} / ${nfFull.format(tvQ.length)}`;
+}
+function tvStep(d) {
+  if (!tvQ.length) return;
+  tvI = (tvI + d + tvQ.length) % tvQ.length;
+  tvYT?.loadVideoById?.(tvQ[tvI].id); tvInfo();
+}
+function stopTV() {
+  $('tv').hidden = true; tvYT?.stopVideo?.();
+  if (player.hidden && $('evPage').hidden) document.body.style.overflow = '';
+}
+$('tvNext').onclick = () => tvStep(1);
+$('tvPrev').onclick = () => tvStep(-1);
+$('tvClose').onclick = stopTV;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+$('tvBtn').onclick = async () => {
+  try {
+    const r = await api('/api/videos?' + new URLSearchParams({ type: 'clips', sort: 'views', limit: 60 }));
+    startTV(shuffle(r.items), 'أقوى الكليبات');
+  } catch { toast('ما قدرنا نشغّل التلفزيون'); }
+};
+$('playAll').onclick = async () => {
+  try {
+    const r = await api('/api/videos?' + filterQS({ limit: 60 }));
+    startTV(r.items, 'من الأرشيف');
+  } catch { toast('ما قدرنا نشغّل المقاطع'); }
+};
+
+// ---------- التنقل ----------
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('tv').hidden) stopTV(); else if (!player.hidden) closePlayer(); else closeEvent();
+});
+function route(fromUrl) {
+  const v = /^\/v\/([\w-]{11})$/.exec(location.pathname), ev = /^\/e\/([a-f0-9]{10})$/.exec(location.pathname);
+  if (v) openPlayer(v[1], fromUrl); else closePlayer(true);
+  if (ev) { if (curEvent !== ev[1]) openEvent(ev[1], fromUrl); } else if (!v) closeEvent(true);
+}
+addEventListener('popstate', () => route(true));
+
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
 
@@ -196,6 +393,5 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 // ---------- البداية ----------
 api('/api/meta').then(renderMeta).catch(() => {});
 loadGrid();
-const m0 = /^\/v\/([\w-]{11})$/.exec(location.pathname);
-if (m0) openPlayer(m0[1], true);
+route(true);
 }
