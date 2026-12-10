@@ -220,7 +220,7 @@ module.exports = function portal(ctx) {
     { q: 'حرفين RP في كلمة MTRP وش معناهم؟', c: 'رول بلاي (RolePlay)', w: ['ريد بوينت', 'ريال برو', 'ريسبكت بلس'] },
   ];
 
-  function buildQuiz(seed, n = 10) {
+  function buildQuiz(seed, n = 15) {
     const r = rng(seed);
     const pool = V().filter(v => v.views >= 300 && cleanTitle(v.title).length >= 8);
     const qs = [];
@@ -251,7 +251,7 @@ module.exports = function portal(ctx) {
         const v = pick(cands, r); if (!v) return null;
         let t = cleanTitle(v.title);
         for (const a of [...c.aliases].sort((x, y) => y.length - x.length)) t = t.split(a).join('…');
-        if (!t.includes('…')) return null;
+        if (!t.includes('…') || /#[^\s]*…|…_|_…|…\s*…/.test(t)) return null;
         return { kind: 'شخصية', q: 'كمّل العنوان: منو الشخصية المخفية؟', img: v.thumb, sub: t, ...withOpts(c.name, shuffle(chars.filter(o => o.id !== c.id), r).map(o => o.name), r) };
       },
       views() {
@@ -261,15 +261,41 @@ module.exports = function portal(ctx) {
         if (new Set(titles).size < 4) return null;
         return { kind: 'مشاهدات', q: 'أي مقطع من هذول أكثر مشاهدة؟', ...withOpts(titles[0], titles.slice(1), r) };
       },
+      oldest() {
+        const four = shuffle(pool, r).slice(0, 4).sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+        if (four.length < 4 || new Date(four[1].publishedAt) - new Date(four[0].publishedAt) < 30 * 864e5) return null;
+        const titles = four.map(v => cleanTitle(v.title).slice(0, 70));
+        if (new Set(titles).size < 4) return null;
+        return { kind: 'تاريخ', q: 'أي مقطع من هذول انرفع أول؟', ...withOpts(titles[0], titles.slice(1), r) };
+      },
+      topChar() {
+        const cs = shuffle(chars, r).slice(0, 4).map(c => ({ c, n: pool.filter(v => mentions(v, c)).length })).sort((a, b) => b.n - a.n);
+        if (cs.length < 4 || cs[0].n === cs[1].n) return null;
+        return { kind: 'شخصيات', q: 'أي اسم من هذول ينكتب في عناوين مقاطع ميستري أكثر؟', ...withOpts(cs[0].c.name, cs.slice(1).map(x => x.c.name), r) };
+      },
+      topChannel() {
+        if (bigChans.length < 4) return null;
+        const cs = shuffle(bigChans, r).slice(0, 4).map(id => ({ t: chanTitle[id], n: chanCount[id] })).sort((a, b) => b.n - a.n);
+        if (cs[0].n === cs[1].n || new Set(cs.map(x => x.t)).size < 4) return null;
+        return { kind: 'قنوات', q: 'أي قناة من هذول رفعت مقاطع عن ميستري أكثر؟', ...withOpts(cs[0].t, cs.slice(1).map(x => x.t), r) };
+      },
+      duration() {
+        const v = pick(pool.filter(x => x.duration > 0), r); if (!v) return null;
+        const b = d => d < 60 ? 'أقل من دقيقة' : d < 300 ? 'من دقيقة لـ ٥ دقايق' : d < 1800 ? 'من ٥ دقايق لـ نص ساعة' : 'أكثر من نص ساعة';
+        const all = ['أقل من دقيقة', 'من دقيقة لـ ٥ دقايق', 'من ٥ دقايق لـ نص ساعة', 'أكثر من نص ساعة'];
+        const opts = all, a = all.indexOf(b(v.duration));
+        return { kind: 'مدة', q: 'كم طول هالمقطع تقريباً؟', img: v.thumb, sub: cleanTitle(v.title), opts, a };
+      },
     };
     const fixed = [...FIXED, ...db.quizCustom.map(x => ({ q: x.q, c: x.opts[x.a], w: x.opts.filter((_, i) => i !== x.a) }))];
     const f = pick(fixed, r);
     qs.push({ kind: 'معلومة', q: f.q, ...withOpts(f.c, f.w, r) });
-    const order = ['character', 'year', 'channel', 'views'];
+    const order = ['character', 'year', 'channel', 'views', 'oldest', 'topChar', 'character', 'year', 'topChannel', 'duration'];
     let tries = 0;
-    while (qs.length < n && tries++ < 200) {
-      const g = gens[order[qs.length % order.length]]();
-      if (g && !qs.some(x => x.sub && x.sub === g.sub)) qs.push(g);
+    while (qs.length < n && tries++ < 400) {
+      const g = gens[order[tries % order.length]]();
+      const key = q => q.q + '|' + (q.sub || '') + '|' + [...q.opts].sort().join(',');
+      if (g && !qs.some(x => (x.sub && x.sub === g.sub) || key(x) === key(g))) qs.push(g);
       else if (tries % 7 === 0) { const g2 = pick(fixed, r); if (!qs.some(x => x.q === g2.q)) qs.push({ kind: 'معلومة', q: g2.q, ...withOpts(g2.c, g2.w, r) }); }
     }
     return shuffle(qs, r).slice(0, n);

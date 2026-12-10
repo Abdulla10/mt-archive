@@ -86,7 +86,7 @@ async function pageHome() {
   const top5 = d.board.today.slice(0, 5);
   view.innerHTML = `
   <section class="hero"><div class="ph"></div><div class="wrap">
-    <span class="kicker">البلدة الغامضة</span>
+    <span class="kicker">أرشيف معجبين</span>
     <h1>كل شي عن <em>ميستري تاون</em></h1>
     <p>موسوعة، تحدّي، بث مباشر، وأخبار — من مقاطع ميستري بس.</p>
   </div></section>
@@ -109,7 +109,7 @@ async function pageHome() {
       </div>
       <aside class="hside">
         <section class="box qbox o2">
-          ${head('تحدّي اليوم', '١٠ أسئلة عن ميستري')}
+          ${head('تحدّي اليوم', '١٥ سؤال عن ميستري')}
           ${top5.length ? `<ol class="mini">${top5.map((e, i) => `<li><i>${i + 1}</i>${esc(e.name)}<b>${nf.format(e.score)}</b></li>`).join('')}</ol>` : '<p class="hint">ما أحد لعب اليوم — كن الأول!</p>'}
           <a class="btn wide" href="/quiz" data-go>العب الحين</a>
         </section>
@@ -161,7 +161,7 @@ async function pageEntity(id) {
 }
 async function pageYear(y) {
   const d = await get('wiki/year/' + y);
-  document.title = y + ' — ميستري تاون';
+  document.title = y + ' — البلدة الغامضة';
   view.innerHTML = `
   <section class="ehead"><div class="bgimg" style="background-image:url('${esc(thumbOk(d.top[0]?.thumb))}')"></div><div class="wrap">
     <a class="back" href="/wiki" data-go>${I.back} الموسوعة</a><br>
@@ -182,7 +182,7 @@ async function pageQuiz() {
     <div class="qstart fade">
       <span class="kicker">التحدّي</span>
       <h1>كم تعرف عن ميستري تاون؟</h1>
-      <p>عشر أسئلة: مين الشخصية، أي سنة، أي قناة، وأي مقطع أكثر مشاهدة. تحدّي اليوم مرة وحدة باليوم ويدخلك الترتيب.</p>
+      <p>١٥ سؤال عن ميستري تاون: الشخصيات، السنين، القنوات، المشاهدات، وأي مقطع انرفع أول. تحدّي اليوم مرة وحدة باليوم ويدخلك الترتيب.</p>
       <div class="qbtns"><button class="btn" data-mode="daily">ابدأ تحدّي اليوم</button><button class="btn ghost" data-mode="free">تحدّي حر</button></div>
       <p id="qErr" style="color:var(--or2);margin-top:14px"></p>
     </div>
@@ -216,11 +216,12 @@ async function runQuiz(mode) {
     let r; try { r = await post('quiz/answer', { id: s.id, n, i }); } catch (e) { btns.forEach(b => b.disabled = false); return alert(e.message); }
     score = r.score;
     btns[r.a].classList.add('ok'); if (!r.correct) btns[i].classList.add('bad');
-    const next = document.createElement('button'); next.className = 'btn qnext';
-    next.textContent = n + 1 < s.total ? 'السؤال الجاي' : 'شوف النتيجة';
-    box.querySelector('.qcard').append(next);
-    next.onclick = () => { n++; n < s.total ? show() : end(); };
-    next.focus();
+    // ينتقل للسؤال الجاي بروحه بعد ما يشوف الجواب الصح
+    const last = n + 1 >= s.total;
+    const bar = document.createElement('div'); bar.className = 'qauto';
+    bar.innerHTML = `<span>${r.correct ? '✓ صح!' : '✗ غلط'} — ${last ? 'النتيجة' : 'السؤال الجاي'} بعد لحظة</span><i></i>`;
+    box.querySelector('.qcard').append(bar);
+    setTimeout(() => { n++; n < s.total ? show() : end(); }, r.correct ? 1200 : 2000);
   }
   async function end() {
     const p = Math.round(score / s.total * 100);
@@ -273,7 +274,7 @@ async function pageNews() {
 }
 async function pageArticle(id) {
   const n = await get('news/' + id);
-  document.title = n.title + ' — ميستري تاون';
+  document.title = n.title + ' — البلدة الغامضة';
   view.innerHTML = `<div class="wrap"><article class="article fade">
     <a class="back" href="/news" data-go>${I.back} الأخبار</a>
     <h1>${esc(n.title)}</h1><time>${date(n.date)}</time>
@@ -345,7 +346,7 @@ async function pageStreamers() {
 }
 async function pageStreamer(id) {
   const c = await get('streamer/' + id);
-  document.title = c.title + ' — ميستري تاون';
+  document.title = c.title + ' — البلدة الغامضة';
   const max = Math.max(...c.years.map(y => y.n), 1);
   view.innerHTML = `
   <section class="ehead"><div class="bgimg" style="background-image:url('${esc(thumbOk(c.top[0]?.thumb))}')"></div><div class="wrap">
@@ -434,7 +435,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('player').hidden
 
 // ---------- التنقل ----------
 const routes = [
-  [/^\/$/, 'home', pageHome, 'ميستري تاون — موسوعة وتحدّي ومباشر وأخبار'],
+  [/^\/$/, 'home', pageHome, 'البلدة الغامضة — أرشيف معجبين لسيرفر ميستري تاون'],
   [/^\/wiki$/, 'wiki', pageWiki, 'موسوعة ميستري تاون'],
   [/^\/wiki\/year\/(\d{4})$/, 'wiki', pageYear],
   [/^\/wiki\/([cf]\d+)$/, 'wiki', pageEntity],
@@ -442,7 +443,7 @@ const routes = [
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
-  [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — ميستري تاون'],
+  [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],
   [/^\/streamers$/, 'live', pageStreamers, 'قنوات ميستري تاون'],

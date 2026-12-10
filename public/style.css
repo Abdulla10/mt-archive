@@ -362,3 +362,10 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .xlink svg{width:22px;height:22px}
 .tabs{margin-inline-start:auto}
 @media(max-width:760px){.top-in{justify-content:center}}
+.qauto{display:grid;gap:8px;text-align:center;font-size:13.5px;color:var(--mute)}
+.qauto i{height:4px;border-radius:9px;background:var(--s3);overflow:hidden;position:relative}
+.qauto i::after{content:"";position:absolute;inset:0;background:var(--or);transform-origin:right;animation:qa 1.6s linear forwards}
+@keyframes qa{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.bname{display:grid;line-height:1.25}
+.bname b{font:800 15px "Alexandria",sans-serif}
+.bname small{font:500 10.5px "IBM Plex Sans Arabic",sans-serif;color:var(--mute)}
