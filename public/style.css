@@ -111,7 +111,7 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .plist img{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--s2);flex:none}
 .plist b{display:block;font-size:14px}
 .plist small{color:var(--mute);font-size:12px}
-@media(max-width:900px){.home{display:flex;flex-direction:column;align-items:stretch;gap:14px}.hmain,.hside{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}}
+@media(max-width:900px){.home{display:flex;flex-direction:column;align-items:stretch;gap:14px}.hmain,.hside{display:contents}.o1{order:1}.o2{order:2}.o5{order:3}.o3{order:4}.o6{order:5}.o4{order:6}}
 @media(max-width:600px){.hside{grid-template-columns:1fr}.nlist .nitem{grid-template-columns:104px 1fr;gap:10px}.box{padding:14px}.door small{display:none}.door{padding:10px 12px}.statbar div{padding:8px 16px}}
 
 /* ---------- البطاقات ---------- */
@@ -257,3 +257,84 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .fade{animation:fade .4s var(--ease)}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}}
 @media(max-width:900px){.plist{grid-template-columns:1fr 1fr}.plist img{width:44px;height:44px}}
+
+/* ---------- فاجئني والعاجل ---------- */
+.dice{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:99px;background:rgba(255,85,0,.14);color:var(--or2);font:700 13px "Alexandria",sans-serif;margin-inline-start:auto;transition:background .2s}
+.dice:hover{background:rgba(255,85,0,.24)}
+.dice svg{width:18px;height:18px}
+.dice.spin svg{animation:spin .6s var(--ease)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tabs{margin-inline-start:0}
+@media(max-width:760px){.top-in{justify-content:space-between}.dice{margin:0}}
+.ticker{display:flex;align-items:center;height:34px;border-top:1px solid var(--line);background:rgba(255,85,0,.06);overflow:hidden}
+.ticker[hidden]{display:none}
+.tk-l{flex:none;height:100%;display:grid;place-items:center;padding:0 14px;background:var(--or);color:#fff;font:800 12px "Alexandria",sans-serif}
+.tk-w{flex:1;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.tk-in{display:inline-flex;gap:40px;white-space:nowrap;padding-inline-start:100%;animation:tk var(--tkd,60s) linear infinite;font-size:13px}
+.ticker:hover .tk-in{animation-play-state:paused}
+.tk-in button,.tk-in a{color:var(--ink);opacity:.9}
+.tk-in button:hover,.tk-in a:hover{color:var(--or2)}
+@keyframes tk{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.tk-in{animation:none;padding:0 12px}.tk-w{overflow-x:auto}}
+
+/* ---------- اكتشف ---------- */
+.explore{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:18px;scrollbar-width:none}
+.explore a,.explore button{flex:none;display:flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:99px;background:var(--s1);border:1px solid var(--line);font-size:13.5px;font-weight:600;white-space:nowrap}
+.explore a:hover,.explore button:hover{border-color:rgba(255,120,40,.45)}
+.explore svg{width:17px;height:17px;color:var(--or2)}
+
+/* ترند */
+.trend{display:grid;gap:6px}
+.trend a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:11px;background:var(--s2);font-size:14px}
+.trend a b{font-weight:600}
+.trend .tn{margin-inline-start:auto;font:800 13px "Alexandria",sans-serif}
+.up{color:var(--ok)}.down{color:var(--bad)}.same{color:var(--mute)}
+.trend i{font-style:normal;font-size:12px;width:40px;text-align:end}
+
+/* في مثل هذا اليوم */
+.otd{display:grid;gap:14px}
+.otd h3{font-size:14px;color:var(--or2);margin-bottom:8px}
+
+/* المواجهة */
+.vsbar{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin:8px 0 20px}
+.vsbar select{width:100%;height:48px;border-radius:13px;background:var(--s1);border:1px solid var(--line);padding:0 12px;font:600 15px "IBM Plex Sans Arabic",sans-serif;color:var(--ink)}
+.vsbar .vs{font:900 20px "Alexandria",sans-serif;color:var(--or)}
+.vsgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.vside{background:var(--s1);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.vside .vimg{aspect-ratio:16/8;background:var(--s2) center/cover}
+.vside .vb{padding:14px}
+.vside h2{font-size:20px;margin-bottom:10px}
+.vrow{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.vrow b{font-family:"Alexandria",sans-serif}
+.vrow b.win{color:var(--or2)}
+.meter{height:10px;border-radius:9px;background:var(--s2);overflow:hidden;display:flex;margin:6px 0 18px}
+.meter i{background:var(--or)}.meter i+i{background:#6b5f57}
+@media(max-width:640px){.vsgrid{grid-template-columns:1fr 1fr;gap:8px}.vside h2{font-size:15px}.vrow{font-size:12.5px}.vside .vb{padding:10px}}
+
+/* الخط الزمني */
+.tl{position:relative;padding-inline-start:26px}
+.tl::before{content:"";position:absolute;inset-block:0;inset-inline-start:8px;width:2px;background:linear-gradient(var(--or),rgba(255,85,0,.1))}
+.tly{margin:26px 0 12px;font:900 26px "Alexandria",sans-serif;position:relative}
+.tly::before{content:"";position:absolute;inset-inline-start:-24px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--or);box-shadow:0 0 0 5px rgba(255,85,0,.2)}
+.tly small{font:500 13px "IBM Plex Sans Arabic",sans-serif;color:var(--mute);margin-inline-start:8px}
+.tlm{position:relative;display:grid;grid-template-columns:180px 1fr;gap:14px;padding:12px;margin-bottom:10px;border-radius:15px;background:var(--s1);border:1px solid var(--line)}
+.tlm::before{content:"";position:absolute;inset-inline-start:-22px;top:22px;width:8px;height:8px;border-radius:50%;background:var(--s3);border:2px solid var(--or2)}
+.tlm .mn{color:var(--or2);font:700 13px "Alexandria",sans-serif}
+.tlm h3{font-size:15px;margin:4px 0}
+.tlm p{margin:0;color:var(--mute);font-size:12.5px}
+.tlm .ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tlm .ex button{font-size:12px;color:var(--mute);background:var(--s2);border-radius:8px;padding:3px 8px;text-align:start}
+@media(max-width:600px){.tlm{grid-template-columns:110px 1fr;gap:10px;padding:10px}.tlm h3{font-size:13.5px}}
+
+/* الستريمرز */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.scard{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--s1);border:1px solid var(--line);transition:border-color .2s}
+.scard:hover{border-color:rgba(255,120,40,.45)}
+.scard .av{width:52px;height:52px;border-radius:50%;background:var(--s3);overflow:hidden;flex:none;display:grid;place-items:center;font:800 18px "Alexandria",sans-serif;color:var(--or2)}
+.scard .av img{width:100%;height:100%;object-fit:cover}
+.scard b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scard small{color:var(--mute);font-size:12px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:8px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bars i{width:100%;max-width:34px;background:linear-gradient(var(--or2),var(--orD));border-radius:6px 6px 2px 2px;min-height:3px}
+.bars span{font-size:11px;color:var(--mute)}

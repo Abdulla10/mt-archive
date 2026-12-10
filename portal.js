@@ -314,6 +314,113 @@ module.exports = function portal(ctx) {
     return { day: today(), today: d, all };
   }
 
+
+  // ---------- المواجهات ----------
+  function findEnt(id) { return (db.characters || []).find(c => c.id === id) || (db.factions || []).find(f => f.id === id); }
+  function versus(a, b) {
+    const A = findEnt(a), B = findEnt(b);
+    if (!A || !B || a === b) return null;
+    const ea = entity(A, a.startsWith('c') ? 'char' : 'fac'), eb = entity(B, b.startsWith('c') ? 'char' : 'fac');
+    const both = ea._vids.filter(v => mentions(v, B));
+    const since = Date.now() - 30 * 864e5;
+    const side = e => ({ id: e.id, name: e.name, count: e.count, views: e.views, thumb: e.thumb, firstSeen: e.firstSeen,
+      recent: e._vids.filter(v => new Date(v.publishedAt) > since).length,
+      top: [...e._vids].sort(byViews).slice(0, 4).map(pv) });
+    return { a: side(ea), b: side(eb), shared: both.length, together: [...both].sort(byViews).slice(0, 8).map(pv) };
+  }
+
+  // ---------- فاجئني ----------
+  function random() {
+    const pool = V().filter(v => v.views >= 500);
+    const list = pool.length ? pool : V();
+    return list.length ? pv(list[Math.floor(Math.random() * list.length)]) : null;
+  }
+
+  // ---------- في مثل هذا اليوم ----------
+  function onThisDay() {
+    const md = today().slice(5), y0 = +today().slice(0, 4);
+    const collect = win => {
+      const by = {}, [m0, d0] = md.split('-').map(Number);
+      for (const v of V()) {
+        const d = dayOf(v.publishedAt), y = +d.slice(0, 4);
+        if (y >= y0) continue;
+        const [m, dd] = d.slice(5).split('-').map(Number);
+        const diff = Math.abs(Date.UTC(2000, m - 1, dd) - Date.UTC(2000, m0 - 1, d0)) / 864e5;
+        if (diff <= win) (by[y] ||= []).push(v);
+      }
+      return by;
+    };
+    let by = collect(0), exact = true;
+    if (!Object.keys(by).length) { by = collect(3); exact = false; }
+    return { date: today(), exact, years: Object.keys(by).sort((a, b) => b - a).map(y => ({ year: y, ago: y0 - y, items: by[y].sort(byViews).slice(0, 4).map(pv) })) };
+  }
+
+  // ---------- ترند الأسبوع ----------
+  function trends() {
+    const now = Date.now(), w1 = now - 7 * 864e5, w2 = now - 14 * 864e5;
+    const recent = V().filter(v => new Date(v.publishedAt) > w2);
+    const rows = [...(db.characters || []), ...(db.factions || [])].map(e => {
+      let cur = 0, prev = 0, top = null;
+      for (const v of recent) if (mentions(v, e)) {
+        const t = new Date(v.publishedAt);
+        if (t > w1) { cur++; if (!top || v.views > top.views) top = v; } else prev++;
+      }
+      return { id: e.id, name: e.name, kind: e.id.startsWith('c') ? 'char' : 'fac', cur, prev, delta: cur - prev, top: top ? pv(top) : null };
+    }).filter(r => r.cur || r.prev);
+    return rows.sort((a, b) => b.cur - a.cur || b.delta - a.delta);
+  }
+
+  // ---------- الستريمرز ----------
+  function channelStats() {
+    const ch = {};
+    for (const v of V()) {
+      const c = ch[v.channelId] ||= { id: v.channelId, title: v.channelTitle, n: 0, views: 0, first: v.publishedAt, last: v.publishedAt, streams: 0 };
+      c.n++; c.views += v.views;
+      if (v.publishedAt < c.first) c.first = v.publishedAt;
+      if (v.publishedAt > c.last) c.last = v.publishedAt;
+      if (v.duration >= STREAM_MIN) c.streams++;
+    }
+    return Object.values(ch).map(c => ({ ...c, avatar: db.avatars?.[c.id] && db.avatars[c.id] !== '-' ? db.avatars[c.id] : '' }));
+  }
+  function streamers() { return channelStats().filter(c => c.n >= 5).sort((a, b) => b.views - a.views).slice(0, 60); }
+  function streamer(id) {
+    const vids = V().filter(v => v.channelId === id);
+    if (!vids.length) return null;
+    const c = channelStats().find(x => x.id === id);
+    const years = {};
+    for (const v of vids) { const y = v.publishedAt.slice(0, 4); years[y] = (years[y] || 0) + 1; }
+    const ents = [...(db.characters || []), ...(db.factions || [])].map(e => ({ id: e.id, name: e.name, n: vids.filter(v => mentions(v, e)).length })).filter(e => e.n).sort((a, b) => b.n - a.n).slice(0, 6);
+    const byDate = [...vids].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+    return { ...c, years: Object.entries(years).sort().map(([y, n]) => ({ y, n })), ents,
+      firstClip: pv(byDate[0]), top: [...vids].sort(byViews).slice(0, 12).map(pv), latest: [...vids].sort(byNew).slice(0, 12).map(pv) };
+  }
+
+  // ---------- الخط الزمني ----------
+  function timeline() {
+    const by = {};
+    for (const v of V()) { const m = dayOf(v.publishedAt).slice(0, 7); (by[m] ||= []).push(v); }
+    const months = Object.keys(by).sort().reverse().map(m => {
+      const list = by[m].sort(byViews);
+      return { month: m, count: list.length, top: pv(list[0]), more: list.slice(1, 3).map(pv) };
+    });
+    const years = {};
+    for (const m of months) (years[m.month.slice(0, 4)] ||= []).push(m);
+    return Object.keys(years).sort().reverse().map(y => ({ year: y, count: years[y].reduce((s, m) => s + m.count, 0), months: years[y] }));
+  }
+
+  // ---------- شريط عاجل ----------
+  function ticker() {
+    const out = [];
+    for (const l of live().now.slice(0, 3)) out.push({ t: 'live', text: `🔴 مباشر الحين: ${l.channelTitle} — ${l.title}`, go: '/live' });
+    const day = Date.now() - 36 * 3600e3;
+    for (const v of V().filter(v => new Date(v.publishedAt) > day).sort(byViews).slice(0, 4)) out.push({ t: 'clip', text: `🎬 جديد: ${cleanTitle(v.title)} — ${v.channelTitle}`, play: pv(v) });
+    const tr = trends().filter(r => r.delta > 0).slice(0, 2);
+    for (const r of tr) out.push({ t: 'trend', text: `📈 ${r.name} ينذكر هالأسبوع في ${nfmt(r.cur)} مقطع`, go: '/wiki/' + r.id });
+    const otd = onThisDay().years[0];
+    if (otd) out.push({ t: 'otd', text: `🕰️ قبل ${nfmt(otd.ago)} ${otd.ago === 1 ? 'سنة' : 'سنين'} في مثل هذا اليوم: ${otd.items[0].title}`, play: otd.items[0] });
+    return out;
+  }
+
   // ---------- الرئيسية ----------
   function home() {
     const w = wiki(), l = live(), n = news();
@@ -323,6 +430,8 @@ module.exports = function portal(ctx) {
       news: n.slice(0, 3),
       characters: w.characters.filter(c => c.count).slice(0, 8),
       board: board(),
+      onThisDay: onThisDay().years.slice(0, 3),
+      trends: trends().slice(0, 6),
     };
   }
 
@@ -343,6 +452,14 @@ module.exports = function portal(ctx) {
       if (p === '/api/news') return ok(cached('news', 60e3, news));
       if (/^\/api\/news\/[\w-]{3,20}$/.test(p)) { const id = p.split('/')[3]; return ok(newsItem(id)); }
       if (p === '/api/board') return send(res, 200, board());
+      if (p === '/api/versus') return ok(cached('vs' + Q.a + Q.b, 60e3, () => versus(String(Q.a || ''), String(Q.b || ''))));
+      if (p === '/api/random') return send(res, 200, random() || {}, undefined, { 'Cache-Control': 'no-store' });
+      if (p === '/api/onthisday') return ok(cached('otd', 300e3, onThisDay), 300);
+      if (p === '/api/trends') return ok(cached('trends', 120e3, trends));
+      if (p === '/api/streamers') return ok(cached('sts', 120e3, streamers));
+      if (/^\/api\/streamer\/UC[\w-]{22}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('st' + id, 120e3, () => streamer(id))); }
+      if (p === '/api/timeline') return ok(cached('tl', 300e3, timeline), 300);
+      if (p === '/api/ticker') return ok(cached('tk', 60e3, ticker), 60);
     }
     if (req.method === 'POST' && p.startsWith('/api/quiz/')) {
       if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
