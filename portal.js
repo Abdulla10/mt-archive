@@ -442,13 +442,21 @@ module.exports = function portal(ctx) {
   // ---------- شريط عاجل ----------
   function ticker() {
     const out = [];
-    for (const l of live().now.slice(0, 3)) out.push({ t: 'live', text: `🔴 مباشر الحين: ${l.channelTitle} — ${l.title}`, go: '/live' });
-    const day = Date.now() - 36 * 3600e3;
-    for (const v of V().filter(v => new Date(v.publishedAt) > day).sort(byViews).slice(0, 4)) out.push({ t: 'clip', text: `🎬 جديد: ${cleanTitle(v.title)} — ${v.channelTitle}`, play: pv(v) });
-    const otd = onThisDay().years[0];
-    if (otd) out.push({ t: 'otd', text: `🕰️ قبل ${nfmt(otd.ago)} ${otd.ago === 1 ? 'سنة' : 'سنين'} في مثل هذا اليوم: ${otd.items[0].title}`, play: otd.items[0] });
+    const ago = d => { const m = (Date.now() - new Date(d)) / 60000; return m < 60 ? `قبل ${nfmt(Math.max(1, Math.round(m)))} دقيقة` : m < 1440 ? `قبل ${nfmt(Math.round(m / 60))} ساعة` : `قبل ${nfmt(Math.round(m / 1440))} يوم`; };
+    // ١) ستريمرز ميستري اللي يبثون الحين في كيك (عنوان البث يقول وش يصير)
+    for (const k of db.kickLive?.items || []) out.push({ t: 'kick', text: `🔴 ${k.name} يبث الحين: ${k.title}`, kick: k.slug, name: k.name });
+    // ٢) بثوث يوتيوب المباشرة
+    for (const l of live().now.slice(0, 5)) out.push({ t: 'live', text: `🔴 مباشر: ${l.channelTitle} — ${l.title}`, go: '/live' });
+    // ٣) آخر المقاطع اللي نزلت (عناوينها تحكي وش صار في السيرفر)، الأحدث أول
+    const since = Date.now() - 72 * 3600e3;
+    for (const v of V().filter(v => new Date(v.publishedAt) > since).sort(byNew).slice(0, 25))
+      out.push({ t: 'clip', text: `🎬 ${cleanTitle(v.title)} — ${v.channelTitle} · ${ago(v.publishedAt)}`, play: pv(v) });
+    // ٤) بثوث كيك اللي انحفظت أخيراً
+    for (const v of Object.values(db.kickVods || {}).filter(v => v.status === 'saved' && !v.hidden && new Date(v.savedAt || 0) > since).slice(0, 5))
+      out.push({ t: 'vod', text: `💾 انحفظ بث ${v.name}: ${v.title}`, go: '/kick' });
     return out;
   }
+
 
   // ---------- الرئيسية ----------
   function home() {
@@ -488,7 +496,7 @@ module.exports = function portal(ctx) {
       if (/^\/api\/streamer\/UC[\w-]{22}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('st' + id, 120e3, () => streamer(id))); }
       if (p === '/api/timeline') return ok(cached('tl', 300e3, timeline), 300);
       if (p === '/api/kick') return send(res, 200, db.settings.kick.map(n => ({ name: n, slug: n.toLowerCase() })));
-      if (p === '/api/ticker') return ok(cached('tk', 60e3, ticker), 60);
+      if (p === '/api/ticker') return ok(cached('tk', 30e3, ticker), 30);
     }
     if (req.method === 'POST' && p.startsWith('/api/quiz/')) {
       if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });

@@ -369,3 +369,10 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .bname{display:grid;line-height:1.25}
 .bname b{font:800 15px "Alexandria",sans-serif}
 .bname small{font:500 10.5px "IBM Plex Sans Arabic",sans-serif;color:var(--mute)}
+
+/* عاجل: خبر واحد يتبدل */
+.tk-w{mask-image:none;-webkit-mask-image:none;padding:0 12px}
+.tk-in{display:block;padding:0;animation:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-in>*{display:block;width:100%;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-in.tk-on{animation:tkin .45s var(--ease)}
+@keyframes tkin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

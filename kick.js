@@ -142,6 +142,22 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR }) {
     v.status = 'removed'; v.hidden = true; v.size = 0; save(); return true;
   }
 
+  // مين يبث الحين من ستريمرز ميستري (للشريط العاجل)، كل ٣ دقايق
+  const BAD = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i;
+  async function pollLive() {
+    const items = [];
+    for (const name of db.settings.kick || []) {
+      try {
+        const c = await getJSON(`https://kick.com/api/v2/channels/${encodeURIComponent(name.toLowerCase())}`);
+        const ls = c.livestream;
+        if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || ''))
+          items.push({ name, slug: name.toLowerCase(), title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null });
+      } catch {}
+    }
+    db.kickLive = { at: new Date().toISOString(), items: items.sort((a, b) => b.viewers - a.viewers) };
+  }
+  setTimeout(pollLive, 20e3);
+  setInterval(pollLive, 3 * 60e3);
   setTimeout(tick, 60e3);
   setInterval(tick, 30 * 60e3);
   return { list, status, serve, remove, tick };

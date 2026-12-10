@@ -374,19 +374,29 @@ async function surprise(btn) {
   btn?.classList.add('spin'); setTimeout(() => btn?.classList.remove('spin'), 700);
   try { const v = await get('random'); if (v.id) { store.set(v.id, v); play(v.id); } } catch {}
 }
+// شريط عاجل: خبر واحد يتبدل كل ٣ ثواني، والأخبار تتحدث من السيرفر كل دقيقة
+let TK = [], tkI = 0, tkTimer = null;
+function tkShow() {
+  if (!TK.length) return;
+  const it = TK[tkI % TK.length]; tkI++;
+  let html;
+  if (it.play) { store.set(it.play.id, it.play); html = `<button data-play="${esc(it.play.id)}">${esc(it.text)}</button>`; }
+  else if (it.kick) html = `<button data-kick="${esc(it.kick)}" data-kname="${esc(it.name)}">${esc(it.text)}</button>`;
+  else html = `<a href="${esc(it.go)}" data-go>${esc(it.text)}</a>`;
+  const el = $('tkIn');
+  el.classList.remove('tk-on'); void el.offsetWidth;
+  el.innerHTML = html; el.classList.add('tk-on');
+}
 async function loadTicker() {
   try {
     const items = await get('ticker');
     if (!items.length) { $('ticker').hidden = true; return; }
-    $('tkIn').innerHTML = items.map(i => {
-      if (i.play) { store.set(i.play.id, i.play); return `<button data-play="${esc(i.play.id)}">${esc(i.text)}</button>`; }
-      return `<a href="${esc(i.go)}" data-go>${esc(i.text)}</a>`;
-    }).join('');
-    $('tkIn').style.setProperty('--tkd', Math.max(30, items.reduce((s, i) => s + i.text.length, 0) / 6) + 's');
+    const first = !TK.length; TK = items;
     $('ticker').hidden = false;
+    if (first) { tkI = 0; tkShow(); clearInterval(tkTimer); tkTimer = setInterval(tkShow, 3000); }
   } catch {}
 }
-loadTicker(); setInterval(loadTicker, 120e3);
+loadTicker(); setInterval(loadTicker, 60e3);
 
 // ---------- ستريمرز كيك ----------
 const kickCard = k => `<div class="kcard"><span class="kav">${esc([...k.name][0].toUpperCase())}</span><div class="kinfo"><b>${esc(k.name)}</b><small>كيك</small></div>
