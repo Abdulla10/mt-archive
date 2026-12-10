@@ -392,7 +392,7 @@ loadTicker(); setInterval(loadTicker, 120e3);
 
 // ---------- ستريمرز كيك ----------
 const kickCard = k => `<div class="kcard"><span class="kav">${esc([...k.name][0].toUpperCase())}</span><div class="kinfo"><b>${esc(k.name)}</b><small>كيك</small></div>
-  <div class="kbtns"><button class="btn kbtn" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">شاهد البث</button><a class="btn ghost kbtn" href="https://kick.com/${esc(k.slug)}" target="_blank" rel="noopener">تابعه في كيك</a></div></div>`;
+  <div class="kbtns"><button class="btn kbtn" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">شاهد البث</button></div></div>`;
 async function pageKick() {
   const list = await get('kick');
   view.innerHTML = `<div class="wrap"><section class="sec">
@@ -404,7 +404,7 @@ function playKick(slug, name) {
   if (!/^[\w-]{2,30}$/.test(slug)) return;
   $('pFrame').innerHTML = `<iframe src="https://player.kick.com/${slug}?autoplay=true" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="بث ${esc(name)}"></iframe>`;
   $('pTitle').textContent = 'بث ' + name + ' على كيك';
-  $('pMeta').innerHTML = `إذا ما كان يبث الحين يطلع لك إنه مو مباشر · <a href="https://kick.com/${slug}" target="_blank" rel="noopener" style="color:var(--or2)">صفحته في كيك</a>`;
+  $('pMeta').textContent = 'إذا ما كان يبث الحين يطلع لك إنه مو مباشر';
   $('player').hidden = false; document.body.style.overflow = 'hidden';
 }
 

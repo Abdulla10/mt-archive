@@ -345,5 +345,5 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .kav{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#0b0f0a;color:#53fc18;font:900 19px "Alexandria",sans-serif;border:2px solid #53fc18}
 .kinfo b{display:block;font-size:15px;direction:ltr;text-align:start}
 .kinfo small{color:#53fc18;font-size:12px;font-weight:600}
-.kbtns{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kbtns{grid-column:1/-1;display:grid;gap:8px}
 .kbtn{height:40px;padding:0 10px;font-size:13.5px}
