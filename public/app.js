@@ -64,7 +64,7 @@ function newsCard(n) {
 const exploreHtml = () => `<nav class="explore">
   <a href="/versus" data-go>${I.vs}المواجهات</a>
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
-  <a href="/streamers" data-go>${I.st}الستريمرز</a>
+  <a href="/streamers" data-go>${I.st}القنوات</a>
   <button data-surprise>${I.dice}فاجئني</button>
 </nav>`;
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
@@ -113,8 +113,8 @@ async function pageHome() {
           ${top5.length ? `<ol class="mini">${top5.map((e, i) => `<li><i>${i + 1}</i>${esc(e.name)}<b>${nf.format(e.score)}</b></li>`).join('')}</ol>` : '<p class="hint">ما أحد لعب اليوم — كن الأول!</p>'}
           <a class="btn wide" href="/quiz" data-go>العب الحين</a>
         </section>
-        <section class="box o6">${head('ترند الأسبوع', 'منو ينذكر أكثر هالأسبوع')}${trendHtml(d.trends)}</section>
-        <section class="box o4">${head('أشهر الشخصيات', '', ['/wiki', 'الموسوعة'])}
+        <section class="box o6">${head('ترند الأسبوع', 'عدد المقاطع اللي عنوانها يذكر الاسم هالأسبوع')}${trendHtml(d.trends)}</section>
+        <section class="box o4">${head('أكثر الأسماء في المقاطع', '', ['/wiki', 'الموسوعة'])}
           <div class="plist">${d.characters.slice(0, 6).map(c => `<a href="/wiki/${esc(c.id)}" data-go><img src="${esc(thumbOk(c.thumb))}" alt="" loading="lazy"><span><b>${esc(c.name)}</b><small>${nf.format(c.count)} مقطع</small></span></a>`).join('')}</div>
         </section>
       </aside>
@@ -133,8 +133,8 @@ async function pageWiki() {
   <div class="wrap">
     ${exploreHtml()}
     <section class="sec" style="padding-top:8px">${head('عن السيرفر')}<div class="facts">${d.facts.map(f => `<div class="fact"><small>${esc(f.k)}</small><b>${esc(f.v)}</b>${f.note ? `<p>${esc(f.note)}</p>` : ''}</div>`).join('')}</div></section>
-    <section class="sec">${head('تاريخ المدينة سنة بسنة', 'اختار سنة وشوف أقوى مقاطعها')}<div class="years">${d.timeline.map(y => `<a class="yr" href="/wiki/year/${y.year}" data-go>${y.top ? `<img src="${esc(thumbOk(y.top.thumb))}" alt="" loading="lazy">` : ''}<b>${y.year}</b><span>${nf.format(y.count)} مقطع</span></a>`).join('')}</div></section>
-    <section class="sec">${head('الشخصيات', 'مرتبة حسب عدد المقاطع')}<div class="ents">${d.characters.filter(c => c.count).map(ent).join('')}</div></section>
+    <section class="sec">${head('تاريخ المدينة سنة بسنة', 'اختار سنة وشوف المقاطع الأكثر مشاهدة')}<div class="years">${d.timeline.map(y => `<a class="yr" href="/wiki/year/${y.year}" data-go>${y.top ? `<img src="${esc(thumbOk(y.top.thumb))}" alt="" loading="lazy">` : ''}<b>${y.year}</b><span>${nf.format(y.count)} مقطع</span></a>`).join('')}</div></section>
+    <section class="sec">${head('الشخصيات', 'مرتبة حسب عدد المقاطع اللي عنوانها يذكر الاسم')}<div class="ents">${d.characters.filter(c => c.count).map(ent).join('')}</div></section>
     <section class="sec">${head('العصابات والجهات')}<div class="ents">${d.factions.filter(f => f.count).map(ent).join('') || '<div class="empty">ما في للحين</div>'}</div></section>
   </div>`;
 }
@@ -149,14 +149,14 @@ async function pageEntity(id) {
     <div class="kv">
       <div><small>مقاطع</small><b>${nf.format(e.count)}</b></div>
       <div><small>مشاهدات</small><b>${nc.format(e.views)}</b></div>
-      ${e.firstSeen ? `<div><small>أول ظهور في الأرشيف</small><b>${date(e.firstSeen)}</b></div>` : ''}
+      ${e.firstSeen ? `<div><small>أول مقطع في الأرشيف</small><b>${date(e.firstSeen)}</b></div>` : ''}
       ${e.topYear ? `<div><small>أنشط سنة</small><b>${e.topYear}</b></div>` : ''}
     </div>
     ${e.bio ? `<p class="bio">${esc(e.bio)}</p>` : ''}
   </div></section>
   <div class="wrap">
-    ${e.related.length ? `<section class="sec" style="padding-top:4px">${head('ينذكر معه كثير')}<div class="chips">${e.related.map(r => `<a class="chip" href="/wiki/${esc(r.id)}" data-go>${esc(r.name)} · ${nf.format(r.n)}</a>`).join('')}</div></section>` : ''}
-    <section class="sec">${head('أقوى المقاطع')}<div class="grid">${e.top.map(v => card(v)).join('') || '<div class="empty">ما في مقاطع للحين</div>'}</div></section>
+    ${e.related.length ? `<section class="sec" style="padding-top:4px">${head('أسماء تنكتب معه في نفس العنوان')}<div class="chips">${e.related.map(r => `<a class="chip" href="/wiki/${esc(r.id)}" data-go>${esc(r.name)} · ${nf.format(r.n)}</a>`).join('')}</div></section>` : ''}
+    <section class="sec">${head('الأكثر مشاهدة')}<div class="grid">${e.top.map(v => card(v)).join('') || '<div class="empty">ما في مقاطع للحين</div>'}</div></section>
     ${e.latest.length > 3 ? `<section class="sec">${head('آخر المقاطع')}<div class="row">${e.latest.map(v => card(v)).join('')}</div></section>` : ''}
   </div>`;
 }
@@ -169,7 +169,7 @@ async function pageYear(y) {
     <span class="kicker">تاريخ المدينة</span><h1>ميستري تاون في ${y}</h1>
     <div class="kv"><div><small>مقاطع هالسنة</small><b>${nf.format(d.count)}</b></div></div>
   </div></section>
-  <div class="wrap"><section class="sec">${head('أقوى مقاطع السنة')}<div class="grid">${d.top.map(v => card(v)).join('')}</div></section></div>`;
+  <div class="wrap"><section class="sec">${head('الأكثر مشاهدة في السنة')}<div class="grid">${d.top.map(v => card(v)).join('')}</div></section></div>`;
 }
 
 // ---------- التحدّي ----------
@@ -258,7 +258,7 @@ async function pageLive() {
         : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
     </section>
     <section class="sec">${head('آخر البثوث الكاملة', 'بثوث ميستري خلال آخر أسبوعين')}<div class="grid">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div></section>
-    <section class="sec">${head('ستريمرز ميستري', 'القنوات اللي تبث من السيرفر')}<div class="streamers">${d.streamers.map(c => `<div class="st"><span class="av">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy">` : esc([...c.title.trim()][0] || '؟')}</span><div><b>${esc(c.title)}</b><small>${nf.format(c.streams)} بث · ${ago(c.last)}</small></div></div>`).join('') || '<div class="empty">ما في للحين</div>'}</div></section>
+    <section class="sec">${head('قنوات البث', 'قنوات رفعت بثوث كاملة عنوانها يذكر ميستري')}<div class="streamers">${d.streamers.map(c => `<div class="st"><span class="av">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy">` : esc([...c.title.trim()][0] || '؟')}</span><div><b>${esc(c.title)}</b><small>${nf.format(c.streams)} بث · ${ago(c.last)}</small></div></div>`).join('') || '<div class="empty">ما في للحين</div>'}</div></section>
   </div>`;
 }
 
@@ -267,7 +267,7 @@ async function pageNews() {
   const list = await get('news');
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">الأخبار</span>
-    ${head('أخبار ميستري تاون', 'أخبار المدينة وملخص كل يوم بأقوى مقاطعه')}
+    ${head('أخبار ميستري تاون', 'أخبار المدينة وملخص كل يوم بالمقاطع الأكثر مشاهدة')}
     <div class="news">${list.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div>
   </section></div>`;
 }
@@ -277,7 +277,7 @@ async function pageArticle(id) {
   view.innerHTML = `<div class="wrap"><article class="article fade">
     <a class="back" href="/news" data-go>${I.back} الأخبار</a>
     <h1>${esc(n.title)}</h1><time>${date(n.date)}</time>
-    ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nأقوى المقاطع:' : 'أقوى مقاطع ميستري تاون في هذا اليوم:'}</p>
+    ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nالأكثر مشاهدة:' : 'مقاطع ميستري تاون الأكثر مشاهدة في هذا اليوم:'}</p>
       <div class="dlist">${n.items.map((v, i) => `<div class="ditem"><b>${nf.format(i + 1)}</b>${card(v)}</div>`).join('')}</div>`
       : `${n.body ? `<div class="body">${esc(n.body)}</div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
   </article></div>`;
@@ -292,7 +292,7 @@ async function pageVersus() {
   let a = q.get('a') || ents[0].id, b = q.get('b') || ents[1].id;
   const opt = sel => ents.map(e => `<option value="${esc(e.id)}"${e.id === sel ? ' selected' : ''}>${esc(e.name)}</option>`).join('');
   view.innerHTML = `<div class="wrap"><section class="sec">
-    <span class="kicker">المواجهات</span>${head('مين أقوى؟', 'اختار شخصيتين أو عصابتين وشوف المقارنة')}
+    <span class="kicker">المواجهات</span>${head('قارن بين اثنين', 'الأرقام من المقاطع اللي عنوانها يذكر الاسم')}
     <div class="vsbar"><select id="va" aria-label="الأول">${opt(a)}</select><span class="vs">ضد</span><select id="vb" aria-label="الثاني">${opt(b)}</select></div>
     <div id="vres"><div class="skel"></div></div>
   </section></div>`;
@@ -304,17 +304,15 @@ async function pageVersus() {
     const row = (label, x, y, fmt = nf.format) => `<div class="vrow"><span>${label}</span><b class="${x > y ? 'win' : ''}">${fmt(x)}</b></div>`;
     const side = (s, o) => `<div class="vside"><div class="vimg" style="background-image:url('${esc(thumbOk(s.thumb))}')"></div><div class="vb">
       <h2><a href="/wiki/${esc(s.id)}" data-go>${esc(s.name)}</a></h2>
-      ${row('المقاطع', s.count, o.count)}${row('المشاهدات', s.views, o.views, n => nc.format(n))}${row('آخر ٣٠ يوم', s.recent, o.recent)}
-      <div class="vrow"><span>أول ظهور</span><b>${s.firstSeen ? s.firstSeen.slice(0, 4) : '—'}</b></div></div></div>`;
+      ${row('مقاطع باسمه', s.count, o.count)}${row('المشاهدات', s.views, o.views, n => nc.format(n))}${row('آخر ٣٠ يوم', s.recent, o.recent)}
+      <div class="vrow"><span>أول مقطع</span><b>${s.firstSeen ? s.firstSeen.slice(0, 4) : '—'}</b></div></div></div>`;
     const tot = d.a.views + d.b.views || 1;
-    const score = (d.a.count > d.b.count) + (d.a.views > d.b.views) + (d.a.recent > d.b.recent);
-    const winner = score >= 2 ? d.a.name : d.b.name;
     $('vres').innerHTML = `
       <div class="meter"><i style="width:${d.a.views / tot * 100}%"></i><i style="width:${d.b.views / tot * 100}%"></i></div>
       <div class="vsgrid">${side(d.a, d.b)}${side(d.b, d.a)}</div>
-      <section class="sec"><div class="box qbox" style="text-align:center"><span class="kicker">النتيجة</span><h2 style="margin-top:8px">${esc(winner)} يفوز بـ ${nf.format(score >= 2 ? score : 3 - score)} من ٣</h2><p class="hint" style="margin:6px 0 0">انذكروا مع بعض في ${nf.format(d.shared)} مقطع</p></div></section>
+      <section class="sec"><div class="box" style="text-align:center"><p class="hint" style="margin:0">عنوان ${nf.format(d.shared)} مقطع يذكر الاثنين مع بعض</p></div></section>
       ${d.together.length ? `<section class="sec">${head('مقاطع يجتمعون فيها')}<div class="grid">${d.together.map(v => card(v)).join('')}</div></section>` : ''}
-      <section class="sec vsgrid"><div>${head('أقوى مقاطع ' + esc(d.a.name))}<div class="nlist">${d.a.top.map(v => card(v)).join('')}</div></div><div>${head('أقوى مقاطع ' + esc(d.b.name))}<div class="nlist">${d.b.top.map(v => card(v)).join('')}</div></div></section>`;
+      <section class="sec vsgrid"><div>${head('الأكثر مشاهدة: ' + esc(d.a.name))}<div class="nlist">${d.a.top.map(v => card(v)).join('')}</div></div><div>${head('الأكثر مشاهدة: ' + esc(d.b.name))}<div class="nlist">${d.b.top.map(v => card(v)).join('')}</div></div></section>`;
   }
   $('va').onchange = $('vb').onchange = () => run().catch(fail);
   await run();
@@ -325,7 +323,7 @@ async function pageTimeline() {
   const years = await get('timeline');
   const mFmt = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'long' });
   view.innerHTML = `<div class="wrap"><section class="sec">
-    <span class="kicker">الخط الزمني</span>${head('قصة ميستري تاون شهر بشهر', 'أقوى لحظة في كل شهر من أول السيرفر لين اليوم')}
+    <span class="kicker">الخط الزمني</span>${head('ميستري تاون شهر بشهر', 'أكثر مقطع انشاف في كل شهر')}
     <div class="explore">${years.map(y => `<a href="#y${y.year}">${y.year}</a>`).join('')}</div>
     <div class="tl">${years.map(y => `<h2 class="tly" id="y${y.year}">${y.year}<small>${nf.format(y.count)} مقطع</small></h2>
       ${y.months.map(m => { store.set(m.top.id, m.top); m.more.forEach(v => store.set(v.id, v)); return `<div class="tlm">
@@ -341,7 +339,7 @@ const avatar = c => `<span class="av">${c.avatar ? `<img src="${esc(c.avatar)}" 
 async function pageStreamers() {
   const list = await get('streamers');
   view.innerHTML = `<div class="wrap"><section class="sec">
-    <span class="kicker">الستريمرز</span>${head('قنوات ميستري تاون', 'كل قناة فيها مقاطع من السيرفر، مرتبة حسب المشاهدات')}
+    <span class="kicker">القنوات</span>${head('قنوات ميستري تاون', 'القنوات اللي رفعت ٥ مقاطع أو أكثر عناوينها تذكر ميستري')}
     <div class="sgrid">${list.map(c => `<a class="scard" href="/streamer/${esc(c.id)}" data-go>${avatar(c)}<div><b>${esc(c.title)}</b><small>${nf.format(c.n)} مقطع · ${nc.format(c.views)} مشاهدة</small><br><small>من ${c.first.slice(0, 4)}</small></div></a>`).join('') || '<div class="empty">ما في للحين</div>'}</div>
   </section></div>`;
 }
@@ -351,19 +349,19 @@ async function pageStreamer(id) {
   const max = Math.max(...c.years.map(y => y.n), 1);
   view.innerHTML = `
   <section class="ehead"><div class="bgimg" style="background-image:url('${esc(thumbOk(c.top[0]?.thumb))}')"></div><div class="wrap">
-    <a class="back" href="/streamers" data-go>${I.back} الستريمرز</a><br>
-    <div class="scard" style="display:inline-flex;margin:10px 0 14px;background:rgba(17,13,11,.7)">${avatar(c)}<div><span class="kicker">ستريمر</span><h1 style="margin:4px 0 0;font-size:clamp(22px,4vw,34px)">${esc(c.title)}</h1></div></div>
-    <div class="kv"><div><small>مقاطع ميستري</small><b>${nf.format(c.n)}</b></div><div><small>مشاهدات</small><b>${nc.format(c.views)}</b></div><div><small>أول ظهور في ميستري</small><b>${date(c.first)}</b></div><div><small>بثوث كاملة</small><b>${nf.format(c.streams)}</b></div></div>
+    <a class="back" href="/streamers" data-go>${I.back} القنوات</a><br>
+    <div class="scard" style="display:inline-flex;margin:10px 0 14px;background:rgba(17,13,11,.7)">${avatar(c)}<div><span class="kicker">قناة</span><h1 style="margin:4px 0 0;font-size:clamp(22px,4vw,34px)">${esc(c.title)}</h1></div></div>
+    <div class="kv"><div><small>مقاطع عن ميستري</small><b>${nf.format(c.n)}</b></div><div><small>مشاهدات</small><b>${nc.format(c.views)}</b></div><div><small>أول مقطع في الأرشيف</small><b>${date(c.first)}</b></div><div><small>بثوث كاملة</small><b>${nf.format(c.streams)}</b></div></div>
   </div></section>
   <div class="wrap">
     <div class="home" style="margin-top:6px">
       <div class="hmain">
-        <section class="box">${head('أول مقطع له في ميستري')}<div style="max-width:420px">${card(c.firstClip)}</div></section>
-        <section class="box">${head('أقوى مقاطعه')}<div class="grid">${c.top.map(v => card(v)).join('')}</div></section>
+        <section class="box">${head('أول مقطع له في الأرشيف')}<div style="max-width:420px">${card(c.firstClip)}</div></section>
+        <section class="box">${head('الأكثر مشاهدة')}<div class="grid">${c.top.map(v => card(v)).join('')}</div></section>
       </div>
       <aside class="hside">
         <section class="box">${head('نشاطه سنة بسنة')}<div class="bars">${c.years.map(y => `<div><i style="height:${y.n / max * 100}%"></i><span>${y.y.slice(2)}</span></div>`).join('')}</div></section>
-        ${c.ents.length ? `<section class="box">${head('أكثر اللي يتكلم عنهم')}<div class="trend">${c.ents.map(e => `<a href="/wiki/${esc(e.id)}" data-go><b>${esc(e.name)}</b><span class="tn">${nf.format(e.n)}</span></a>`).join('')}</div></section>` : ''}
+        ${c.ents.length ? `<section class="box">${head('أكثر الأسماء في عناوين مقاطعه')}<div class="trend">${c.ents.map(e => `<a href="/wiki/${esc(e.id)}" data-go><b>${esc(e.name)}</b><span class="tn">${nf.format(e.n)}</span></a>`).join('')}</div></section>` : ''}
       </aside>
     </div>
     <section class="sec">${head('آخر مقاطعه')}<div class="row">${c.latest.map(v => card(v)).join('')}</div></section>
@@ -415,7 +413,7 @@ const routes = [
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],
-  [/^\/streamers$/, 'live', pageStreamers, 'ستريمرز ميستري تاون'],
+  [/^\/streamers$/, 'live', pageStreamers, 'قنوات ميستري تاون'],
   [/^\/streamer\/(UC[\w-]{22})$/, 'live', pageStreamer],
 ];
 async function render() {

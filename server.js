@@ -54,9 +54,9 @@ db.characters ??= DEFAULT_CHARS;
 // ستريمرز ميستري الكبار: قنواتهم فيها محتوى ثاني، فناخذ منها بس مقاطع القراند (حتى لو العنوان ما يذكر ميستري)
 db.settings.gtaHandles ??= [];
 db.settings.gtaSeeded ??= [];
-for (const h of ['@SHoNgxxBoNg', '@AbuSwe7l', '@AbuSwee7l']) // شونق بونق، أبو سويحل (القناة الرئيسية وقناة البثوث)
-  if (!db.settings.gtaSeeded.includes(h)) { db.settings.gtaSeeded.push(h); db.settings.gtaHandles.push(h); }
-db.settings.gtaChannels ??= ['UCqKHQ4M9Y2TEGT6iAn6Y_Vw'];
+// ما نعتمد على قنوات الستريمرز بدون اسم ميستري في العنوان (طلب صاحب الموقع: حقيقي ١٠٠٪ بس)
+db.settings.gtaHandles = []; db.settings.gtaChannels = [];
+db.settings.channels = (db.settings.channels || []).filter(c => !c.gta);
 if (!db.state.forefill) db.state.backfillDone = false; // نبدأ نجمع من ٢٠١٩ للأمام
 db.likes ??= {};
 db.likeKeys ??= {};
@@ -113,7 +113,6 @@ const GTA_WORDS = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الو
 const isGtaChannel = id => (db.settings.gtaChannels || []).includes(id);
 function isMT({ title = '', desc = '', tags = '', channelId = '', channelTitle = '' }) {
   if ((db.settings.banned || []).includes(channelId)) return false;
-  if (isGtaChannel(channelId)) return GTA_WORDS.test(title) && !REJECT_RE.test(title);
   const all = `${title} ${desc} ${tags} ${channelTitle}`;
   if (REJECT_RE.test(all) || FOREIGN_RE.test(all)) return false;
   const arTitle = AR_RE.test(title);

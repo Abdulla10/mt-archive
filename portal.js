@@ -42,10 +42,9 @@ module.exports = function portal(ctx) {
   function verified(v, ap = approved()) {
     if (!v || v.hidden || v.dup) return false;
     if ((db.settings.banned || []).includes(v.channelId)) return false;
-    if ((db.settings.gtaChannels || []).includes(v.channelId)) return GTA.test(v.title || '');
-    if (strongIn(v.title || '')) return true;
-    if (/mystery\s*town|mysterytown/i.test(v.title || '') && AR.test((v.title || '') + ' ' + (v.desc || ''))) return true;
-    return ap.has(v.channelId) && AR.test(v.title || '');
+    // صارم: ما نعرض إلا المقطع اللي عنوانه نفسه يقول إنه من ميستري تاون
+    const t = v.title || '';
+    return strongIn(t) || /mystery\s*town|mysterytown/i.test(t);
   }
   let vCache = null, vAt = 0;
   function V() {
@@ -87,9 +86,9 @@ module.exports = function portal(ctx) {
     const strip = e => { const { _vids, ...r } = e; return r; };
     return {
       facts: [
-        { k: 'تأسس', v: '2019', note: 'الديسكورد الرسمي انفتح في يوليو 2019' },
+        { k: 'الديسكورد الرسمي', v: 'يوليو 2019', note: 'تاريخ إنشاء سيرفر ديسكورد ميستري الرسمي' },
         { k: 'اللعبة', v: 'GTA V', note: 'سيرفر رول بلاي على منصة FiveM' },
-        { k: 'السيرفرات', v: 'MTRP · MTRD', note: 'الاسمين الرسميين لسيرفرات المدينة' },
+        { k: 'السيرفرات', v: 'MTRP · MTRD', note: 'مذكورين في الحساب الرسمي لميستري' },
         { k: 'الموقع الرسمي', v: 'mtrp.gg', note: '' },
       ],
       stats: { clips: vids.length, channels: new Set(vids.map(v => v.channelId)).size, views: vids.reduce((s, v) => s + v.views, 0) },
@@ -119,7 +118,7 @@ module.exports = function portal(ctx) {
     const ch = Object.entries(chans).sort((a, b) => b[1] - a[1])[0];
     const recent = vids.filter(v => Date.now() - new Date(v.publishedAt) < 30 * 864e5).length;
     const lines = [
-      `${fac ? '' : ''}${e.name} ${fac ? 'من الجهات' : 'من الشخصيات'} اللي تنذكر في مقاطع ميستري تاون، وظهر${fac ? 'ت' : ''} في ${nfmt(vids.length)} مقطع بمجموع ${nfmt(e.views)} مشاهدة.`,
+      `${fac ? '' : ''}${e.name} ${fac ? 'من الجهات' : 'من الشخصيات'} اللي ينكتب اسم${fac ? 'ها' : 'ه'} في عناوين مقاطع ميستري تاون: ${nfmt(vids.length)} مقطع بمجموع ${nfmt(e.views)} مشاهدة.`,
       e.firstSeen ? `أول مقطع عن${fac ? 'ها' : 'ه'} في الأرشيف كان بتاريخ ${dfmt(e.firstSeen)}، وأكثر سنة انذكر${fac ? 'ت' : ''} فيها كانت ${e.topYear}.` : '',
       top ? `أكثر مقطع انتشر عن${fac ? 'ها' : 'ه'}: «${cleanTitle(top.title)}» بـ ${nfmt(top.views)} مشاهدة.` : '',
       ch ? `أكثر قناة تنزّل عن${fac ? 'ها' : 'ه'}: ${ch[0]}.` : '',
@@ -140,7 +139,7 @@ module.exports = function portal(ctx) {
   // ---------- مباشر ----------
   function live() {
     const ap = approved();
-    const items = (db.live?.items || []).filter(i => strongIn(i.title) || (MT_WORD.test(i.title) && AR.test(i.title)) || ap.has(i.channelId));
+    const items = (db.live?.items || []).filter(i => strongIn(i.title) || /mystery\s*town|mysterytown/i.test(i.title));
     const since = Date.now() - 14 * 864e5;
     const streams = V().filter(v => v.duration >= STREAM_MIN && new Date(v.publishedAt) > since).sort(byNew).slice(0, 12).map(pv);
     const ch = {};
@@ -181,9 +180,9 @@ module.exports = function portal(ctx) {
       const bestCh = Object.entries(ch).sort((a, b) => b[1] - a[1])[0];
       const body = [
         `هالأسبوع نزل ${nfmt(vids.length)} مقطع عن ميستري تاون بمجموع ${nfmt(vids.reduce((a, v) => a + v.views, 0))} مشاهدة.`,
-        `أقوى مقطع: «${cleanTitle(top[0].title)}» من ${top[0].channelTitle} بـ ${nfmt(top[0].views)} مشاهدة.`,
-        chars[0] ? `شخصية الأسبوع: ${chars[0].c.name} — انذكر في ${nfmt(chars[0].n)} مقطع.` : '',
-        bestCh ? `أنشط قناة: ${bestCh[0]} (${nfmt(bestCh[1])} مقطع).` : '',
+        `أكثر مقطع انشاف: «${cleanTitle(top[0].title)}» من ${top[0].channelTitle} بـ ${nfmt(top[0].views)} مشاهدة.`,
+        chars[0] ? `أكثر اسم في العناوين: ${chars[0].c.name} (${nfmt(chars[0].n)} مقطع).` : '',
+        bestCh ? `أكثر قناة رفعت: ${bestCh[0]} (${nfmt(bestCh[1])} مقطع).` : '',
       ].filter(Boolean).join('\n');
       out.push({ id: 'w-' + s0, auto: true, weekly: true, date: e0 + 'T12:00:00+04:00', title: 'ملخص الأسبوع في ميستري تاون', body, items: top.map(pv) });
     }
@@ -354,7 +353,6 @@ module.exports = function portal(ctx) {
       return by;
     };
     let by = collect(0), exact = true;
-    if (!Object.keys(by).length) { by = collect(3); exact = false; }
     return { date: today(), exact, years: Object.keys(by).sort((a, b) => b - a).map(y => ({ year: y, ago: y0 - y, items: by[y].sort(byViews).slice(0, 4).map(pv) })) };
   }
 
