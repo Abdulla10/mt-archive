@@ -57,7 +57,10 @@ module.exports = function portal(ctx) {
   }
   const bust = () => { vCache = null; apCache = null; };
   const norm = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
-  const mentions = (v, ent) => { const t = norm(v.title); return ent.aliases.some(a => a && t.includes(norm(a))); };
+  // الأسماء القصيرة (مثل الفا) لازم تكون كلمة كاملة، عشان «الفاسد» ما تنحسب «ألفا»
+  const hit = (t, a) => { const x = norm(a); if (!x) return false; let i = t.indexOf(x);
+    while (i >= 0) { const nx = t[i + x.length] || ' '; if (x.length > 4 || !/[\u0600-\u06FFa-z]/.test(nx)) return true; i = t.indexOf(x, i + 1); } return false; };
+  const mentions = (v, ent) => { const t = norm(v.title); return ent.aliases.some(a => hit(t, a)); };
   const pv = v => { const o = publicVideo(v); delete o.desc; return o; };
   const byViews = (a, b) => b.views - a.views;
   const byNew = (a, b) => b.publishedAt.localeCompare(a.publishedAt);
