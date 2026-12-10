@@ -187,3 +187,17 @@ main{max-width:var(--max);margin:0 auto;padding:0 max(4vw,16px)}
   .filters .grow{grid-column:1/-1}.years{margin:14px 0 18px}
   .nav-in{padding-block:10px}.brand img{width:34px;height:34px}
 }
+
+/* ---------- الترتيب الجديد ---------- */
+.types{display:flex;gap:4px;margin-top:22px;padding:4px;background:var(--s1);border:1px solid var(--line);border-radius:14px;overflow-x:auto;scrollbar-width:none}
+.types::-webkit-scrollbar{display:none}
+.types button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 16px;border:0;border-radius:10px;background:none;color:var(--mute);font-family:"Alexandria",sans-serif;font-weight:600;font-size:14px;white-space:nowrap;transition:background .2s,color .2s}
+.types button small{display:inline-block;font-family:"IBM Plex Sans Arabic",sans-serif;font-weight:500;font-size:12px;color:var(--dim);background:rgba(255,255,255,.05);padding:1px 8px;border-radius:99px}
+.types button[aria-selected=true]{background:var(--ruby);color:#140700}
+.types button[aria-selected=true] small{color:#5a2200;background:rgba(0,0,0,.12)}
+.years{margin-top:14px}
+.c-meta .ch{display:inline-flex;align-items:center;gap:6px;color:#cfc6bd}
+.c-meta .ch img{width:18px;height:18px;border-radius:50%;object-fit:cover;flex:none}
+img.av{object-fit:cover;background:var(--s3);border:2px solid rgba(255,85,0,.35)}
+.st{min-width:0}.st>span:last-child{min-width:0}
+@media(max-width:600px){.types button{padding:0 12px;font-size:13px}.grid .c-meta .ch img{width:16px;height:16px}}

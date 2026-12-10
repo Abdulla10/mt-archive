@@ -12,7 +12,8 @@ const idOk = id => /^[\w-]{11}$/.test(id || '');
 const api = async (p) => { const r = await fetch(p); if (!r.ok) throw new Error(r.status); return r.json(); };
 const cache = new Map();
 
-let META = null, state = { q: '', channel: '', sort: 'new', year: '', offset: 0, total: 0 };
+let META = null, state = { q: '', channel: '', sort: 'new', year: '', type: '', offset: 0, total: 0 };
+const avOk = u => /^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//.test(u || '');
 
 // ---------- الشريط العلوي ----------
 const nav = $('nav');
@@ -31,7 +32,7 @@ function card(v, opts = {}) {
       ${v.pinned && !opts.noPin ? '<span class="pin">حدث كبير</span>' : ''}
     </div>
     <div class="c-title">${esc(v.title)}</div>
-    <div class="c-meta"><span>${esc(v.channelTitle)}</span><span>${fmtDate(v.publishedAt, true)}</span>${v.views ? `<span>${nf.format(v.views)} مشاهدة</span>` : ''}</div>
+    <div class="c-meta"><span class="ch">${avOk(v.avatar) ? `<img src="${esc(v.avatar)}" alt="" loading="lazy">` : ''}${esc(v.channelTitle)}</span><span>${fmtDate(v.publishedAt, true)}</span>${v.views ? `<span>${nf.format(v.views)} مشاهدة</span>` : ''}</div>
   </button>`;
 }
 document.addEventListener('click', e => {
@@ -64,7 +65,7 @@ function renderMeta(m) {
   $('stats').innerHTML = [
     ['مقطع في الأرشيف', nfFull.format(m.count)],
     ['مشاهدة مجموعة', nf.format(m.totalViews)],
-    ['ستريمر', nfFull.format(m.channels.length)],
+    ['قناة', nfFull.format(m.streamerCount || m.channels.length)],
     ['الفترة', yrs.length ? (yrs.at(-1) === yrs[0] ? yrs[0] : `${yrs.at(-1)} – ${yrs[0]}`) : '—'],
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
 
@@ -74,17 +75,34 @@ function renderMeta(m) {
 
   fillRow('rowBig', 'big', m.pinned, { noPin: true });
   fillRow('rowTop', 'topSec', m.top);
+  fillRow('rowStream', 'streamSec', m.streams);
   fillRow('rowNew', 'newSec', m.latest);
 
   $('channel').innerHTML = '<option value="">كل الستريمرز</option>' + m.channels.map(c => `<option value="${esc(c.id)}">${esc(c.title)} (${c.count})</option>`).join('');
   $('channel').value = state.channel;
-  renderYears();
-
-  const st = m.channels.slice(0, 24);
-  $('streamers').hidden = !st.length;
-  $('stGrid').innerHTML = st.map((c, i) => `<button class="st" data-ch="${esc(c.id)}"><span class="av" style="background:${AV[i % AV.length]}">${esc([...c.title][0] || '؟')}</span><span><b>${esc(c.title)}</b><span>${nfFull.format(c.count)} مقطع · ${nf.format(c.views)} مشاهدة</span></span></button>`).join('');
+  renderYears(); renderTypes();
+  renderStreamers(false);
   if (m.lastFetch) $('upd').textContent = 'آخر تحديث: ' + new Intl.DateTimeFormat('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(m.lastFetch));
 }
+let stAll = false;
+function renderStreamers(all) {
+  stAll = all;
+  const list = META.channels, st = all ? list : list.slice(0, 12);
+  $('streamers').hidden = !st.length;
+  $('stGrid').innerHTML = st.map((c, i) => `<button class="st" data-ch="${esc(c.id)}">${avOk(c.avatar)
+    ? `<img class="av" src="${esc(c.avatar)}" alt="" loading="lazy">`
+    : `<span class="av" style="background:${AV[i % AV.length]}">${esc([...c.title.trim()][0] || '؟')}</span>`}<span><b>${esc(c.title)}</b><span>${nfFull.format(c.count)} مقطع · ${nf.format(c.views)} مشاهدة</span></span></button>`).join('');
+  $('stMore').hidden = list.length <= 12;
+  $('stMore').textContent = all ? 'عرض أقل' : `عرض كل الستريمرز (${nfFull.format(list.length)})`;
+}
+$('stMore').onclick = () => renderStreamers(!stAll);
+function renderTypes() {
+  if (!META) return;
+  const t = META.types || {};
+  $('types').innerHTML = [['', 'الكل', META.count], ['clips', 'كليبات قصيرة', t.clips], ['videos', 'فيديوهات', t.videos], ['streams', 'بثوث كاملة', t.streams]]
+    .map(([k, l, n]) => `<button role="tab" data-t="${k}" aria-selected="${k === state.type}">${l}<small>${nfFull.format(n || 0)}</small></button>`).join('');
+}
+$('types').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; state.type = b.dataset.t; renderTypes(); loadGrid(); });
 function renderYears() {
   if (!META) return;
   $('years').innerHTML = [{ y: '', n: META.count }, ...META.years].map(y => `<button class="chip" data-y="${esc(y.y)}" aria-pressed="${y.y === state.year}">${y.y || 'كل السنوات'}<small>${nfFull.format(y.n)}</small></button>`).join('');
@@ -101,7 +119,7 @@ let reqN = 0;
 async function loadGrid(append = false) {
   const n = ++reqN;
   if (!append) { state.offset = 0; $('grid').innerHTML = Array(8).fill('<div class="card skel"><div class="thumb"></div><div class="c-title"></div></div>').join(''); }
-  const qs = new URLSearchParams({ q: state.q, channel: state.channel, sort: state.sort, year: state.year, offset: state.offset, limit: 24 });
+  const qs = new URLSearchParams({ q: state.q, channel: state.channel, sort: state.sort, year: state.year, type: state.type, offset: state.offset, limit: 24 });
   try {
     const r = await api('/api/videos?' + qs);
     if (n !== reqN) return;

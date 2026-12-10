@@ -19,7 +19,13 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 // ---------- التخزين ----------
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DEFAULT_TERMS = ['مستري تاون', 'ميستري تاون', 'Mystery Town', 'MTRP', 'سيرفر مستري تاون'];
-const DEFAULT_MATCH = 'مستري|ميستري|مستيري|mystery\\s*town|mtrp|mtrd|#mt\\b';
+const OLD_MATCH = 'مستري|ميستري|مستيري|mystery\\s*town|mtrp|mtrd|#mt\\b';
+const DEFAULT_MATCH = 'مستري|ميستري|مستيري|البلدة الغامضة|\\bmtrp\\b|\\bmtrd\\b';
+// كلمات عامة ما تكفي لحالها (Mystery Town ممكن تكون قصة روبلوكس أو مقطع أجنبي)
+const WEAK_RE = /mystery\s*town|#mt\b|\bmt\b|ام تي/i;
+const CONTEXT_RE = /gta|fivem|five\s*m|قراند|جراند|roleplay|\brp\b|سيرفر|بث|ريسبكت|شونق|سويحل/i;
+const REJECT_RE = /roblox|rblx|blox|blocky|minecraft|fortnite\s*story|scratch\s*cards?/i;
+const FOREIGN_RE = /[\u0980-\u09FF\u0900-\u097F\u0E00-\u0E7F\u0B80-\u0BFF]/; // بنغالي/هندي/تايلندي/تاميل
 let db = {
   videos: {},
   settings: { terms: DEFAULT_TERMS, match: DEFAULT_MATCH, channels: [], seedHandles: ['@MT_FiveM', '@1MysteryClips', '@MT_Clips7'], siteName: 'أرشيف ميستري تاون', tagline: 'كل مقاطع وأحداث السيرفر في مكان واحد.' },
@@ -54,6 +60,22 @@ const isoDur = d => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); // يوتيوب يصفّر الحصة بتوقيت كاليفورنيا
 function quotaLeft() { if (db.quota.day !== today()) db.quota = { day: today(), used: 0 }; return DAILY_BUDGET - db.quota.used; }
 function matchRe() { try { return new RegExp(db.settings.match, 'i'); } catch { return new RegExp(DEFAULT_MATCH, 'i'); } }
+if (db.settings.match === OLD_MATCH) db.settings.match = DEFAULT_MATCH;
+// هل المقطع فعلاً عن سيرفر ميستري تاون؟
+function isMT(text) {
+  if (REJECT_RE.test(text) || FOREIGN_RE.test(text)) return false;
+  if (matchRe().test(text)) return true;
+  return WEAK_RE.test(text) && CONTEXT_RE.test(text);
+}
+// تنظيف العنوان: يشيل الهاشتاقات والحروف المكررة الطويلة
+function cleanTitle(t) {
+  let x = String(t || '')
+    .replace(/(^|\s)#[^\s#]+/g, ' ')
+    .replace(/(.)\1{3,}/gu, '$1$1$1')
+    .replace(/\s*[|｜]{1,2}\s*$/, '')
+    .replace(/\s{2,}/g, ' ').trim();
+  return x || String(t || '').replace(/[#_]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+}
 function videoIdFrom(input) {
   const s = String(input || '').trim();
   if (/^[\w-]{11}$/.test(s)) return s;
@@ -82,7 +104,6 @@ async function yt(endpoint, params, cost) {
 async function storeIds(ids, source, { force = false } = {}) {
   const fresh = [...new Set(ids)].filter(id => force || !db.videos[id]);
   let added = 0;
-  const re = matchRe();
   for (let i = 0; i < fresh.length; i += 50) {
     const chunk = fresh.slice(i, i + 50);
     const r = await yt('videos', { part: 'snippet,contentDetails,statistics,status', id: chunk.join(','), maxResults: 50 }, 1);
@@ -90,7 +111,7 @@ async function storeIds(ids, source, { force = false } = {}) {
       if (v.status && v.status.embeddable === false) continue; // ما يشتغل داخل المواقع
       const sn = v.snippet || {};
       const title = decode(sn.title), desc = decode(sn.description || '');
-      if (!force && !re.test(title + ' ' + desc + ' ' + (sn.tags || []).join(' '))) continue; // مو له علاقة بـ MT
+      if (!force && !isMT(title + ' ' + desc + ' ' + (sn.tags || []).join(' ') + ' ' + (sn.channelTitle || ''))) continue; // مو له علاقة بـ MT
       const old = db.videos[v.id] || {};
       const th = sn.thumbnails || {};
       db.videos[v.id] = {
@@ -181,6 +202,35 @@ async function backfill() {
   return added;
 }
 
+// صور قنوات الستريمرز (رخيصة: وحدة لكل 50 قناة)
+async function fetchAvatars() {
+  db.avatars ??= {};
+  const counts = {};
+  for (const v of Object.values(db.videos)) if (!v.hidden) counts[v.channelId] = (counts[v.channelId] || 0) + 1;
+  const need = Object.keys(counts).filter(id => counts[id] >= 3 && !db.avatars[id]);
+  for (let i = 0; i < need.length && quotaLeft() > 10; i += 50) {
+    const r = await yt('channels', { part: 'snippet', id: need.slice(i, i + 50).join(','), maxResults: 50 }, 1);
+    for (const c of r.items || []) {
+      const t = c.snippet?.thumbnails || {};
+      const url = (t.medium || t.high || t.default || {}).url || '';
+      db.avatars[c.id] = /^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//.test(url) ? url : '-';
+    }
+    for (const id of need.slice(i, i + 50)) db.avatars[id] ??= '-';
+  }
+  save();
+}
+
+// تنظيف الأرشيف من المقاطع اللي ما لها علاقة (ما يلمس اللي أضافها صاحب الموقع بيده)
+function purge() {
+  let n = 0;
+  for (const [id, v] of Object.entries(db.videos)) {
+    if (v.source === 'manual' || v.pinned) continue;
+    if (!isMT(v.title + ' ' + v.desc + ' ' + v.channelTitle)) { delete db.videos[id]; n++; }
+  }
+  if (n) { log(`تنظيف: انشال ${n} مقطع ما له علاقة بميستري تاون`); save(); }
+}
+purge();
+
 let running = false;
 async function runFetch(reason) {
   if (running) return { ok: false, msg: 'الجمع شغّال الحين' };
@@ -192,6 +242,7 @@ async function runFetch(reason) {
     added += await fetchNew();
     added += await fetchChannels();
     added += await backfill();
+    await fetchAvatars();
     db.state.lastError = null;
   } catch (e) {
     db.state.lastError = e.message;
@@ -206,15 +257,20 @@ async function runFetch(reason) {
 
 // ---------- الاستعلام ----------
 function publicVideo(v) {
-  const { id, title, desc, channelId, channelTitle, publishedAt, thumb, duration, views, pinned, live } = v;
-  return { id, title, desc, channelId, channelTitle, publishedAt, thumb, duration, views, pinned, live };
+  const { id, desc, channelId, channelTitle, publishedAt, thumb, duration, views, pinned, live } = v;
+  const av = db.avatars?.[channelId];
+  return { id, title: cleanTitle(v.title), desc, channelId, channelTitle, avatar: av && av !== '-' ? av : '', publishedAt, thumb, duration, views, pinned, live };
 }
-function query({ q = '', channel = '', sort = 'new', year = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
+const CLIP_MAX = 180, STREAM_MIN = 900; // كليب: ٣ دقايق أو أقل — بث: ربع ساعة أو أكثر
+function query({ q = '', channel = '', sort = 'new', year = '', type = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
   let list = Object.values(db.videos);
   if (!admin || show === 'visible') list = list.filter(v => !v.hidden);
   if (admin && show === 'hidden') list = Object.values(db.videos).filter(v => v.hidden);
   if (channel) list = list.filter(v => v.channelId === channel);
   if (year) list = list.filter(v => (v.publishedAt || '').startsWith(year));
+  if (type === 'clips') list = list.filter(v => v.duration && v.duration <= CLIP_MAX);
+  if (type === 'videos') list = list.filter(v => v.duration > CLIP_MAX && v.duration < STREAM_MIN);
+  if (type === 'streams') list = list.filter(v => v.duration >= STREAM_MIN);
   if (q) {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     list = list.filter(v => { const t = (v.title + ' ' + v.channelTitle + ' ' + v.desc).toLowerCase(); return words.every(w => t.includes(w)); });
@@ -234,14 +290,20 @@ function meta() {
     const y = (v.publishedAt || '').slice(0, 4); if (y) years[y] = (years[y] || 0) + 1;
   }
   const pinned = vis.filter(v => v.pinned).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).map(publicVideo);
-  const top = [...vis].sort((a, b) => b.views - a.views).slice(0, 12).map(publicVideo);
+  const byViews = [...vis].sort((a, b) => b.views - a.views);
+  const top = byViews.slice(0, 12).map(publicVideo);
+  const streams = byViews.filter(v => v.duration >= STREAM_MIN).slice(0, 12).map(publicVideo);
   const latest = [...vis].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 12).map(publicVideo);
+  const types = { clips: 0, videos: 0, streams: 0 };
+  for (const v of vis) { if (v.duration >= STREAM_MIN) types.streams++; else if (v.duration > CLIP_MAX) types.videos++; else if (v.duration) types.clips++; }
+  const allCh = Object.values(chans);
   return {
     siteName: db.settings.siteName, tagline: db.settings.tagline,
-    count: vis.length, totalViews: vis.reduce((s, v) => s + v.views, 0),
-    channels: Object.values(chans).sort((a, b) => b.count - a.count),
+    count: vis.length, totalViews: vis.reduce((s, v) => s + v.views, 0), types,
+    streamerCount: allCh.length,
+    channels: allCh.filter(c => c.count >= 3).sort((a, b) => b.count - a.count).map(c => ({ ...c, avatar: db.avatars?.[c.id] && db.avatars[c.id] !== '-' ? db.avatars[c.id] : '' })),
     years: Object.entries(years).sort((a, b) => b[0].localeCompare(a[0])).map(([y, n]) => ({ y, n })),
-    pinned, top, latest, lastFetch: db.state.lastFetch,
+    pinned, top, streams, latest, lastFetch: db.state.lastFetch,
   };
 }
 
@@ -256,7 +318,7 @@ function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com data:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'",
 };
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
