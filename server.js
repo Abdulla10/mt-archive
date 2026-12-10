@@ -622,6 +622,7 @@ function readBody(req) {
   });
 }
 const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
+const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -629,6 +630,11 @@ const server = http.createServer(async (req, res) => {
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
+    // ---- البوابة: موسوعة، تحدّي، مباشر، أخبار ----
+    if (p.startsWith('/api/') && !p.startsWith('/api/admin/')) {
+      const r = await portal.route(req, res, p, Q, ip, { send, readBody, likeKey });
+      if (r !== false) return;
+    }
     // ---- عام ----
     if (p === '/api/meta' && req.method === 'GET') return send(res, 200, meta(), undefined, { 'Cache-Control': 'public, max-age=60' });
     if (p === '/api/videos' && req.method === 'GET') return send(res, 200, query(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
@@ -787,12 +793,14 @@ const server = http.createServer(async (req, res) => {
           .filter(c => c.name).slice(0, 60).map((c, i) => ({ id: 'f' + (i + 1), ...c, aliases: c.aliases.length ? c.aliases : [c.name] }));
         save(); bust(); return send(res, 200, { ok: true, factions: db.factions });
       }
+      { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'backfill-restart' && req.method === 'POST') { db.state.backfill = null; db.state.backfillDone = false; save(); return send(res, 200, { ok: true }); }
       return send(res, 404, { error: 'مو موجود' });
     }
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
+    if (/^\/(wiki|quiz|live|news)(\/[\w-]{1,20}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {

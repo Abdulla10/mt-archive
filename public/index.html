@@ -2,334 +2,48 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>أرشيف ميستري تاون</title>
-<meta name="description" content="كل أحداث ومقاطع سيرفر ميستري تاون (MT) في قراند الحياة الواقعية، مرتبة وتشتغل داخل الموقع.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ميستري تاون — موسوعة وتحدّي ومباشر وأخبار</title>
+<meta name="description" content="موقع معجبين لسيرفر ميستري تاون (MT): موسوعة الشخصيات والعصابات، تحدّي يومي، البث المباشر، وأخبار المدينة.">
 <meta name="theme-color" content="#070605">
-<meta property="og:title" content="أرشيف ميستري تاون">
-<meta property="og:description" content="كل أحداث ومقاطع سيرفر MT في مكان واحد">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=2">
 </head>
 <body>
 
-<header class="nav" id="nav">
-  <div class="nav-in">
-    <a class="brand" href="/" aria-label="الرئيسية">
-      <img src="/logo.svg" alt="" width="38" height="38">
-      <span id="brandName">أرشيف ميستري تاون</span>
+<header class="top" id="top">
+  <div class="top-in">
+    <a class="brand" href="/" data-go>
+      <img src="/logo.svg" alt="" width="30" height="30">
+      <span>ميستري تاون</span>
     </a>
-    <nav class="links" aria-label="الأقسام">
-      <a href="#time">رحلة عبر الزمن</a>
-      <a href="#events">الأحداث</a>
-      <a href="#map">الخريطة</a>
-      <a href="#cats">التصنيفات</a>
-      <a href="#archive">الأرشيف</a>
-      <a href="#streamers">الستريمرز</a>
+    <nav class="tabs" id="tabs" aria-label="الأقسام">
+      <a href="/" data-go data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+      <a href="/wiki" data-go data-tab="wiki"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7M8 11h5"/></svg><span>الموسوعة</span></a>
+      <a href="/quiz" data-go data-tab="quiz"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>التحدّي</span></a>
+      <a href="/live" data-go data-tab="live"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg><span>مباشر</span><i class="dot" id="liveDot" hidden></i></a>
+      <a href="/news" data-go data-tab="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/></svg><span>الأخبار</span></a>
     </nav>
-    <button class="mylist-btn" id="myBtn" aria-label="قائمتي">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>قائمتي</span><i id="myCount" hidden></i>
-    </button>
-    <label class="nav-search">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="navQ" type="search" placeholder="ابحث عن حدث أو ستريمر" aria-label="بحث">
-    </label>
   </div>
 </header>
 
-<section class="hero" id="hero" aria-label="الواجهة">
-  <svg class="city" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-<defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070605"/><stop offset=".45" stop-color="#1c0b03"/><stop offset=".78" stop-color="#3a1604"/><stop offset=".92" stop-color="#6e2a00"/></linearGradient>
-<radialGradient id="sun" cx=".5" cy=".86" r=".42"><stop offset="0" stop-color="#ff6a00" stop-opacity=".55"/><stop offset=".35" stop-color="#ff5500" stop-opacity=".35"/><stop offset="1" stop-color="#ff5500" stop-opacity="0"/></radialGradient>
-<linearGradient id="streak" x1="0" x2="1"><stop offset="0" stop-color="#ff5500" stop-opacity="0"/><stop offset=".5" stop-color="#ffb070"/><stop offset="1" stop-color="#ff5500" stop-opacity="0"/></linearGradient>
-<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd9b8" stop-opacity=".35"/><stop offset=".4" stop-color="#ff8a3d" stop-opacity=".12"/><stop offset="1" stop-color="#ff5500" stop-opacity="0"/></radialGradient>
-<linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a160c" stop-opacity="0"/><stop offset=".5" stop-color="#3b2214" stop-opacity=".55"/><stop offset="1" stop-color="#2a160c" stop-opacity="0"/></linearGradient>
-</defs>
-<rect width="1600" height="700" fill="url(#sky)"/>
-<rect width="1600" height="700" fill="url(#sun)"/>
-<g fill="#fff" opacity=".5"><circle cx="960" cy="297" r="1.1"/><circle cx="462" cy="84" r="0.8"/><circle cx="1364" cy="221" r="0.8"/><circle cx="602" cy="290" r="1.1"/><circle cx="256" cy="250" r="0.8"/><circle cx="471" cy="146" r="1.1"/><circle cx="770" cy="139" r="0.8"/><circle cx="1390" cy="105" r="0.8"/><circle cx="5" cy="153" r="0.8"/><circle cx="501" cy="164" r="0.8"/><circle cx="982" cy="258" r="0.8"/><circle cx="1276" cy="53" r="1.1"/><circle cx="742" cy="88" r="0.8"/><circle cx="788" cy="39" r="0.6"/><circle cx="1156" cy="176" r="0.6"/><circle cx="1086" cy="186" r="1.1"/><circle cx="1192" cy="17" r="1.1"/><circle cx="23" cy="117" r="0.6"/><circle cx="1343" cy="160" r="0.8"/><circle cx="1245" cy="61" r="1.1"/><circle cx="292" cy="129" r="0.6"/><circle cx="1589" cy="241" r="0.8"/><circle cx="312" cy="116" r="0.8"/><circle cx="1094" cy="95" r="1.1"/><circle cx="1409" cy="56" r="1.1"/><circle cx="1123" cy="162" r="0.6"/><circle cx="1012" cy="119" r="1.1"/><circle cx="161" cy="234" r="1.1"/><circle cx="239" cy="294" r="0.6"/><circle cx="541" cy="224" r="0.6"/><circle cx="285" cy="252" r="0.8"/><circle cx="1141" cy="39" r="0.8"/><circle cx="956" cy="83" r="1.1"/><circle cx="1006" cy="136" r="0.8"/><circle cx="337" cy="286" r="1.1"/><circle cx="1504" cy="13" r="0.6"/><circle cx="656" cy="249" r="1.1"/><circle cx="1152" cy="264" r="1.1"/><circle cx="607" cy="248" r="0.8"/><circle cx="872" cy="224" r="1.1"/><circle cx="154" cy="102" r="1.1"/><circle cx="738" cy="24" r="0.6"/><circle cx="1248" cy="33" r="1.1"/><circle cx="1508" cy="179" r="0.6"/><circle cx="1045" cy="257" r="0.8"/><circle cx="1550" cy="83" r="0.6"/><circle cx="436" cy="222" r="1.1"/><circle cx="259" cy="183" r="0.6"/><circle cx="1349" cy="197" r="0.8"/><circle cx="971" cy="279" r="1.1"/><circle cx="1578" cy="117" r="0.8"/><circle cx="891" cy="185" r="0.8"/><circle cx="515" cy="293" r="0.6"/><circle cx="592" cy="159" r="0.8"/><circle cx="1011" cy="216" r="0.8"/><circle cx="1031" cy="149" r="1.1"/><circle cx="706" cy="114" r="1.1"/><circle cx="1008" cy="70" r="0.8"/><circle cx="393" cy="172" r="1.1"/><circle cx="612" cy="75" r="1.1"/><circle cx="1300" cy="54" r="0.6"/><circle cx="816" cy="293" r="0.8"/><circle cx="1116" cy="35" r="0.8"/><circle cx="615" cy="65" r="0.6"/><circle cx="95" cy="107" r="0.8"/><circle cx="1246" cy="40" r="1.1"/><circle cx="1113" cy="202" r="1.1"/><circle cx="301" cy="52" r="0.6"/><circle cx="80" cy="244" r="1.1"/><circle cx="1561" cy="99" r="0.6"/></g>
-<circle cx="1000" cy="120" r="230" fill="url(#halo)"/>
-<circle cx="1000" cy="120" r="50" fill="#f3e2cf" opacity=".92"/>
-<circle cx="984" cy="108" r="10" fill="#d9c4ad" opacity=".6"/><circle cx="1015" cy="136" r="7" fill="#d9c4ad" opacity=".5"/><circle cx="1020" cy="102" r="5" fill="#d9c4ad" opacity=".5"/>
-<g class="fog f1"><rect x="-400" y="330" width="2400" height="140" fill="url(#fog)"/></g>
-<g class="sk"><path d="M0 520 C160 470 300 500 420 470 C560 432 700 480 820 455 C980 420 1120 470 1260 450 C1400 430 1500 470 1600 455 V700 H0Z" fill="#1a0c05"/><path d="M0 600V521h46V600ZM49 600V531h29V600ZM84 600V528h60V600ZM146 600V476h29V600ZM176 600V529h28V600ZM207 600V532h52V600ZM260 600V470h31V600ZM294 600V435h29V600ZM327 600V512h33V600ZM365 600V467h29V600ZM398 600V534h51V600ZM450 600V469h28V600ZM484 600V503h34V600ZM521 600V471h35V600ZM556 600V469h45V600ZM607 600V413h37V600ZM648 600V441h38V600ZM690 600V421h30V600ZM724 600V350h39V600ZM767 600V361h53V600ZM823 600V416h55V600ZM879 600V312h37V600ZM917 600V389h31V600ZM952 600V364h57V600ZM1012 600V414h44V600ZM1056 600V487h58V600ZM1115 600V521h47V600ZM1165 600V535h52V600ZM1222 600V443h30V600ZM1256 600V497h46V600ZM1307 600V464h48V600ZM1358 600V532h55V600ZM1419 600V506h31V600ZM1453 600V533h30V600ZM1488 600V458h45V600ZM1537 600V504h54V600ZM1596 600V455h50V600Z" fill="#140904"/><path d="M0 620V521h35V620ZM43 620V561h48V620ZM101 620V497h73V620ZM179 620V550h85V620ZM268 620V499h61V620ZM337 620V516h86V620ZM426 620V449h83V620ZM514 620V482h48V620ZM568 620V521h86V620ZM664 620V306h39V620ZM707 620V344h60V620ZM776 620V440h71V620ZM852 620V426h65V620ZM923 620V402h86V620ZM1017 620V446h70V620ZM1091 620V439h85V620ZM1182 620V563h71V620ZM1262 620V514h72V620ZM1340 620V574h79V620ZM1423 620V539h81V620ZM1509 620V512h86V620ZM1599 620V553h52V620Z" fill="#0b0604"/><path d="M683 306v-36M737 344v-39M966 402v-38" stroke="#0b0604" stroke-width="3"/><g fill="#ff8a3d"><rect x="6" y="591" width="4" height="5" opacity="0.55"/><rect x="49" y="575" width="4" height="5" opacity="0.8"/><rect x="59" y="575" width="4" height="5" opacity="0.8"/><rect x="79" y="575" width="4" height="5" opacity="0.35"/><rect x="79" y="589" width="4" height="5" opacity="0.55"/><rect x="79" y="603" width="4" height="5" opacity="0.8"/><rect x="117" y="511" width="4" height="5" opacity="0.35"/><rect x="117" y="525" width="4" height="5" opacity="0.55"/><rect x="137" y="525" width="4" height="5" opacity="0.35"/><rect x="147" y="525" width="4" height="5" opacity="0.8"/><rect x="117" y="539" width="4" height="5" opacity="0.8"/><rect x="127" y="539" width="4" height="5" opacity="0.8"/><rect x="137" y="539" width="4" height="5" opacity="0.8"/><rect x="147" y="539" width="4" height="5" opacity="0.8"/><rect x="167" y="539" width="4" height="5" opacity="0.35"/><rect x="127" y="553" width="4" height="5" opacity="0.55"/><rect x="167" y="553" width="4" height="5" opacity="0.8"/><rect x="147" y="567" width="4" height="5" opacity="0.55"/><rect x="157" y="567" width="4" height="5" opacity="0.8"/><rect x="137" y="581" width="4" height="5" opacity="0.35"/><rect x="167" y="581" width="4" height="5" opacity="0.55"/><rect x="117" y="595" width="4" height="5" opacity="0.8"/><rect x="235" y="564" width="4" height="5" opacity="0.8"/><rect x="245" y="564" width="4" height="5" opacity="0.8"/><rect x="205" y="606" width="4" height="5" opacity="0.55"/><rect x="304" y="527" width="4" height="5" opacity="0.35"/><rect x="314" y="527" width="4" height="5" opacity="0.55"/><rect x="294" y="541" width="4" height="5" opacity="0.55"/><rect x="304" y="555" width="4" height="5" opacity="0.8"/><rect x="314" y="555" width="4" height="5" opacity="0.55"/><rect x="314" y="597" width="4" height="5" opacity="0.8"/><rect x="343" y="530" width="4" height="5" opacity="0.35"/><rect x="353" y="530" width="4" height="5" opacity="0.35"/><rect x="413" y="530" width="4" height="5" opacity="0.55"/><rect x="343" y="544" width="4" height="5" opacity="0.55"/><rect x="363" y="544" width="4" height="5" opacity="0.8"/><rect x="373" y="544" width="4" height="5" opacity="0.8"/><rect x="353" y="558" width="4" height="5" opacity="0.35"/><rect x="373" y="558" width="4" height="5" opacity="0.8"/><rect x="383" y="558" width="4" height="5" opacity="0.35"/><rect x="403" y="558" width="4" height="5" opacity="0.55"/><rect x="343" y="572" width="4" height="5" opacity="0.55"/><rect x="442" y="463" width="4" height="5" opacity="0.8"/><rect x="442" y="491" width="4" height="5" opacity="0.8"/><rect x="472" y="491" width="4" height="5" opacity="0.35"/><rect x="432" y="505" width="4" height="5" opacity="0.8"/><rect x="472" y="505" width="4" height="5" opacity="0.35"/><rect x="492" y="505" width="4" height="5" opacity="0.35"/><rect x="442" y="519" width="4" height="5" opacity="0.8"/><rect x="492" y="519" width="4" height="5" opacity="0.55"/><rect x="452" y="533" width="4" height="5" opacity="0.8"/><rect x="462" y="533" width="4" height="5" opacity="0.8"/><rect x="492" y="533" width="4" height="5" opacity="0.55"/><rect x="452" y="547" width="4" height="5" opacity="0.35"/><rect x="472" y="547" width="4" height="5" opacity="0.35"/><rect x="462" y="561" width="4" height="5" opacity="0.55"/><rect x="492" y="561" width="4" height="5" opacity="0.35"/><rect x="432" y="575" width="4" height="5" opacity="0.55"/><rect x="442" y="589" width="4" height="5" opacity="0.8"/><rect x="462" y="589" width="4" height="5" opacity="0.35"/><rect x="442" y="603" width="4" height="5" opacity="0.35"/><rect x="530" y="510" width="4" height="5" opacity="0.8"/><rect x="540" y="510" width="4" height="5" opacity="0.35"/><rect x="550" y="510" width="4" height="5" opacity="0.35"/><rect x="550" y="524" width="4" height="5" opacity="0.55"/><rect x="550" y="552" width="4" height="5" opacity="0.35"/><rect x="530" y="594" width="4" height="5" opacity="0.35"/><rect x="550" y="608" width="4" height="5" opacity="0.55"/><rect x="584" y="535" width="4" height="5" opacity="0.8"/><rect x="594" y="535" width="4" height="5" opacity="0.55"/><rect x="634" y="549" width="4" height="5" opacity="0.55"/><rect x="584" y="563" width="4" height="5" opacity="0.55"/><rect x="644" y="563" width="4" height="5" opacity="0.35"/><rect x="594" y="591" width="4" height="5" opacity="0.35"/><rect x="604" y="591" width="4" height="5" opacity="0.8"/><rect x="624" y="591" width="4" height="5" opacity="0.35"/><rect x="614" y="605" width="4" height="5" opacity="0.55"/><rect x="670" y="320" width="4" height="5" opacity="0.35"/><rect x="670" y="334" width="4" height="5" opacity="0.55"/><rect x="680" y="390" width="4" height="5" opacity="0.55"/><rect x="690" y="390" width="4" height="5" opacity="0.35"/><rect x="680" y="418" width="4" height="5" opacity="0.35"/><rect x="690" y="418" width="4" height="5" opacity="0.55"/><rect x="690" y="460" width="4" height="5" opacity="0.55"/><rect x="680" y="488" width="4" height="5" opacity="0.8"/><rect x="690" y="530" width="4" height="5" opacity="0.35"/><rect x="690" y="544" width="4" height="5" opacity="0.8"/><rect x="680" y="586" width="4" height="5" opacity="0.8"/><rect x="690" y="586" width="4" height="5" opacity="0.55"/><rect x="733" y="358" width="4" height="5" opacity="0.55"/><rect x="713" y="372" width="4" height="5" opacity="0.35"/><rect x="733" y="400" width="4" height="5" opacity="0.35"/><rect x="743" y="400" width="4" height="5" opacity="0.55"/><rect x="713" y="456" width="4" height="5" opacity="0.8"/><rect x="723" y="470" width="4" height="5" opacity="0.8"/><rect x="743" y="470" width="4" height="5" opacity="0.55"/><rect x="743" y="526" width="4" height="5" opacity="0.35"/><rect x="713" y="540" width="4" height="5" opacity="0.8"/><rect x="733" y="540" width="4" height="5" opacity="0.35"/><rect x="743" y="568" width="4" height="5" opacity="0.55"/><rect x="723" y="582" width="4" height="5" opacity="0.8"/><rect x="743" y="610" width="4" height="5" opacity="0.8"/><rect x="753" y="610" width="4" height="5" opacity="0.8"/><rect x="782" y="454" width="4" height="5" opacity="0.8"/><rect x="802" y="468" width="4" height="5" opacity="0.8"/><rect x="822" y="468" width="4" height="5" opacity="0.55"/><rect x="812" y="482" width="4" height="5" opacity="0.35"/><rect x="832" y="482" width="4" height="5" opacity="0.8"/><rect x="782" y="496" width="4" height="5" opacity="0.8"/><rect x="802" y="496" width="4" height="5" opacity="0.8"/><rect x="812" y="510" width="4" height="5" opacity="0.8"/><rect x="812" y="524" width="4" height="5" opacity="0.8"/><rect x="782" y="552" width="4" height="5" opacity="0.8"/><rect x="812" y="552" width="4" height="5" opacity="0.35"/><rect x="792" y="566" width="4" height="5" opacity="0.8"/><rect x="822" y="580" width="4" height="5" opacity="0.35"/><rect x="792" y="594" width="4" height="5" opacity="0.8"/><rect x="812" y="608" width="4" height="5" opacity="0.35"/><rect x="868" y="440" width="4" height="5" opacity="0.55"/><rect x="908" y="440" width="4" height="5" opacity="0.55"/><rect x="858" y="454" width="4" height="5" opacity="0.55"/><rect x="868" y="454" width="4" height="5" opacity="0.55"/><rect x="858" y="482" width="4" height="5" opacity="0.8"/><rect x="858" y="496" width="4" height="5" opacity="0.8"/><rect x="898" y="496" width="4" height="5" opacity="0.35"/><rect x="908" y="510" width="4" height="5" opacity="0.55"/><rect x="858" y="538" width="4" height="5" opacity="0.35"/><rect x="898" y="538" width="4" height="5" opacity="0.55"/><rect x="908" y="538" width="4" height="5" opacity="0.8"/><rect x="858" y="552" width="4" height="5" opacity="0.8"/><rect x="868" y="580" width="4" height="5" opacity="0.8"/><rect x="858" y="594" width="4" height="5" opacity="0.35"/><rect x="979" y="416" width="4" height="5" opacity="0.55"/><rect x="939" y="430" width="4" height="5" opacity="0.55"/><rect x="949" y="430" width="4" height="5" opacity="0.55"/><rect x="939" y="444" width="4" height="5" opacity="0.55"/><rect x="949" y="444" width="4" height="5" opacity="0.35"/><rect x="979" y="458" width="4" height="5" opacity="0.8"/><rect x="989" y="472" width="4" height="5" opacity="0.55"/><rect x="939" y="500" width="4" height="5" opacity="0.8"/><rect x="989" y="500" width="4" height="5" opacity="0.8"/><rect x="929" y="514" width="4" height="5" opacity="0.8"/><rect x="959" y="528" width="4" height="5" opacity="0.35"/><rect x="929" y="542" width="4" height="5" opacity="0.8"/><rect x="989" y="542" width="4" height="5" opacity="0.55"/><rect x="989" y="556" width="4" height="5" opacity="0.35"/><rect x="999" y="556" width="4" height="5" opacity="0.55"/><rect x="959" y="570" width="4" height="5" opacity="0.55"/><rect x="969" y="598" width="4" height="5" opacity="0.35"/><rect x="1033" y="460" width="4" height="5" opacity="0.35"/><rect x="1043" y="460" width="4" height="5" opacity="0.55"/><rect x="1053" y="460" width="4" height="5" opacity="0.8"/><rect x="1033" y="488" width="4" height="5" opacity="0.35"/><rect x="1043" y="502" width="4" height="5" opacity="0.35"/><rect x="1033" y="516" width="4" height="5" opacity="0.8"/><rect x="1023" y="544" width="4" height="5" opacity="0.35"/><rect x="1043" y="544" width="4" height="5" opacity="0.8"/><rect x="1063" y="544" width="4" height="5" opacity="0.55"/><rect x="1023" y="600" width="4" height="5" opacity="0.35"/><rect x="1097" y="453" width="4" height="5" opacity="0.8"/><rect x="1107" y="453" width="4" height="5" opacity="0.55"/><rect x="1127" y="453" width="4" height="5" opacity="0.8"/><rect x="1157" y="453" width="4" height="5" opacity="0.35"/><rect x="1097" y="467" width="4" height="5" opacity="0.8"/><rect x="1137" y="467" width="4" height="5" opacity="0.55"/><rect x="1097" y="481" width="4" height="5" opacity="0.8"/><rect x="1147" y="495" width="4" height="5" opacity="0.35"/><rect x="1097" y="509" width="4" height="5" opacity="0.8"/><rect x="1137" y="509" width="4" height="5" opacity="0.55"/><rect x="1127" y="523" width="4" height="5" opacity="0.8"/><rect x="1127" y="537" width="4" height="5" opacity="0.55"/><rect x="1127" y="551" width="4" height="5" opacity="0.55"/><rect x="1097" y="579" width="4" height="5" opacity="0.8"/><rect x="1097" y="593" width="4" height="5" opacity="0.55"/><rect x="1107" y="593" width="4" height="5" opacity="0.35"/><rect x="1117" y="593" width="4" height="5" opacity="0.8"/><rect x="1167" y="593" width="4" height="5" opacity="0.35"/><rect x="1117" y="607" width="4" height="5" opacity="0.55"/><rect x="1127" y="607" width="4" height="5" opacity="0.8"/><rect x="1147" y="607" width="4" height="5" opacity="0.35"/><rect x="1218" y="577" width="4" height="5" opacity="0.8"/><rect x="1188" y="591" width="4" height="5" opacity="0.8"/><rect x="1198" y="591" width="4" height="5" opacity="0.55"/><rect x="1198" y="605" width="4" height="5" opacity="0.8"/><rect x="1298" y="528" width="4" height="5" opacity="0.35"/><rect x="1278" y="542" width="4" height="5" opacity="0.55"/><rect x="1298" y="542" width="4" height="5" opacity="0.55"/><rect x="1268" y="556" width="4" height="5" opacity="0.55"/><rect x="1298" y="570" width="4" height="5" opacity="0.55"/><rect x="1278" y="584" width="4" height="5" opacity="0.35"/><rect x="1288" y="598" width="4" height="5" opacity="0.35"/><rect x="1308" y="598" width="4" height="5" opacity="0.35"/><rect x="1376" y="602" width="4" height="5" opacity="0.55"/><rect x="1469" y="567" width="4" height="5" opacity="0.55"/><rect x="1479" y="567" width="4" height="5" opacity="0.8"/><rect x="1429" y="595" width="4" height="5" opacity="0.8"/><rect x="1439" y="595" width="4" height="5" opacity="0.8"/><rect x="1489" y="595" width="4" height="5" opacity="0.55"/><rect x="1429" y="609" width="4" height="5" opacity="0.8"/><rect x="1449" y="609" width="4" height="5" opacity="0.55"/><rect x="1459" y="609" width="4" height="5" opacity="0.35"/><rect x="1469" y="609" width="4" height="5" opacity="0.35"/><rect x="1525" y="526" width="4" height="5" opacity="0.55"/><rect x="1565" y="526" width="4" height="5" opacity="0.8"/><rect x="1585" y="526" width="4" height="5" opacity="0.55"/><rect x="1515" y="540" width="4" height="5" opacity="0.8"/><rect x="1585" y="540" width="4" height="5" opacity="0.35"/><rect x="1515" y="554" width="4" height="5" opacity="0.55"/><rect x="1565" y="554" width="4" height="5" opacity="0.55"/><rect x="1585" y="568" width="4" height="5" opacity="0.35"/><rect x="1515" y="596" width="4" height="5" opacity="0.35"/><rect x="1545" y="596" width="4" height="5" opacity="0.35"/><rect x="1585" y="596" width="4" height="5" opacity="0.35"/><rect x="1605" y="595" width="4" height="5" opacity="0.8"/><rect x="1625" y="595" width="4" height="5" opacity="0.35"/></g><circle cx="683" cy="306" r="2.5" fill="#ff3b1f" class="blink"/><circle cx="737" cy="344" r="2.5" fill="#ff3b1f" class="blink"/><circle cx="966" cy="402" r="2.5" fill="#ff3b1f" class="blink"/><rect y="618" width="1600" height="82" fill="#070605"/><path d="M150 700 C157.5 625.0 145.0 550.0 162.5 487.5" stroke="#050403" stroke-width="6.25" fill="none"/><path d="M162.5 487.5 Q118.75 475.0 52.5 518.75" stroke="#050403" stroke-width="5.0" fill="none" stroke-linecap="round"/><path d="M162.5 487.5 Q125.0 450.0 67.5 472.5" stroke="#050403" stroke-width="5.0" fill="none" stroke-linecap="round"/><path d="M162.5 487.5 Q206.25 472.5 274.5 515.0" stroke="#050403" stroke-width="5.0" fill="none" stroke-linecap="round"/><path d="M162.5 487.5 Q196.875 447.5 258.5 475.0" stroke="#050403" stroke-width="5.0" fill="none" stroke-linecap="round"/><path d="M162.5 487.5 Q150.0 437.5 127.5 415.0" stroke="#050403" stroke-width="5.0" fill="none" stroke-linecap="round"/><path d="M162.5 487.5 Q178.125 435.0 202.5 417.5" stroke="#050403" stroke-width="5.0" fill="none" stroke-linecap="round"/><path d="M162.5 487.5 Q162.5 450.0 156.5 427.5" stroke="#050403" stroke-width="5.0" fill="none" stroke-linecap="round"/><path d="M250 700 C255.7 643.0 246.2 586.0 259.5 538.5" stroke="#050403" stroke-width="4.75" fill="none"/><path d="M259.5 538.5 Q226.25 529.0 175.89999999999998 562.25" stroke="#050403" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M259.5 538.5 Q231.0 510.0 187.3 527.1" stroke="#050403" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M259.5 538.5 Q292.75 527.1 344.62 559.4" stroke="#050403" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M259.5 538.5 Q285.625 508.1 332.46 529.0" stroke="#050403" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M259.5 538.5 Q250.0 500.5 232.9 483.4" stroke="#050403" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M259.5 538.5 Q271.375 498.6 289.9 485.3" stroke="#050403" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M259.5 538.5 Q259.5 510.0 254.94 492.9" stroke="#050403" stroke-width="3.8" fill="none" stroke-linecap="round"/><path d="M1380 700 C1387.2 628.0 1375.2 556.0 1392.0 496.0" stroke="#050403" stroke-width="6.0" fill="none"/><path d="M1392.0 496.0 Q1350.0 484.0 1286.4 526.0" stroke="#050403" stroke-width="4.8" fill="none" stroke-linecap="round"/><path d="M1392.0 496.0 Q1356.0 460.0 1300.8 481.6" stroke="#050403" stroke-width="4.8" fill="none" stroke-linecap="round"/><path d="M1392.0 496.0 Q1434.0 481.6 1499.52 522.4" stroke="#050403" stroke-width="4.8" fill="none" stroke-linecap="round"/><path d="M1392.0 496.0 Q1425.0 457.6 1484.16 484.0" stroke="#050403" stroke-width="4.8" fill="none" stroke-linecap="round"/><path d="M1392.0 496.0 Q1380.0 448.0 1358.4 426.4" stroke="#050403" stroke-width="4.8" fill="none" stroke-linecap="round"/><path d="M1392.0 496.0 Q1407.0 445.6 1430.4 428.8" stroke="#050403" stroke-width="4.8" fill="none" stroke-linecap="round"/><path d="M1392.0 496.0 Q1392.0 460.0 1386.24 438.4" stroke="#050403" stroke-width="4.8" fill="none" stroke-linecap="round"/><path d="M1480 700 C1485.4 646.0 1476.4 592.0 1489.0 547.0" stroke="#050403" stroke-width="4.5" fill="none"/><path d="M1489.0 547.0 Q1457.5 538.0 1409.8 569.5" stroke="#050403" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M1489.0 547.0 Q1462.0 520.0 1420.6 536.2" stroke="#050403" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M1489.0 547.0 Q1520.5 536.2 1569.64 566.8" stroke="#050403" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M1489.0 547.0 Q1513.75 518.2 1558.12 538.0" stroke="#050403" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M1489.0 547.0 Q1480.0 511.0 1463.8 494.8" stroke="#050403" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M1489.0 547.0 Q1500.25 509.2 1517.8 496.6" stroke="#050403" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M1489.0 547.0 Q1489.0 520.0 1484.68 503.8" stroke="#050403" stroke-width="3.6" fill="none" stroke-linecap="round"/><path d="M0 660 C400 640 1200 640 1600 660" stroke="url(#streak)" stroke-width="2" fill="none" opacity=".7"/>
-</g><g class="fog f2"><rect x="-400" y="520" width="2400" height="150" fill="url(#fog)"/></g><g class="fog f3"><rect x="-400" y="590" width="2400" height="110" fill="url(#fog)" opacity=".9"/></g></svg>
-  <div class="hero-in">
-    <span class="eyebrow">البلدة الغامضة</span>
-    <h1>أرشيف <span>ميستري تاون</span></h1>
-    <p class="lead" id="lead">كل مقاطع وأحداث السيرفر في مكان واحد.</p>
-    <div class="hero-btns">
-      <button class="btn primary" id="tvBtn">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg> شغّل التلفزيون
-      </button>
-      <a class="btn glass" href="#archive">تصفّح الأرشيف</a>
-    </div>
-  </div>
-</section>
-<div class="statbar"><dl class="stats" id="stats"></dl></div>
-<div class="livebar" id="live" hidden>
-  <div class="live-in"><span class="live-tag">مباشر الحين</span><div class="live-row" id="liveRow"></div></div>
-</div>
-<nav class="jump" id="jump" aria-label="أقسام الموقع">
-  <a href="#time">رحلة عبر الزمن</a><a href="#weekSec">مقطع الأسبوع</a><a href="#events">الأحداث</a><a href="#map">الخريطة</a><a href="#cats">التصنيفات</a><a href="#chars">الشخصيات</a><a href="#facs">العصابات</a><a href="#records">الأرقام القياسية</a><a href="#hallSec">قاعة المشاهير</a><a href="#archive">الأرشيف</a><a href="#streamers">الستريمرز</a>
-</nav>
-
-<main>
-  <section class="block time" id="time">
-    <div class="shelf-head"><div><h2>رحلة عبر الزمن</h2><p class="sub">اختر سنة، وعيش تاريخ ميستري تاون من أول يوم.</p></div></div>
-    <div class="tl" id="tl" role="tablist" aria-label="السنوات"></div>
-    <div class="yp" id="yp">
-      <div class="yp-head">
-        <span class="yp-big" id="ypBig"></span>
-        <dl class="yp-stats" id="ypStats"></dl>
-      </div>
-      <div class="yp-acts"><button class="btn primary sm" id="ypPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg> شغّل السنة كاملة</button><button class="btn outline sm" id="ypAll">كل مقاطع السنة في الأرشيف</button></div>
-      <div class="yp-sec" id="ypEvSec" hidden><h3>أحداث السنة</h3><div class="row ev-row" id="ypEv"></div></div>
-      <div class="yp-sec" id="ypTopSec"><h3>أقوى مقاطع السنة</h3><div class="row" id="ypTop"></div></div>
-      <div class="yp-two">
-        <div class="yp-sec" id="ypChSec" hidden><h3>أبرز الشخصيات</h3><div class="tags" id="ypCh"></div></div>
-        <div class="yp-sec" id="ypFacSec" hidden><h3>أبرز العصابات</h3><div class="tags" id="ypFac"></div></div>
-      </div>
-      <div class="yp-sec"><h3>شهور السنة</h3><p class="sub" id="ypBusy"></p><div class="months" id="ypMonths"></div>
-        <div class="yp-month" id="ypMonth" hidden><div class="yp-mhead"><b id="ypMonthT"></b><button class="btn outline sm" id="ypMonthPlay">شغّل الشهر</button></div><div class="grid" id="ypMonthGrid"></div></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="weekSec" hidden>
-    <div class="shelf-head"><div><h2>مقطع الأسبوع</h2><p class="sub" id="weekSub">صوّت لأقوى مقطع هالأسبوع. الفائز يدخل قاعة المشاهير.</p></div></div>
-    <div class="vote" id="voteBox"></div>
-  </section>
-
-  <section class="shelf" id="trendSec" hidden>
-    <div class="shelf-head"><h2>ترند الأسبوع</h2><div class="arrows" data-for="rowTrend"></div></div>
-    <div class="row" id="rowTrend"></div>
-  </section>
-
-  <section class="block" id="events" hidden>
-    <div class="shelf-head"><div><h2>أحداث ميستري تاون</h2><p class="sub">أكبر الأحداث في تاريخ المدينة، وكل المقاطع اللي صوّرتها.</p></div><div class="arrows" data-for="rowEvents"></div></div>
-    <div class="row ev-row" id="rowEvents"></div>
-  </section>
-
-  <section class="block" id="map" hidden>
-    <div class="shelf-head"><div><h2>خريطة المدينة</h2><p class="sub">اضغط على أي مكان وشوف كل اللي صار فيه.</p></div></div>
-    <div class="map-wrap">
-      <div class="map" id="mapBox">
-        <svg class="map-art" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1418"/><stop offset="1" stop-color="#061015"/></linearGradient>
-            <linearGradient id="land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1d14"/><stop offset=".55" stop-color="#1d1611"/><stop offset="1" stop-color="#171210"/></linearGradient>
-            <radialGradient id="glow" cx=".52" cy=".5" r=".35"><stop offset="0" stop-color="#ff5500" stop-opacity=".28"/><stop offset="1" stop-color="#ff5500" stop-opacity="0"/></radialGradient>
-            <pattern id="grid" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><path d="M3.2 0H0V3.2" fill="none" stroke="#ff8a3d" stroke-opacity=".08" stroke-width=".25"/></pattern>
-          </defs>
-          <rect width="100" height="100" fill="url(#sea)"/>
-          <path d="M8 4 C22 2 40 5 58 3 C72 2 86 6 96 4 L97 34 C94 44 96 52 92 60 C88 70 82 74 78 82 C72 92 60 95 48 94 C36 93 24 96 16 90 C10 84 12 74 8 66 C4 56 6 44 5 32 C4 22 6 12 8 4Z" fill="url(#land)" stroke="#3a2a1d" stroke-width=".6"/>
-          <path d="M8 4 C22 2 40 5 58 3 C72 2 86 6 96 4 L97 24 C80 26 70 22 56 26 C44 29 30 24 14 28 L6 30 C5 20 6 12 8 4Z" fill="#2b2317" opacity=".7"/>
-          <path d="M14 8 l6 -3 4 4 5 -5 5 6 M10 20 l5 -4 4 3 4 -6 6 7" fill="none" stroke="#5a4532" stroke-width=".5"/>
-          <rect x="28" y="32" width="44" height="40" rx="2" fill="url(#grid)"/>
-          <rect width="100" height="100" fill="url(#glow)"/>
-          <path d="M10 60 C30 56 50 64 70 58 C80 55 88 50 95 46 M50 6 C52 30 48 50 52 92 M20 30 C34 40 60 36 86 20 M26 72 C40 70 58 76 74 72" fill="none" stroke="#ff7a26" stroke-opacity=".35" stroke-width=".55" stroke-dasharray="1.6 1"/>
-          <path d="M22 78 h16 l2 6 h-20z M24 82 l14 -2" fill="none" stroke="#6b5240" stroke-width=".5"/>
-        </svg>
-        <div class="pins" id="pins"></div>
-      </div>
-      <div class="place-card" id="placeCard"><p class="sub">اختر مكان من الخريطة.</p></div>
-    </div>
-  </section>
-
-  <section class="block" id="cats" hidden>
-    <div class="shelf-head"><h2>التصنيفات</h2></div>
-    <div class="cat-grid" id="catGrid"></div>
-  </section>
-
-  <section class="block" id="chars" hidden>
-    <div class="shelf-head"><div><h2>الشخصيات</h2><p class="sub">أشهر شخصيات المدينة، وكل مقاطعها.</p></div><div class="arrows" data-for="rowChars"></div></div>
-    <div class="row ch-row" id="rowChars"></div>
-  </section>
-
-  <section class="block" id="facs" hidden>
-    <div class="shelf-head"><div><h2>العصابات والفصائل</h2><p class="sub">كل جهة في المدينة، وكل مقاطعها.</p></div><div class="arrows" data-for="rowFacs"></div></div>
-    <div class="row fac-row" id="rowFacs"></div>
-  </section>
-
-  <section class="shelf" id="big" hidden>
-    <div class="shelf-head"><h2>الأحداث الكبيرة</h2><div class="arrows" data-for="rowBig"></div></div>
-    <div class="row" id="rowBig"></div>
-  </section>
-
-  <section class="shelf" id="otdSec" hidden>
-    <div class="shelf-head"><div><h2>في مثل هذا اليوم</h2><p class="sub" id="otdSub"></p></div><div class="arrows" data-for="rowOtd"></div></div>
-    <div class="row" id="rowOtd"></div>
-  </section>
-
-  <section class="shelf" id="lovedSec" hidden>
-    <div class="shelf-head"><h2>اختيار الجمهور</h2><div class="arrows" data-for="rowLoved"></div></div>
-    <div class="row" id="rowLoved"></div>
-  </section>
-
-  <section class="shelf" id="topSec" hidden>
-    <div class="shelf-head"><h2>الأكثر مشاهدة</h2><div class="arrows" data-for="rowTop"></div></div>
-    <div class="row" id="rowTop"></div>
-  </section>
-
-  <section class="shelf" id="streamSec" hidden>
-    <div class="shelf-head"><h2>بثوث وحلقات كاملة</h2><div class="arrows" data-for="rowStream"></div></div>
-    <div class="row" id="rowStream"></div>
-  </section>
-
-  <section class="shelf" id="newSec" hidden>
-    <div class="shelf-head"><h2>أحدث ما انضاف</h2><div class="arrows" data-for="rowNew"></div></div>
-    <div class="row" id="rowNew"></div>
-  </section>
-
-  <section class="block" id="records" hidden>
-    <div class="shelf-head"><h2>الأرقام القياسية</h2></div>
-    <div class="rec-grid" id="recGrid"></div>
-  </section>
-
-  <section class="block" id="hallSec" hidden>
-    <div class="shelf-head"><div><h2>قاعة المشاهير</h2><p class="sub">الفائز بمقطع الأسبوع من كل أسبوع.</p></div><div class="arrows" data-for="rowHall"></div></div>
-    <div class="row" id="rowHall"></div>
-  </section>
-
-  <section class="archive" id="archive">
-    <div class="arch-head">
-      <div>
-        <h2>الأرشيف الكامل</h2>
-        <p class="sub" id="archCount"></p>
-        <button class="btn outline sm play-all" id="playAll">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg> شغّل الكل ورا بعض
-        </button>
-      </div>
-      <div class="filters">
-        <label class="field grow">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="q" type="search" placeholder="ابحث في الأرشيف" aria-label="بحث في الأرشيف">
-        </label>
-        <label class="field"><select id="channel" aria-label="الستريمر"><option value="">كل الستريمرز</option></select></label>
-        <label class="field"><select id="sort" aria-label="الترتيب">
-          <option value="new">الأحدث</option><option value="old">الأقدم</option><option value="views">الأكثر مشاهدة</option><option value="likes">الأكثر حباً</option>
-        </select></label>
-      </div>
-    </div>
-    <div class="types" id="types" role="tablist" aria-label="النوع"></div>
-    <div class="active" id="active" hidden></div>
-    <div class="years" id="years" role="group" aria-label="السنة"></div>
-    <div class="grid" id="grid"></div>
-    <div class="more-wrap"><button class="btn outline" id="more" hidden>عرض المزيد</button></div>
-  </section>
-
-  <section class="streamers" id="streamers" hidden>
-    <h2>الستريمرز</h2>
-    <p class="sub">اضغط على أي ستريمر وتشوف كل مقاطعه في الأرشيف.</p>
-    <div class="st-grid" id="stGrid"></div>
-    <div class="more-wrap"><button class="btn outline" id="stMore" hidden>عرض كل الستريمرز</button></div>
-  </section>
-</main>
+<main id="view" tabindex="-1"></main>
 
 <footer class="foot">
-  <div class="foot-in">
-    <div class="brand small"><img src="/logo.svg" alt="" width="28" height="28"><span id="footName">أرشيف ميستري تاون</span></div>
-    <p>أرشيف من المعجبين، غير تابع لإدارة سيرفر ميستري تاون. المقاطع تُعرض من يوتيوب بمشغّله الرسمي، وحقوقها لأصحابها.</p>
-    <p class="upd" id="upd"></p>
-  </div>
+  <p>موقع معجبين غير رسمي لسيرفر ميستري تاون. المقاطع لأصحابها وتشتغل من يوتيوب. الموقع الرسمي للسيرفر: mtrp.gg</p>
 </footer>
 
-<div class="player" id="player" role="dialog" aria-modal="true" aria-labelledby="pTitle" hidden>
-  <div class="p-shade" data-close></div>
-  <div class="p-box">
-    <button class="p-close" data-close aria-label="إغلاق">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-    </button>
-    <div class="p-frame" id="pFrame"></div>
-    <div class="p-info">
-      <div class="p-top">
-        <div>
-          <h3 id="pTitle"></h3>
-          <p class="p-meta"><button class="p-ch" id="pCh"></button><span id="pMeta"></span></p>
-        </div>
-        <div class="p-btns">
-        <button class="like save" id="pSave" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>أشوفه بعدين</span></button>
-        <button class="like" id="pLike" aria-pressed="false" aria-label="أعجبني">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6C1.2 8.2 3 4.5 6.6 4.5c2 0 3.4 1.1 4.4 2.6 1-1.5 2.4-2.6 4.4-2.6 3.6 0 5.4 3.7 3.8 6.9C19 15.6 12 20 12 20z"/></svg>
-          <span id="pLikes">0</span>
-        </button>
-        </div>
-      </div>
-      <div class="share">
-        <a id="shWa" target="_blank" rel="noopener" class="sh wa">واتساب</a>
-        <a id="shSc" target="_blank" rel="noopener" class="sh sc">سناب</a>
-        <a id="shX" target="_blank" rel="noopener" class="sh x">إكس</a>
-        <button id="pShare" class="sh cp">نسخ الرابط</button>
-      </div>
-      <p class="p-desc" id="pDesc"></p>
-      <h4 id="pMoreH">من نفس الستريمر</h4>
-      <div class="row small" id="pMore"></div>
-    </div>
+<div class="player" id="player" hidden role="dialog" aria-modal="true" aria-label="تشغيل المقطع">
+  <div class="player-box">
+    <button class="x" id="pClose" aria-label="سكّر"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="frame" id="pFrame"></div>
+    <div class="pinfo"><h3 id="pTitle"></h3><p id="pMeta"></p></div>
   </div>
 </div>
 
-<div class="evpage" id="evPage" role="dialog" aria-modal="true" aria-labelledby="evTitle" hidden>
-  <div class="ev-hero" id="evHero">
-    <button class="p-close" id="evClose" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div class="ev-head">
-      <span class="eyebrow" id="evDate"></span>
-      <h2 id="evTitle"></h2>
-      <p id="evDesc"></p>
-      <button class="btn primary sm" id="evPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg> شغّل الحدث كامل</button>
-    </div>
-  </div>
-  <div class="ev-body"><h3 class="ev-h" id="evCount"></h3><div class="grid" id="evGrid"></div></div>
-</div>
-
-<div class="evpage" id="stPage" role="dialog" aria-modal="true" aria-labelledby="stName" hidden>
-  <div class="st-hero">
-    <button class="p-close" id="stClose" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <div class="st-head">
-      <span class="st-av" id="stAv"></span>
-      <div><span class="eyebrow">ستريمر</span><h2 id="stName"></h2></div>
-    </div>
-    <dl class="st-stats" id="stStats"></dl>
-  </div>
-  <div class="ev-body">
-    <div class="st-acts"><button class="btn primary sm" id="stPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg> شغّل أقوى مقاطعه</button><button class="btn outline sm" id="stAll">كل مقاطعه في الأرشيف</button></div>
-    <h3 class="ev-h">أقوى مقاطعه</h3><div class="grid" id="stTop"></div>
-    <div class="st-firsts" id="stFirsts"></div>
-  </div>
-</div>
-
-<div class="evpage" id="myPage" role="dialog" aria-modal="true" aria-labelledby="myTitle" hidden>
-  <div class="my-head">
-    <button class="p-close" id="myClose" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <h2 id="myTitle">قائمتي</h2>
-    <p class="sub">محفوظة في جوالك بس، بدون تسجيل.</p>
-    <div class="types" id="myTabs" role="tablist">
-      <button role="tab" data-my="later" aria-selected="true">أشوفه بعدين<small id="myLaterN">0</small></button>
-      <button role="tab" data-my="liked" aria-selected="false">اللي عجبتني<small id="myLikedN">0</small></button>
-    </div>
-  </div>
-  <div class="ev-body"><div class="st-acts"><button class="btn primary sm" id="myPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg> شغّل القائمة</button></div><div class="grid" id="myGrid"></div></div>
-</div>
-
-<div class="tv" id="tv" role="dialog" aria-modal="true" aria-label="وضع التلفزيون" hidden>
-  <div class="tv-frame"><div id="tvPlayer"></div></div>
-  <div class="tv-bar">
-    <div class="tv-info"><span class="tv-live">تلفزيون ميستري تاون</span><b id="tvTitle"></b><small id="tvMeta"></small></div>
-    <div class="tv-ctl">
-      <button id="tvPrev" aria-label="السابق"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-      <span id="tvCount"></span>
-      <button id="tvNext" aria-label="التالي"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <button id="tvClose" aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div>
-  </div>
-</div>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<script src="/app.js"></script>
+<script src="/app.js?v=2"></script>
 </body>
 </html>

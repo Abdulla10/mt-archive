@@ -249,8 +249,49 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents();
+  loadVids(); resetEvent(); loadEvents(); loadPortal();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
+
+// ---------- البوابة ----------
+let P = null;
+async function loadPortal() {
+  try { P = await api('portal'); } catch { return; }
+  $('apList').innerHTML = P.approved.map(c => `<li><span>${esc(c.title)}</span>${c.fixed ? '<small class="sub">قناة ستريمر</small>' : `<button class="mini" data-ap="${esc(c.id)}" data-on="0">إلغاء</button>`}</li>`).join('') || '<li class="sub">ما في</li>';
+  $('cdList').innerHTML = P.candidates.map(c => `<li><span>${esc(c.title)} <small class="sub">(${nf.format(c.n)} مقطع)</small><span class="smp">${esc(c.sample)}</span></span><button class="mini" data-ap="${esc(c.id)}" data-on="1">اعتماد</button></li>`).join('') || '<li class="sub">ما في</li>';
+  $('nwList').innerHTML = P.news.map(n => `<li><span>${esc(n.title)}</span><span><button class="mini" data-nwe="${esc(n.id)}">تعديل</button><button class="mini" data-nwd="${esc(n.id)}">حذف</button></span></li>`).join('');
+  $('qzList').innerHTML = P.quiz.map(q => `<li><span>${esc(q.q)}<span class="smp">✓ ${esc(q.opts[q.a])}</span></span><button class="mini" data-qzd="${esc(q.id)}">حذف</button></li>`).join('');
+  const cur = $('bioKey').value;
+  $('bioKey').innerHTML = P.entities.map(e => `<option value="${esc(e.key)}">${esc(e.name)}${P.bios[e.key] ? ' ✓' : ''}</option>`).join('');
+  if (cur) $('bioKey').value = cur;
+  $('bioText').value = P.bios[$('bioKey').value] || '';
+}
+$('bioKey').onchange = () => { $('bioText').value = (P && P.bios[$('bioKey').value]) || ''; };
+$('bioForm').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('bio', { key: $('bioKey').value, text: $('bioText').value }); msg($('bioMsg'), 'انحفظت النبذة', true); loadPortal(); } catch (err) { msg($('bioMsg'), err.message, false); }
+};
+$('nwForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('news-save', { id: $('nwId').value, title: $('nwTitle').value, body: $('nwBody').value, video: $('nwVid').value.trim() });
+    $('nwForm').reset(); $('nwId').value = ''; msg($('nwMsg'), 'انتشر الخبر', true); loadPortal();
+  } catch (err) { msg($('nwMsg'), err.message, false); }
+};
+$('qzForm').onsubmit = async e => {
+  e.preventDefault();
+  const opts = [...document.querySelectorAll('.qo')].map(i => i.value), a = +document.querySelector('[name=qzA]:checked').value;
+  try { await api('quiz-save', { q: $('qzQ').value, opts, a }); $('qzForm').reset(); msg($('qzMsg'), 'انضاف السؤال', true); loadPortal(); } catch (err) { msg($('qzMsg'), err.message, false); }
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ap],[data-nwe],[data-nwd],[data-qzd]'); if (!b) return;
+  try {
+    if (b.dataset.ap) { await api('approve', { id: b.dataset.ap, on: b.dataset.on === '1' }); toast(b.dataset.on === '1' ? 'انعتمدت القناة' : 'انشال الاعتماد'); }
+    if (b.dataset.nwd) { if (!confirm('تحذف الخبر؟')) return; await api('news-delete', { id: b.dataset.nwd }); toast('انحذف الخبر'); }
+    if (b.dataset.qzd) { await api('quiz-delete', { id: b.dataset.qzd }); toast('انحذف السؤال'); }
+    if (b.dataset.nwe) { const n = P.news.find(x => x.id === b.dataset.nwe); $('nwId').value = n.id; $('nwTitle').value = n.title; $('nwBody').value = n.body; $('nwVid').value = n.video || ''; $('nwTitle').focus(); return; }
+    loadPortal();
+  } catch (err) { toast(err.message); }
+});
 }

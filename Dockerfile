@@ -1,7 +1,7 @@
 FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app
-COPY server.js ./
+COPY server.js portal.js ./
 COPY public ./public
 COPY admin ./admin
 RUN mkdir -p /app/data && chown -R node:node /app

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>لوحة التحكم — أرشيف ميستري تاون</title>
+<title>لوحة التحكم — ميستري تاون</title>
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="assets/base.css">
 <link rel="stylesheet" href="assets/admin.css">
 </head>
 <body class="adm">
@@ -36,6 +36,58 @@
     <div class="alert" id="alert" hidden></div>
 
     <section class="cards" id="cards"></section>
+
+
+    <section class="panel">
+      <h2>القنوات المعتمدة لميستري</h2>
+      <p class="sub">الموقع يعرض بس المقاطع اللي عنوانها يذكر ميستري تاون. لو قناة كل مقاطعها من ميستري بس عناوينها ما تذكر الاسم، اعتمدها هني وتنعرض كل مقاطعها.</p>
+      <h3 class="h3">معتمدة</h3><ul class="chlist" id="apList"></ul>
+      <h3 class="h3">قنوات ممكن تعتمدها</h3><ul class="chlist" id="cdList"></ul>
+    </section>
+
+    <div class="two">
+      <section class="panel">
+        <h2>اكتب خبر</h2>
+        <form id="nwForm" class="stack">
+          <input type="hidden" id="nwId">
+          <label class="field"><input id="nwTitle" placeholder="عنوان الخبر" required maxlength="140"></label>
+          <label class="field"><textarea id="nwBody" rows="5" placeholder="نص الخبر" maxlength="4000"></textarea></label>
+          <label class="field"><input id="nwVid" placeholder="رابط مقطع يوتيوب (اختياري)" dir="ltr"></label>
+          <button class="btn primary sm" type="submit">نشر الخبر</button>
+          <p class="msg" id="nwMsg"></p>
+        </form>
+        <ul class="chlist" id="nwList"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>أسئلة التحدّي</h2>
+        <p class="sub">أغلب الأسئلة تتسوى بروحها من المقاطع. هني تقدر تضيف أسئلتك الخاصة عن السيرفر.</p>
+        <form id="qzForm" class="stack">
+          <label class="field"><input id="qzQ" placeholder="السؤال" required maxlength="200"></label>
+          <div class="qzopts">
+            <label><input type="radio" name="qzA" value="0" checked><input class="qo" placeholder="الجواب ١" required maxlength="80"></label>
+            <label><input type="radio" name="qzA" value="1"><input class="qo" placeholder="الجواب ٢" required maxlength="80"></label>
+            <label><input type="radio" name="qzA" value="2"><input class="qo" placeholder="الجواب ٣" required maxlength="80"></label>
+            <label><input type="radio" name="qzA" value="3"><input class="qo" placeholder="الجواب ٤" required maxlength="80"></label>
+          </div>
+          <p class="sub small">علّم الدائرة جنب الجواب الصح.</p>
+          <button class="btn primary sm" type="submit">أضف السؤال</button>
+          <p class="msg" id="qzMsg"></p>
+        </form>
+        <ul class="chlist" id="qzList"></ul>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>نبذة الموسوعة</h2>
+      <p class="sub">اختار شخصية أو عصابة واكتب نبذة عنها، تطلع في صفحتها في الموسوعة.</p>
+      <form id="bioForm" class="stack">
+        <label class="field"><select id="bioKey"></select></label>
+        <label class="field"><textarea id="bioText" rows="5" maxlength="3000" placeholder="اكتب النبذة هني"></textarea></label>
+        <button class="btn primary sm" type="submit">حفظ النبذة</button>
+        <p class="msg" id="bioMsg"></p>
+      </form>
+    </section>
 
     <section class="panel">
       <h2>جمع المقاطع القديمة</h2>

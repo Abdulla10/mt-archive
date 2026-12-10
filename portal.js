@@ -1,0 +1,343 @@
+// بوابة ميستري تاون: الموسوعة، التحدّي، مباشر، الأخبار
+// كل المحتوى هني يمر من فلتر «مؤكد» صارم عشان يكون من سيرفر MT بس
+'use strict';
+const crypto = require('node:crypto');
+
+module.exports = function portal(ctx) {
+  const { db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN } = ctx;
+  db.news ??= [];
+  db.quizCustom ??= [];
+  db.bios ??= {};
+  db.board ??= {};      // day -> [{name, score, ms, k}]
+  db.boardAll ??= {};   // name -> {pts, plays}
+  db.settings.approved ??= [];
+
+  const AR = /[؀-ۿ]{2,}/;
+  const MT_WORD = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)/i;
+  const TZ = 'Asia/Dubai';
+  const dayOf = d => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ });
+  const today = () => dayOf(Date.now());
+
+  // ---------- المقاطع المؤكدة ----------
+  const approved = () => new Set([...(db.settings.channels || []).map(c => c.id), ...(db.settings.approved || [])]);
+  function verified(v, ap = approved()) {
+    if (!v || v.hidden || v.dup) return false;
+    if ((db.settings.banned || []).includes(v.channelId)) return false;
+    if (strongIn(v.title || '')) return true;
+    if (/mystery\s*town|mysterytown/i.test(v.title || '') && AR.test((v.title || '') + ' ' + (v.desc || ''))) return true;
+    return ap.has(v.channelId) && AR.test(v.title || '');
+  }
+  let vCache = null, vAt = 0;
+  function V() {
+    if (vCache && Date.now() - vAt < 60e3) return vCache;
+    const ap = approved();
+    vCache = Object.values(db.videos).filter(v => verified(v, ap));
+    vAt = Date.now();
+    return vCache;
+  }
+  const bust = () => { vCache = null; };
+  const norm = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
+  const mentions = (v, ent) => { const t = norm(v.title); return ent.aliases.some(a => a && t.includes(norm(a))); };
+  const pv = v => { const o = publicVideo(v); delete o.desc; return o; };
+  const byViews = (a, b) => b.views - a.views;
+  const byNew = (a, b) => b.publishedAt.localeCompare(a.publishedAt);
+
+  // ---------- الموسوعة ----------
+  function entity(ent, kind) {
+    const vids = V().filter(v => mentions(v, ent));
+    const first = [...vids].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt))[0];
+    const years = {};
+    for (const v of vids) { const y = v.publishedAt.slice(0, 4); years[y] = (years[y] || 0) + 1; }
+    const topYear = Object.entries(years).sort((a, b) => b[1] - a[1])[0];
+    return {
+      id: ent.id, kind, name: ent.name, bio: db.bios[kind + ':' + ent.name] || '',
+      count: vids.length, views: vids.reduce((s, v) => s + v.views, 0),
+      thumb: vids.length ? [...vids].sort(byViews)[0].thumb : '',
+      firstSeen: first ? first.publishedAt : null, topYear: topYear ? topYear[0] : null,
+      _vids: vids,
+    };
+  }
+  function wiki() {
+    const vids = V();
+    const years = {};
+    for (const v of vids) { const y = v.publishedAt.slice(0, 4); (years[y] ||= []).push(v); }
+    const strip = e => { const { _vids, ...r } = e; return r; };
+    return {
+      facts: [
+        { k: 'تأسس', v: '2019', note: 'الديسكورد الرسمي انفتح في يوليو 2019' },
+        { k: 'اللعبة', v: 'GTA V', note: 'سيرفر رول بلاي على منصة FiveM' },
+        { k: 'السيرفرات', v: 'MTRP · MTRD', note: 'الاسمين الرسميين لسيرفرات المدينة' },
+        { k: 'الموقع الرسمي', v: 'mtrp.gg', note: '' },
+      ],
+      stats: { clips: vids.length, channels: new Set(vids.map(v => v.channelId)).size, views: vids.reduce((s, v) => s + v.views, 0) },
+      timeline: Object.keys(years).sort().map(y => ({ year: y, count: years[y].length, top: pv([...years[y]].sort(byViews)[0]) })),
+      characters: (db.characters || []).map(c => strip(entity(c, 'char'))).sort((a, b) => b.count - a.count),
+      factions: (db.factions || []).map(f => strip(entity(f, 'fac'))).sort((a, b) => b.count - a.count),
+    };
+  }
+  function wikiPage(id) {
+    const ent = (db.characters || []).find(c => c.id === id) || (db.factions || []).find(f => f.id === id);
+    if (!ent) return null;
+    const e = entity(ent, id.startsWith('c') ? 'char' : 'fac');
+    const vids = e._vids; delete e._vids;
+    const chans = {};
+    for (const v of vids) chans[v.channelTitle] = (chans[v.channelTitle] || 0) + 1;
+    // الأسماء اللي تنذكر معه أكثر شي
+    const others = [...(db.characters || []), ...(db.factions || [])].filter(o => o.id !== id)
+      .map(o => ({ id: o.id, name: o.name, n: vids.filter(v => mentions(v, o)).length })).filter(o => o.n >= 2)
+      .sort((a, b) => b.n - a.n).slice(0, 6);
+    return { ...e, top: [...vids].sort(byViews).slice(0, 12).map(pv), latest: [...vids].sort(byNew).slice(0, 12).map(pv),
+      channels: Object.entries(chans).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name, n })), related: others };
+  }
+  function yearPage(y) {
+    const vids = V().filter(v => v.publishedAt.startsWith(y));
+    if (!vids.length) return null;
+    return { year: y, count: vids.length, top: [...vids].sort(byViews).slice(0, 18).map(pv) };
+  }
+
+  // ---------- مباشر ----------
+  function live() {
+    const ap = approved();
+    const items = (db.live?.items || []).filter(i => strongIn(i.title) || (MT_WORD.test(i.title) && AR.test(i.title)) || ap.has(i.channelId));
+    const since = Date.now() - 14 * 864e5;
+    const streams = V().filter(v => v.duration >= STREAM_MIN && new Date(v.publishedAt) > since).sort(byNew).slice(0, 12).map(pv);
+    const ch = {};
+    for (const v of V()) {
+      const c = ch[v.channelId] ||= { id: v.channelId, title: v.channelTitle, n: 0, last: '', streams: 0 };
+      c.n++; if (v.publishedAt > c.last) c.last = v.publishedAt; if (v.duration >= STREAM_MIN) c.streams++;
+    }
+    const streamers = Object.values(ch).filter(c => c.streams >= 2).sort((a, b) => b.last.localeCompare(a.last)).slice(0, 16)
+      .map(c => ({ ...c, avatar: db.avatars?.[c.id] && db.avatars[c.id] !== '-' ? db.avatars[c.id] : '' }));
+    return { at: db.live?.at || null, now: items, streams, streamers };
+  }
+
+  // ---------- الأخبار ----------
+  function digests(days = 14) {
+    const out = [], by = {};
+    for (const v of V()) { const d = dayOf(v.publishedAt); (by[d] ||= []).push(v); }
+    for (let i = 0; i < days; i++) {
+      const d = dayOf(Date.now() - i * 864e5);
+      const list = (by[d] || []).filter(v => v.views >= 200).sort(byViews).slice(0, 4);
+      if (list.length < 2) continue;
+      out.push({ id: 'd-' + d, auto: true, date: d + 'T20:00:00+04:00', title: 'صار في ميستري تاون', items: list.map(pv) });
+    }
+    return out;
+  }
+  function news() {
+    const posts = db.news.map(n => ({ ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null }));
+    return [...posts, ...digests()].sort((a, b) => new Date(b.date) - new Date(a.date));
+  }
+  function newsItem(id) {
+    if (id.startsWith('d-')) return digests(60).find(d => d.id === id) || null;
+    const n = db.news.find(x => x.id === id);
+    return n ? { ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null } : null;
+  }
+
+  // ---------- التحدّي ----------
+  function rng(seed) {
+    let a = parseInt(crypto.createHash('md5').update(String(seed)).digest('hex').slice(0, 8), 16);
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const shuffle = (arr, r) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
+  function withOpts(correct, wrong, r) { const opts = shuffle([correct, ...wrong.slice(0, 3)], r); return { opts, a: opts.indexOf(correct) }; }
+
+  const FIXED = [
+    { q: 'في أي سنة انفتح الديسكورد الرسمي لسيرفر ميستري تاون؟', c: '2019', w: ['2017', '2021', '2023'] },
+    { q: 'ميستري تاون سيرفر رول بلاي على أي لعبة؟', c: 'قراند 5 (GTA V)', w: ['ريد ديد ريدمبشن 2', 'ماين كرافت', 'فورتنايت'] },
+    { q: 'على أي منصة يشتغل سيرفر ميستري تاون؟', c: 'FiveM', w: ['Roblox', 'Steam Workshop', 'Xbox Live'] },
+    { q: 'وش الموقع الرسمي لسيرفر ميستري تاون؟', c: 'mtrp.gg', w: ['mt.com', 'mysterytown.sa', 'mtown.net'] },
+    { q: 'حرفين RP في كلمة MTRP وش معناهم؟', c: 'رول بلاي (RolePlay)', w: ['ريد بوينت', 'ريال برو', 'ريسبكت بلس'] },
+  ];
+
+  function buildQuiz(seed, n = 10) {
+    const r = rng(seed);
+    const pool = V().filter(v => v.views >= 300 && cleanTitle(v.title).length >= 8);
+    const qs = [];
+    const years = [...new Set(pool.map(v => v.publishedAt.slice(0, 4)))].sort();
+    const chanCount = {};
+    for (const v of pool) chanCount[v.channelId] = (chanCount[v.channelId] || 0) + 1;
+    const bigChans = Object.keys(chanCount).filter(k => chanCount[k] >= 5);
+    const chanTitle = Object.fromEntries(pool.map(v => [v.channelId, v.channelTitle]));
+    const chars = (db.characters || []).filter(c => pool.some(v => mentions(v, c)));
+
+    const gens = {
+      year() {
+        if (years.length < 4) return null;
+        const v = pick(pool.filter(x => !/20\d\d/.test(x.title)), r); if (!v) return null;
+        const y = v.publishedAt.slice(0, 4);
+        return { kind: 'سنة', q: 'في أي سنة انرفع هالمقطع؟', img: v.thumb, sub: cleanTitle(v.title), ...withOpts(y, shuffle(years.filter(x => x !== y), r), r) };
+      },
+      channel() {
+        if (bigChans.length < 4) return null;
+        const v = pick(pool.filter(x => bigChans.includes(x.channelId)), r); if (!v) return null;
+        const wrong = shuffle(bigChans.filter(c => c !== v.channelId), r).map(c => chanTitle[c]);
+        return { kind: 'قناة', q: 'أي قناة نزّلت هالمقطع؟', img: v.thumb, sub: cleanTitle(v.title), ...withOpts(v.channelTitle, wrong, r) };
+      },
+      character() {
+        if (chars.length < 4) return null;
+        const c = pick(chars, r);
+        const cands = pool.filter(v => mentions(v, c) && chars.filter(o => mentions(v, o)).length === 1);
+        const v = pick(cands, r); if (!v) return null;
+        let t = cleanTitle(v.title);
+        for (const a of [...c.aliases].sort((x, y) => y.length - x.length)) t = t.split(a).join('…');
+        if (!t.includes('…')) return null;
+        return { kind: 'شخصية', q: 'كمّل العنوان: منو الشخصية المخفية؟', img: v.thumb, sub: t, ...withOpts(c.name, shuffle(chars.filter(o => o.id !== c.id), r).map(o => o.name), r) };
+      },
+      views() {
+        const four = shuffle(pool, r).slice(0, 4).sort(byViews);
+        if (four.length < 4 || four[0].views < four[1].views * 1.5) return null;
+        const titles = four.map(v => cleanTitle(v.title).slice(0, 70));
+        if (new Set(titles).size < 4) return null;
+        return { kind: 'مشاهدات', q: 'أي مقطع من هذول أكثر مشاهدة؟', ...withOpts(titles[0], titles.slice(1), r) };
+      },
+    };
+    const fixed = [...FIXED, ...db.quizCustom.map(x => ({ q: x.q, c: x.opts[x.a], w: x.opts.filter((_, i) => i !== x.a) }))];
+    const f = pick(fixed, r);
+    qs.push({ kind: 'معلومة', q: f.q, ...withOpts(f.c, f.w, r) });
+    const order = ['character', 'year', 'channel', 'views'];
+    let tries = 0;
+    while (qs.length < n && tries++ < 200) {
+      const g = gens[order[qs.length % order.length]]();
+      if (g && !qs.some(x => x.sub && x.sub === g.sub)) qs.push(g);
+      else if (tries % 7 === 0) { const g2 = pick(fixed, r); if (!qs.some(x => x.q === g2.q)) qs.push({ kind: 'معلومة', q: g2.q, ...withOpts(g2.c, g2.w, r) }); }
+    }
+    return shuffle(qs, r).slice(0, n);
+  }
+
+  const sessions = new Map();
+  setInterval(() => { const t = Date.now(); for (const [k, s] of sessions) if (t - s.start > 3 * 3600e3) sessions.delete(k); }, 600e3).unref();
+  function startQuiz(mode, ipk) {
+    const daily = mode === 'daily';
+    const day = today();
+    if (daily && (db.board[day] || []).some(e => e.k === ipk)) return { error: 'لعبت تحدّي اليوم، تعال بكرة أو العب تحدّي حر', done: true };
+    const seed = daily ? 'daily-' + day : crypto.randomBytes(6).toString('hex');
+    const qs = buildQuiz(seed);
+    if (qs.length < 5) return { error: 'الأرشيف للحين ما فيه مقاطع كافية للتحدّي' };
+    const id = crypto.randomBytes(9).toString('hex');
+    sessions.set(id, { qs, ans: [], start: Date.now(), daily, day, ipk });
+    return { id, daily, total: qs.length, questions: qs.map(({ a, ...q }) => q) };
+  }
+  function answer(id, n, i) {
+    const s = sessions.get(id); if (!s) return { error: 'التحدّي انتهى، ابدأ من جديد' };
+    if (n !== s.ans.length || n >= s.qs.length) return { error: 'السؤال غلط' };
+    const ok = i === s.qs[n].a; s.ans.push(ok);
+    return { correct: ok, a: s.qs[n].a, score: s.ans.filter(Boolean).length };
+  }
+  function finish(id, name) {
+    const s = sessions.get(id); if (!s) return { error: 'التحدّي انتهى' };
+    if (s.ans.length < s.qs.length) return { error: 'كمّل الأسئلة أول' };
+    sessions.delete(id);
+    const score = s.ans.filter(Boolean).length, ms = Date.now() - s.start;
+    let rank = null;
+    const nm = String(name || '').replace(/[<>"'`\\]/g, '').trim().slice(0, 20);
+    if (s.daily && nm.length >= 2) {
+      const b = db.board[s.day] ||= [];
+      if (!b.some(e => e.k === s.ipk)) {
+        b.push({ name: nm, score, ms, k: s.ipk });
+        b.sort((x, y) => y.score - x.score || x.ms - y.ms);
+        rank = b.findIndex(e => e.k === s.ipk) + 1;
+        const a = db.boardAll[nm] ||= { pts: 0, plays: 0 }; a.pts += score; a.plays++;
+        const keep = Object.keys(db.board).sort().slice(-30); for (const k of Object.keys(db.board)) if (!keep.includes(k)) delete db.board[k];
+        save();
+      }
+    }
+    return { score, total: s.qs.length, ms, rank };
+  }
+  function board() {
+    const d = (db.board[today()] || []).slice(0, 15).map(({ k, ...e }) => e);
+    const all = Object.entries(db.boardAll).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.pts - a.pts).slice(0, 15);
+    return { day: today(), today: d, all };
+  }
+
+  // ---------- الرئيسية ----------
+  function home() {
+    const w = wiki(), l = live(), n = news();
+    return {
+      stats: w.stats, facts: w.facts,
+      liveNow: l.now.slice(0, 4), streams: l.streams.slice(0, 4),
+      news: n.slice(0, 3),
+      characters: w.characters.filter(c => c.count).slice(0, 8),
+      board: board(),
+    };
+  }
+
+  // ---------- المسارات ----------
+  const cache = new Map();
+  const cached = (k, ttl, fn) => { const c = cache.get(k); if (c && Date.now() - c.at < ttl) return c.v; const v = fn(); cache.set(k, { v, at: Date.now() }); return v; };
+  const clearCache = () => { cache.clear(); bust(); };
+
+  async function route(req, res, p, Q, ip, h) {
+    const { send, readBody, likeKey } = h;
+    const ok = (v, ttl = 60) => v ? send(res, 200, v, undefined, { 'Cache-Control': `public, max-age=${ttl}` }) : send(res, 404, { error: 'مو موجود' });
+    if (req.method === 'GET') {
+      if (p === '/api/home') return ok(cached('home', 30e3, home), 30);
+      if (p === '/api/wiki') return ok(cached('wiki', 60e3, wiki));
+      if (/^\/api\/wiki\/[cf]\d+$/.test(p)) { const id = p.split('/')[3]; return ok(cached('w' + id, 60e3, () => wikiPage(id))); }
+      if (/^\/api\/wiki\/year\/\d{4}$/.test(p)) { const y = p.slice(-4); return ok(cached('y' + y, 120e3, () => yearPage(y))); }
+      if (p === '/api/live') return ok(cached('live', 30e3, live), 30);
+      if (p === '/api/news') return ok(cached('news', 60e3, news));
+      if (/^\/api\/news\/[\w-]{3,20}$/.test(p)) { const id = p.split('/')[3]; return ok(newsItem(id)); }
+      if (p === '/api/board') return send(res, 200, board());
+    }
+    if (req.method === 'POST' && p.startsWith('/api/quiz/')) {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const b = await readBody(req);
+      if (p === '/api/quiz/start') { const r = startQuiz(b.mode === 'daily' ? 'daily' : 'free', likeKey(ip, 'quiz')); return send(res, r.error ? 400 : 200, r); }
+      if (p === '/api/quiz/answer') { const r = answer(String(b.id), +b.n, +b.i); return send(res, r.error ? 400 : 200, r); }
+      if (p === '/api/quiz/finish') { const r = finish(String(b.id), b.name); return send(res, r.error ? 400 : 200, r); }
+    }
+    return false;
+  }
+
+  // ---------- اللوحة ----------
+  function admin(route, body, res, send) {
+    const done = v => { clearCache(); save(); return send(res, 200, v); };
+    if (route === 'portal') {
+      const ap = approved(), cnt = {};
+      for (const v of Object.values(db.videos)) {
+        if (v.hidden || v.dup || ap.has(v.channelId)) continue;
+        const c = cnt[v.channelId] ||= { id: v.channelId, title: v.channelTitle, n: 0, sample: '' };
+        c.n++; if (!c.sample) c.sample = cleanTitle(v.title);
+      }
+      return send(res, 200, {
+        news: db.news, quiz: db.quizCustom, bios: db.bios, verified: V().length,
+        approved: [...ap].map(id => ({ id, title: (db.settings.channels.find(c => c.id === id) || {}).title || (Object.values(db.videos).find(v => v.channelId === id) || {}).channelTitle || id, fixed: db.settings.channels.some(c => c.id === id) })),
+        candidates: Object.values(cnt).filter(c => c.n >= 3).sort((a, b) => b.n - a.n).slice(0, 25),
+        entities: [...(db.characters || []).map(c => ({ key: 'char:' + c.name, name: c.name })), ...(db.factions || []).map(f => ({ key: 'fac:' + f.name, name: f.name }))],
+      });
+    }
+    if (route === 'approve' ) {
+      const id = String(body.id || ''); if (!/^UC[\w-]{22}$/.test(id)) return send(res, 400, { error: 'قناة غلط' });
+      const s = new Set(db.settings.approved); body.on ? s.add(id) : s.delete(id); db.settings.approved = [...s];
+      return done({ ok: true });
+    }
+    if (route === 'news-save') {
+      const title = String(body.title || '').trim().slice(0, 140), text = String(body.body || '').trim().slice(0, 4000);
+      if (!title) return send(res, 400, { error: 'اكتب عنوان الخبر' });
+      const vid = body.video ? (/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/.exec(body.video) || /^([\w-]{11})$/.exec(body.video) || [])[1] : '';
+      if (body.video && !vid) return send(res, 400, { error: 'رابط المقطع غلط' });
+      const ex = db.news.find(n => n.id === body.id);
+      if (ex) Object.assign(ex, { title, body: text, video: vid || '' });
+      else db.news.unshift({ id: crypto.randomBytes(5).toString('hex'), title, body: text, video: vid || '', date: new Date().toISOString() });
+      return done({ ok: true, news: db.news });
+    }
+    if (route === 'news-delete') { db.news = db.news.filter(n => n.id !== body.id); return done({ ok: true, news: db.news }); }
+    if (route === 'quiz-save') {
+      const q = String(body.q || '').trim().slice(0, 200), opts = (body.opts || []).map(o => String(o || '').trim().slice(0, 80));
+      if (!q || opts.length !== 4 || opts.some(o => !o) || new Set(opts).size < 4) return send(res, 400, { error: 'اكتب السؤال و٤ أجوبة مختلفة' });
+      const a = +body.a; if (!(a >= 0 && a < 4)) return send(res, 400, { error: 'اختار الجواب الصح' });
+      db.quizCustom.unshift({ id: crypto.randomBytes(5).toString('hex'), q, opts, a });
+      return done({ ok: true, quiz: db.quizCustom });
+    }
+    if (route === 'quiz-delete') { db.quizCustom = db.quizCustom.filter(x => x.id !== body.id); return done({ ok: true, quiz: db.quizCustom }); }
+    if (route === 'bio') {
+      const key = String(body.key || ''); if (!/^(char|fac):/.test(key)) return send(res, 400, { error: 'غلط' });
+      const t = String(body.text || '').trim().slice(0, 3000); if (t) db.bios[key] = t; else delete db.bios[key];
+      return done({ ok: true });
+    }
+    return false;
+  }
+
+  return { route, admin, clearCache, verified };
+};
