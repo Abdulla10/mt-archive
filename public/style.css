@@ -349,3 +349,10 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .kbtn{height:40px;padding:0 10px;font-size:13.5px}
 .kbadge{inset-inline-start:auto!important;inset-inline-end:8px;background:#53fc18!important;color:#000!important}
 .frame video{display:block}
+
+.foot{display:grid;justify-items:center;gap:8px}
+.foot p{margin:0}
+.xlink{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border-radius:99px;background:var(--s1);border:1px solid var(--line);color:var(--ink);font:600 14px "IBM Plex Sans Arabic",sans-serif;direction:ltr;transition:border-color .2s,background .2s}
+.xlink:hover{border-color:rgba(255,120,40,.45);background:var(--s2)}
+.xlink svg{width:18px;height:18px}
+.foot .copy{color:var(--mute);font-size:13px}
