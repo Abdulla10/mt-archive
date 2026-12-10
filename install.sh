@@ -19,10 +19,11 @@ cd "$DIR" || fail "ما لقينا مجلد $DIR"
 # ---------- ١) الإعدادات ----------
 say "تجهيز الإعدادات"
 if [ ! -f .env ]; then
+  USED=$(ss -ltnH 2>/dev/null | awk '{print $4}' || true)
   PORT=3100
-  while ss -ltn | awk '{print $4}' | grep -q ":$PORT\$"; do PORT=$((PORT+1)); done
-  PASS=$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)
-  APATH="lawha-$(tr -dc 'a-z0-9' </dev/urandom | head -c 8)"
+  while printf '%s\n' "$USED" | grep -q ":$PORT\$"; do PORT=$((PORT+1)); done
+  PASS=$(head -c 512 /dev/urandom | tr -dc 'A-Za-z0-9' | cut -c1-16)
+  APATH="lawha-$(head -c 512 /dev/urandom | tr -dc 'a-z0-9' | cut -c1-8)"
   cat > .env <<EOF
 YOUTUBE_API_KEY=
 ADMIN_PASSWORD=$PASS
