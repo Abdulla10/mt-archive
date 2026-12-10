@@ -46,7 +46,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR }) {
       for (const s of Array.isArray(list) ? list : []) {
         const uuid = s.video?.uuid;
         if (!uuid || !/^[0-9a-f-]{36}$/.test(uuid) || db.kickVods[uuid]) continue;
-        if (!MT.test(s.session_title || '') || /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b/i.test(s.session_title || '')) continue; // بس بثوث ميستري، بدون ريسبكت
+        if (!MT.test(s.session_title || '') || /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i.test(s.session_title || '')) continue; // بس بثوث ميستري، بدون ريسبكت
         db.kickVods[uuid] = {
           uuid, slug, name, title: String(s.session_title || '').slice(0, 200),
           date: (s.start_time || s.created_at || '').replace(' ', 'T') + 'Z',

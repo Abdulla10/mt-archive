@@ -24,7 +24,7 @@ const DEFAULT_MATCH = 'مستري|ميستري|مستيري|البلدة الغ�
 // كلمات عامة ما تكفي لحالها (Mystery Town ممكن تكون قصة روبلوكس أو مقطع أجنبي)
 const WEAK_RE = /mystery\s*town|#mt\b|\bmt\b|ام تي/i;
 const CONTEXT_RE = /gta|fivem|five\s*m|قراند|جراند|roleplay|\brp\b|سيرفر|بث|شونق|سويحل/i;
-const RESPECT_RE = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b/i; // سيرفر ريسبكت: ما نبيه أبد
+const RESPECT_RE = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i; // سيرفر ريسبكت: ما نبيه أبد
 const REJECT_RE = /roblox|rblx|blox|blocky|minecraft|fortnite\s*story|scratch\s*cards?/i;
 const FOREIGN_RE = /[\u0980-\u09FF\u0900-\u097F\u0E00-\u0E7F\u0B80-\u0BFF]/; // بنغالي/هندي/تايلندي/تاميل
 let db = {
@@ -37,7 +37,7 @@ try { const saved = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); db = { ...db, 
 // بيانات المميزات الجديدة
 const DEFAULT_CHARS = [
   ['كيلر تشاندلر', 'كيلر,تشاندلر,chandler'], ['عبدالصمد القرشي', 'عبدالصمد,عبد الصمد,القرشي'],
-  ['ماثيو ستانلي', 'ماثيو'], ['فواز جنازة', 'فواز,جنازه,جنازة'], ['فلاديمير', 'فلاديمير,فلادمير'],
+  ['ماثيو ستانلي', 'ماثيو'], ['فلاديمير', 'فلاديمير,فلادمير'],
   ['فراس أبو فهدة', 'ابو فهدة,ابو فهده,أبو فهدة'], ['كافح المكافح', 'كافح,المكافح'],
   ['ليون ليموني', 'ليون ليموني,ليموني'], ['سايكو', 'سايكو'], ['ألفا', 'الفا,ألفا'],
 ].map(([name, a], i) => ({ id: 'c' + (i + 1), name, aliases: a.split(',') }));
@@ -52,6 +52,7 @@ db.hall ??= [];
 db.live ??= { at: null, items: [] };
 db.events ??= [];
 db.characters ??= DEFAULT_CHARS;
+db.characters = db.characters.filter(c => !/فواز|جناز/.test(c.name)); // طلب صاحب الموقع: فواز جنازة ما يطلع
 // ستريمرز ميستري الكبار: قنواتهم فيها محتوى ثاني، فناخذ منها بس مقاطع القراند (حتى لو العنوان ما يذكر ميستري)
 db.settings.gtaHandles ??= [];
 db.settings.gtaSeeded ??= [];

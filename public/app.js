@@ -114,7 +114,6 @@ async function pageHome() {
           ${top5.length ? `<ol class="mini">${top5.map((e, i) => `<li><i>${i + 1}</i>${esc(e.name)}<b>${nf.format(e.score)}</b></li>`).join('')}</ol>` : '<p class="hint">ما أحد لعب اليوم — كن الأول!</p>'}
           <a class="btn wide" href="/quiz" data-go>العب الحين</a>
         </section>
-        <section class="box o6">${head('ترند الأسبوع', 'عدد المقاطع اللي عنوانها يذكر الاسم هالأسبوع')}${trendHtml(d.trends)}</section>
         <section class="box o4">${head('أكثر الأسماء في المقاطع', '', ['/wiki', 'الموسوعة'])}
           <div class="plist">${d.characters.slice(0, 6).map(c => `<a href="/wiki/${esc(c.id)}" data-go><img src="${esc(thumbOk(c.thumb))}" alt="" loading="lazy"><span><b>${esc(c.name)}</b><small>${nf.format(c.count)} مقطع</small></span></a>`).join('')}</div>
         </section>

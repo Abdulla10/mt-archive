@@ -14,7 +14,7 @@ module.exports = function portal(ctx) {
   // ستريمرز ميستري على كيك (القائمة من صاحب الموقع، تنعدل من اللوحة)
   db.settings.kick ??= ['xEiD', 'D7MX', 'Fahad', 'AbuSwe7l', 'Firas', 'tmnaa', 'IAbdullahh', 'SXB'];
 
-  const RESPECT = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b/i;
+  const RESPECT = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i; // ريسبكت + فواز جنازة: ما نبيهم
   const AR = /[؀-ۿ]{2,}/;
   const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
   const MT_WORD = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)/i;
@@ -419,8 +419,6 @@ module.exports = function portal(ctx) {
     for (const l of live().now.slice(0, 3)) out.push({ t: 'live', text: `🔴 مباشر الحين: ${l.channelTitle} — ${l.title}`, go: '/live' });
     const day = Date.now() - 36 * 3600e3;
     for (const v of V().filter(v => new Date(v.publishedAt) > day).sort(byViews).slice(0, 4)) out.push({ t: 'clip', text: `🎬 جديد: ${cleanTitle(v.title)} — ${v.channelTitle}`, play: pv(v) });
-    const tr = trends().filter(r => r.delta > 0).slice(0, 2);
-    for (const r of tr) out.push({ t: 'trend', text: `📈 ${r.name} ينذكر هالأسبوع في ${nfmt(r.cur)} مقطع`, go: '/wiki/' + r.id });
     const otd = onThisDay().years[0];
     if (otd) out.push({ t: 'otd', text: `🕰️ قبل ${nfmt(otd.ago)} ${otd.ago === 1 ? 'سنة' : 'سنين'} في مثل هذا اليوم: ${otd.items[0].title}`, play: otd.items[0] });
     return out;
@@ -436,7 +434,6 @@ module.exports = function portal(ctx) {
       characters: w.characters.filter(c => c.count).slice(0, 8),
       board: board(),
       onThisDay: onThisDay().years.slice(0, 3),
-      trends: trends().slice(0, 6),
     };
   }
 
