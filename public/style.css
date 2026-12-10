@@ -358,3 +358,5 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .foot .copy{color:var(--mute);font-size:13px}
 .xlink{width:44px;height:44px;padding:0;justify-content:center;border-radius:50%}
 .xlink svg{width:19px;height:19px}
+.xlink{width:84px;height:48px;border-radius:99px}
+.xlink svg{width:22px;height:22px}
