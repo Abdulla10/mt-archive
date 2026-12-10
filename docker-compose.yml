@@ -1,0 +1,19 @@
+services:
+  mt-archive:
+    build: .
+    container_name: mt-archive
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+      PORT: 3100
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3100}:3100"
+    volumes:
+      - mt-data:/app/data
+    mem_limit: 160m
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+volumes:
+  mt-data:

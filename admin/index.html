@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة التحكم — أرشيف ميستري تاون</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body class="adm">
+
+<section class="login" id="login" hidden>
+  <form class="lbox" id="loginForm">
+    <img src="/logo.svg" alt="" width="56" height="56">
+    <h1>لوحة التحكم</h1>
+    <p class="sub">أدخل كلمة السر عشان تدير الأرشيف.</p>
+    <label class="field"><input id="pw" type="password" autocomplete="current-password" placeholder="كلمة السر" required></label>
+    <p class="err" id="loginErr"></p>
+    <button class="btn primary" type="submit">دخول</button>
+  </form>
+</section>
+
+<div class="app" id="app" hidden>
+  <header class="top">
+    <a class="brand" href="/" target="_blank"><img src="/logo.svg" alt="" width="34" height="34"><span>لوحة التحكم</span></a>
+    <div class="top-btns">
+      <button class="btn primary sm" id="fetchNow">اجمع من يوتيوب الحين</button>
+      <button class="btn outline sm" id="logout">خروج</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="alert" id="alert" hidden></div>
+
+    <section class="cards" id="cards"></section>
+
+    <section class="panel">
+      <h2>جمع المقاطع القديمة</h2>
+      <p class="sub" id="bfText"></p>
+      <div class="bar"><i id="bfBar"></i></div>
+      <div class="sub small">حصة يوتيوب اليوم: <b id="qText"></b></div>
+      <div class="bar thin"><i id="qBar"></i></div>
+    </section>
+
+    <div class="two">
+      <section class="panel">
+        <h2>أضف مقطع بنفسك</h2>
+        <p class="sub">لو في مقطع يوتيوب ما انجمع تلقائي، الصق رابطه هنا.</p>
+        <form class="inline" id="addForm">
+          <label class="field grow"><input id="addUrl" placeholder="رابط المقطع من يوتيوب" dir="ltr" required></label>
+          <button class="btn primary sm" type="submit">إضافة</button>
+        </form>
+        <p class="msg" id="addMsg"></p>
+      </section>
+
+      <section class="panel">
+        <h2>قنوات الستريمرز</h2>
+        <p class="sub">أضف قناة ستريمر، والموقع يسحب كل مقاطعه اللي عن مستري تاون، القديمة والجديدة.</p>
+        <form class="inline" id="chForm">
+          <label class="field grow"><input id="chIn" placeholder="مثال: ‎@اسم_القناة أو رابط القناة" required></label>
+          <button class="btn primary sm" type="submit">إضافة</button>
+        </form>
+        <p class="msg" id="chMsg"></p>
+        <ul class="chlist" id="chList"></ul>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="ph">
+        <h2>المقاطع</h2>
+        <div class="tabs" id="tabs">
+          <button data-show="visible" aria-pressed="true">الظاهرة</button>
+          <button data-show="hidden" aria-pressed="false">المخفية</button>
+        </div>
+      </div>
+      <p class="sub">«حدث كبير» يطلّع المقطع فوق في الصفحة الرئيسية. «إخفاء» يشيله من الموقع لو ما له علاقة.</p>
+      <label class="field grow" style="margin:14px 0"><input id="vq" type="search" placeholder="ابحث في المقاطع"></label>
+      <div class="vlist" id="vlist"></div>
+      <div class="more-wrap"><button class="btn outline sm" id="vmore" hidden>عرض المزيد</button></div>
+    </section>
+
+    <section class="panel">
+      <h2>إعدادات البحث والموقع</h2>
+      <form id="setForm" class="setf">
+        <label>اسم الموقع<span class="field"><input id="sName" maxlength="60"></span></label>
+        <label>الجملة تحت الاسم<span class="field"><input id="sTag" maxlength="140"></span></label>
+        <label>كلمات البحث في يوتيوب (كل كلمة في سطر)<textarea id="sTerms" rows="5"></textarea></label>
+        <label>كلمات لازم تكون في العنوان أو الوصف عشان ينقبل المقطع (بينها علامة |)<span class="field"><input id="sMatch" dir="ltr"></span></label>
+        <div class="inline"><button class="btn primary sm" type="submit">حفظ الإعدادات</button><span class="msg" id="setMsg"></span></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>آخر العمليات</h2>
+      <ul class="log" id="log"></ul>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="assets/admin.js"></script>
+</body>
+</html>
