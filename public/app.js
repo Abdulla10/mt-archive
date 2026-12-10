@@ -66,7 +66,6 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
   <a href="/streamers" data-go>${I.st}القنوات</a>
   <a href="/kick" data-go>${I.live}أرشيف كيك</a>
-  <button data-surprise>${I.dice}فاجئني</button>
 </nav>`;
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
 const trendHtml = rows => rows.length ? `<div class="trend">${rows.map((r, i) => `<a href="/wiki/${esc(r.id)}" data-go><b>${nf.format(i + 1)}. ${esc(r.name)}</b><span class="tn">${nf.format(r.cur)}</span>${arrow(r.delta)}</a>`).join('')}</div>` : '<p class="hint">ما في حركة هالأسبوع للحين</p>';
@@ -374,7 +373,6 @@ async function surprise(btn) {
   btn?.classList.add('spin'); setTimeout(() => btn?.classList.remove('spin'), 700);
   try { const v = await get('random'); if (v.id) { store.set(v.id, v); play(v.id); } } catch {}
 }
-$('dice').onclick = () => surprise($('dice'));
 async function loadTicker() {
   try {
     const items = await get('ticker');
@@ -462,7 +460,6 @@ document.addEventListener('click', e => {
   const pl = e.target.closest('[data-play]'); if (pl) { e.preventDefault(); return play(pl.dataset.play); }
   const vb = e.target.closest('[data-vod]'); if (vb) { e.preventDefault(); return playVod(vb); }
   const kb = e.target.closest('[data-kick]'); if (kb) { e.preventDefault(); return playKick(kb.dataset.kick, kb.dataset.kname); }
-  const sp = e.target.closest('[data-surprise]'); if (sp) { e.preventDefault(); return surprise(sp); }
   const a = e.target.closest('a[data-go]');
   if (a && !e.metaKey && !e.ctrlKey) {
     e.preventDefault();
