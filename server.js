@@ -216,20 +216,36 @@ async function resolveSeeds() {
   }
 }
 
+// القنوات اللي الموقع اعتمدها تلقائي لميستري: نسحب كل مقاطعها القديمة والجديدة
+function addTrustedChannels() {
+  let n = 0;
+  for (const id of portal.approvedIds()) {
+    if (!/^UC[\w-]{22}$/.test(id) || db.settings.channels.some(c => c.id === id)) continue;
+    if ((db.settings.banned || []).includes(id) || (db.settings.unapproved || []).includes(id)) continue;
+    const v = Object.values(db.videos).find(x => x.channelId === id);
+    db.settings.channels.push({ id, title: v ? v.channelTitle : id, uploads: 'UU' + id.slice(2), done: false, auto: true });
+    n++;
+  }
+  if (n) { log(`انضافت ${n} قناة ميستري تلقائي، وبينسحب كل أرشيفها`); save(); }
+}
+
 // ٢) قنوات الستريمرز: كل مقاطعهم (رخيص جداً) ونأخذ اللي له علاقة بـ MT
 async function fetchChannels() {
   let added = 0;
   for (const ch of db.settings.channels) {
     if (!ch.uploads) continue;
-    let token = '', pages = 0;
-    const maxPages = ch.done ? 1 : 20; // أول مرة نسحب كل القديم
+    // القناة الجديدة: نسحب كل مقاطعها من أول مقطع، ونكمل من وين وقفنا لو خلصت الحصة
+    let token = ch.done ? '' : (ch.token || ''), pages = 0;
+    const maxPages = ch.done ? 1 : 40;
     do {
-      if (quotaLeft() < 50) return added;
-      const r = await yt('playlistItems', { part: 'contentDetails', playlistId: ch.uploads, maxResults: 50, pageToken: token }, 1);
+      if (quotaLeft() < 50) { if (!ch.done) ch.token = token; save(); return added; }
+      let r;
+      try { r = await yt('playlistItems', { part: 'contentDetails', playlistId: ch.uploads, maxResults: 50, pageToken: token }, 1); }
+      catch (e) { log('قناة ' + (ch.title || ch.id) + ': ' + e.message); ch.done = true; break; }
       added += await storeIds((r.items || []).map(i => i.contentDetails?.videoId).filter(Boolean), 'channel');
       token = r.nextPageToken; pages++;
     } while (token && pages < maxPages);
-    if (!token) ch.done = true;
+    if (!ch.done) { if (token) ch.token = token; else { ch.done = true; delete ch.token; } }
     save();
   }
   return added;
@@ -328,6 +344,7 @@ async function runFetch(reason) {
   let added = 0;
   try {
     await resolveSeeds();
+    addTrustedChannels();
     added += await fetchNew();
     added += await fetchChannels();
     added += await backfill();
@@ -757,7 +774,7 @@ const server = http.createServer(async (req, res) => {
         if (!db.settings.channels.some(x => x.id === c.id)) db.settings.channels.push({ id: c.id, title: decode(c.snippet.title), uploads: c.contentDetails.relatedPlaylists.uploads, done: false });
         save(); return send(res, 200, { ok: true, channels: db.settings.channels });
       }
-      if (route === 'channel-remove' && req.method === 'POST') { db.settings.channels = db.settings.channels.filter(c => c.id !== body.id); save(); return send(res, 200, { ok: true }); }
+      if (route === 'channel-remove' && req.method === 'POST') { db.settings.channels = db.settings.channels.filter(c => c.id !== body.id); db.settings.unapproved = [...new Set([...(db.settings.unapproved || []), String(body.id)])]; portal.clearCache(); save(); return send(res, 200, { ok: true }); }
       if (route === 'settings' && req.method === 'POST') {
         if (Array.isArray(body.terms)) db.settings.terms = body.terms.map(t => String(t).trim()).filter(Boolean).slice(0, 10);
         if (typeof body.match === 'string') { try { new RegExp(body.match, 'i'); db.settings.match = body.match; } catch { return send(res, 400, { error: 'كلمات الفلترة فيها خطأ' }); } }

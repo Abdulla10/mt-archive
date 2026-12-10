@@ -373,6 +373,7 @@ module.exports = function portal(ctx) {
       const s = new Set(db.settings.approved), u = new Set(db.settings.unapproved || []);
       if (body.on) { s.add(id); u.delete(id); } else { s.delete(id); u.add(id); }
       db.settings.approved = [...s]; db.settings.unapproved = [...u];
+      if (!body.on) db.settings.channels = (db.settings.channels || []).filter(c => !(c.id === id && c.auto));
       return done({ ok: true });
     }
     if (route === 'news-save') {
@@ -402,5 +403,5 @@ module.exports = function portal(ctx) {
     return false;
   }
 
-  return { route, admin, clearCache, verified };
+  return { route, admin, clearCache, verified, approvedIds: () => { apCache = null; return [...approved()]; } };
 };
