@@ -23,7 +23,8 @@ const OLD_MATCH = 'مستري|ميستري|مستيري|mystery\\s*town|mtrp|mtr
 const DEFAULT_MATCH = 'مستري|ميستري|مستيري|البلدة الغامضة|\\bmtrp\\b|\\bmtrd\\b';
 // كلمات عامة ما تكفي لحالها (Mystery Town ممكن تكون قصة روبلوكس أو مقطع أجنبي)
 const WEAK_RE = /mystery\s*town|#mt\b|\bmt\b|ام تي/i;
-const CONTEXT_RE = /gta|fivem|five\s*m|قراند|جراند|roleplay|\brp\b|سيرفر|بث|ريسبكت|شونق|سويحل/i;
+const CONTEXT_RE = /gta|fivem|five\s*m|قراند|جراند|roleplay|\brp\b|سيرفر|بث|شونق|سويحل/i;
+const RESPECT_RE = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b/i; // سيرفر ريسبكت: ما نبيه أبد
 const REJECT_RE = /roblox|rblx|blox|blocky|minecraft|fortnite\s*story|scratch\s*cards?/i;
 const FOREIGN_RE = /[\u0980-\u09FF\u0900-\u097F\u0E00-\u0E7F\u0B80-\u0BFF]/; // بنغالي/هندي/تايلندي/تاميل
 let db = {
@@ -112,6 +113,7 @@ function trustedChannels() {
 const GTA_WORDS = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
 const isGtaChannel = id => (db.settings.gtaChannels || []).includes(id);
 function isMT({ title = '', desc = '', tags = '', channelId = '', channelTitle = '' }) {
+  if (RESPECT_RE.test(title)) return false;
   if ((db.settings.banned || []).includes(channelId)) return false;
   const all = `${title} ${desc} ${tags} ${channelTitle}`;
   if (REJECT_RE.test(all) || FOREIGN_RE.test(all)) return false;

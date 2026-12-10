@@ -14,6 +14,7 @@ module.exports = function portal(ctx) {
   // ستريمرز ميستري على كيك (القائمة من صاحب الموقع، تنعدل من اللوحة)
   db.settings.kick ??= ['xEiD', 'D7MX', 'Fahad', 'AbuSwe7l', 'Firas', 'tmnaa', 'IAbdullahh', 'SXB'];
 
+  const RESPECT = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b/i;
   const AR = /[؀-ۿ]{2,}/;
   const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
   const MT_WORD = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)/i;
@@ -44,8 +45,9 @@ module.exports = function portal(ctx) {
   function verified(v, ap = approved()) {
     if (!v || v.hidden || v.dup) return false;
     if ((db.settings.banned || []).includes(v.channelId)) return false;
-    // صارم: ما نعرض إلا المقطع اللي عنوانه نفسه يقول إنه من ميستري تاون
+    // صارم: ما نعرض إلا المقطع اللي عنوانه نفسه يقول إنه من ميستري تاون، وما يذكر سيرفر ريسبكت
     const t = v.title || '';
+    if (RESPECT.test(t)) return false;
     return strongIn(t) || /mystery\s*town|mysterytown/i.test(t);
   }
   let vCache = null, vAt = 0;
@@ -141,7 +143,7 @@ module.exports = function portal(ctx) {
   // ---------- مباشر ----------
   function live() {
     const ap = approved();
-    const items = (db.live?.items || []).filter(i => strongIn(i.title) || /mystery\s*town|mysterytown/i.test(i.title));
+    const items = (db.live?.items || []).filter(i => !RESPECT.test(i.title) && (strongIn(i.title) || /mystery\s*town|mysterytown/i.test(i.title)));
     const since = Date.now() - 14 * 864e5;
     const streams = V().filter(v => v.duration >= STREAM_MIN && new Date(v.publishedAt) > since).sort(byNew).slice(0, 12).map(pv);
     const ch = {};
