@@ -52,7 +52,10 @@ db.live ??= { at: null, items: [] };
 db.events ??= [];
 db.characters ??= DEFAULT_CHARS;
 // ستريمرز ميستري الكبار: قنواتهم فيها محتوى ثاني، فناخذ منها بس مقاطع القراند (حتى لو العنوان ما يذكر ميستري)
-db.settings.gtaHandles ??= ['@SHoNgxxBoNg'];
+db.settings.gtaHandles ??= [];
+db.settings.gtaSeeded ??= [];
+for (const h of ['@SHoNgxxBoNg', '@AbuSwe7l', '@AbuSwee7l']) // شونق بونق، أبو سويحل (القناة الرئيسية وقناة البثوث)
+  if (!db.settings.gtaSeeded.includes(h)) { db.settings.gtaSeeded.push(h); db.settings.gtaHandles.push(h); }
 db.settings.gtaChannels ??= ['UCqKHQ4M9Y2TEGT6iAn6Y_Vw'];
 if (!db.state.forefill) db.state.backfillDone = false; // نبدأ نجمع من ٢٠١٩ للأمام
 db.likes ??= {};
@@ -106,7 +109,7 @@ function trustedChannels() {
   trustCache = set; trustAt = Date.now();
   return set;
 }
-const GTA_WORDS = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b/i;
+const GTA_WORDS = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
 const isGtaChannel = id => (db.settings.gtaChannels || []).includes(id);
 function isMT({ title = '', desc = '', tags = '', channelId = '', channelTitle = '' }) {
   if ((db.settings.banned || []).includes(channelId)) return false;

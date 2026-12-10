@@ -13,7 +13,7 @@ module.exports = function portal(ctx) {
   db.settings.approved ??= [];
 
   const AR = /[؀-ۿ]{2,}/;
-  const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b/i;
+  const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
   const MT_WORD = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)/i;
   const TZ = 'Asia/Dubai';
   const dayOf = d => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ });
