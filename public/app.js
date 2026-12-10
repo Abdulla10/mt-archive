@@ -86,6 +86,7 @@ function renderMeta(m) {
   ].map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
   if (m.tagline) $('lead').textContent = m.tagline;
 
+  renderTimeline(m.years);
   renderWeek(m.week);
   renderLive(m.live);
   fillRow('rowTrend', 'trendSec', m.trending, { ranked: true });
@@ -166,6 +167,69 @@ $('active').addEventListener('click', e => {
   renderCats(META.categories); renderChars(META.characters); renderFacs(META.factions); renderActive(); loadGrid();
 });
 
+// ---------- رحلة عبر الزمن ----------
+const FIRST_YEAR = 2019;
+const mName = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'long' });
+let curYear = null, yearData = null, tlDrawn = false;
+function renderTimeline(years) {
+  const now = new Date().getFullYear(), counts = Object.fromEntries((years || []).map(y => [y.y, y.n]));
+  const ys = []; for (let y = FIRST_YEAR; y <= now; y++) ys.push(String(y));
+  $('tl').innerHTML = `<span class="tl-line"></span>` + ys.map(y => `<button role="tab" class="tl-y${counts[y] ? '' : ' off'}" data-year="${y}" aria-selected="${y === curYear}"><i></i><b>${y}</b><small>${counts[y] ? nfFull.format(counts[y]) + ' مقطع' : 'قريباً'}</small></button>`).join('');
+  if (!tlDrawn) {
+    tlDrawn = true;
+    const first = [...ys].reverse().find(y => counts[y]) || String(now);
+    openYear(first);
+  }
+}
+$('tl').addEventListener('click', e => { const b = e.target.closest('[data-year]'); if (b) openYear(b.dataset.year); });
+async function openYear(y) {
+  curYear = y;
+  $('tl').querySelectorAll('.tl-y').forEach(b => b.setAttribute('aria-selected', b.dataset.year === y));
+  $('tl').querySelector(`[data-year="${y}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  $('yp').classList.add('loading');
+  let d;
+  try { d = await api('/api/year/' + y); } catch { $('yp').classList.remove('loading'); return; }
+  if (curYear !== y) return;
+  yearData = d;
+  $('yp').classList.remove('loading');
+  $('ypBig').textContent = y;
+  $('ypStats').innerHTML = [['مقطع', nfFull.format(d.count)], ['مشاهدة', nf.format(d.views)], ['ستريمر', nfFull.format(d.streamers)], ['حدث', nfFull.format(d.events.length)]]
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  const empty = !d.count;
+  $('ypPlay').hidden = $('ypAll').hidden = empty;
+  $('ypEvSec').hidden = !d.events.length;
+  $('ypEv').innerHTML = d.events.map(e => `<button class="ev" data-ev="${esc(e.id)}"><div class="ev-img">${thumbOk(e.thumb) ? `<img src="${esc(e.thumb)}" alt="" loading="lazy">` : ''}<span class="ev-date">${esc(fmtDate(e.date))}</span></div><b>${esc(e.title)}</b><small>${nfFull.format(e.count)} مقطع</small></button>`).join('');
+  $('ypTopSec').hidden = false;
+  $('ypTop').innerHTML = empty ? `<div class="empty yp-empty"><h3>سنة ${esc(y)} للحين فاضية</h3>الموقع يجمع المقاطع القديمة كل يوم، وهالسنة بتتعبّى قريب.</div>` : d.top.map(v => card(v)).join('');
+  $('ypChSec').hidden = !d.characters.length; $('ypFacSec').hidden = !d.factions.length;
+  $('ypCh').innerHTML = d.characters.map(c => `<button data-ychar="${esc(c.id)}">${esc(c.name)}<small>${nfFull.format(c.count)}</small></button>`).join('');
+  $('ypFac').innerHTML = d.factions.map(c => `<button data-yfac="${esc(c.id)}">${esc(c.name)}<small>${nfFull.format(c.count)}</small></button>`).join('');
+  const max = Math.max(1, ...d.months.map(m => m.count));
+  $('ypMonths').innerHTML = d.months.map(m => `<button class="mo${m.count ? '' : ' off'}" data-month="${m.m}" ${m.count ? '' : 'disabled'}><span class="mo-bar"><i style="height:${Math.round(m.count / max * 100)}%"></i></span><b>${esc(mName.format(new Date(m.m + '-15')))}</b><small>${m.count ? nfFull.format(m.count) : '—'}</small></button>`).join('');
+  $('ypBusy').textContent = d.busiest?.count ? `أكثر شهر فيه مقاطع: ${mName.format(new Date(d.busiest.m + '-15'))} (${nfFull.format(d.busiest.count)} مقطع). اضغط على أي شهر وشوف مقاطعه.` : '';
+  $('ypMonth').hidden = true;
+}
+$('ypEv').addEventListener('click', e => { const b = e.target.closest('[data-ev]'); if (b) openEvent(b.dataset.ev); });
+let ypMonthItems = [];
+$('ypMonths').addEventListener('click', async e => {
+  const b = e.target.closest('[data-month]'); if (!b) return;
+  $('ypMonths').querySelectorAll('.mo').forEach(x => x.classList.toggle('on', x === b));
+  try {
+    const r = await api('/api/videos?' + new URLSearchParams({ month: b.dataset.month, sort: 'views', limit: 24 }));
+    ypMonthItems = r.items;
+    $('ypMonthT').textContent = `${mName.format(new Date(b.dataset.month + '-15'))} ${curYear} · ${nfFull.format(r.total)} مقطع`;
+    $('ypMonthGrid').innerHTML = r.items.map(v => card(v)).join('');
+    $('ypMonth').hidden = false;
+  } catch {}
+});
+$('ypMonthPlay').onclick = () => startTV(ypMonthItems, $('ypMonthT').textContent);
+$('ypPlay').onclick = async () => {
+  try { const r = await api('/api/videos?' + new URLSearchParams({ year: curYear, sort: 'old', limit: 60 })); startTV(r.items, 'سنة ' + curYear); } catch {}
+};
+$('ypAll').onclick = () => { state.year = curYear; renderYears(); filterArchive('year', curYear); };
+$('ypCh').addEventListener('click', e => { const b = e.target.closest('[data-ychar]'); if (!b) return; state.year = curYear; renderYears(); state.char = b.dataset.ychar; renderChars(META.characters); filterArchive('char', state.char); });
+$('ypFac').addEventListener('click', e => { const b = e.target.closest('[data-yfac]'); if (!b) return; state.year = curYear; renderYears(); state.fac = b.dataset.yfac; renderFacs(META.factions); filterArchive('fac', state.fac); });
+
 // ---------- مقطع الأسبوع ----------
 function renderWeek(w) {
   $('weekSec').hidden = !w?.candidates?.length;
@@ -206,7 +270,7 @@ function renderMap(list) {
   const has = list?.some(p => p.count);
   $('map').hidden = !has;
   if (!has) return;
-  $('pins').innerHTML = list.map(p => `<button class="pin-btn${p.count ? '' : ' empty'}${state.place === p.id ? ' on' : ''}" data-place="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%" aria-label="${esc(p.name)}"><i></i><span>${esc(p.name)}</span></button>`).join('');
+  $('pins').innerHTML = list.map(p => `<button class="pin-btn${p.count ? '' : ' off'}${state.place === p.id ? ' on' : ''}" data-place="${esc(p.id)}" style="left:${p.x}%;top:${p.y}%" aria-label="${esc(p.name)}"><i></i><span>${esc(p.name)}</span></button>`).join('');
 }
 $('pins').addEventListener('click', e => {
   const b = e.target.closest('[data-place]'); if (!b) return;

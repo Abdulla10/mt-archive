@@ -23,6 +23,7 @@
       <span id="brandName">أرشيف ميستري تاون</span>
     </a>
     <nav class="links" aria-label="الأقسام">
+      <a href="#time">رحلة عبر الزمن</a>
       <a href="#events">الأحداث</a>
       <a href="#map">الخريطة</a>
       <a href="#cats">التصنيفات</a>
@@ -74,10 +75,31 @@
   <div class="live-in"><span class="live-tag">مباشر الحين</span><div class="live-row" id="liveRow"></div></div>
 </div>
 <nav class="jump" id="jump" aria-label="أقسام الموقع">
-  <a href="#weekSec">مقطع الأسبوع</a><a href="#events">الأحداث</a><a href="#map">الخريطة</a><a href="#cats">التصنيفات</a><a href="#chars">الشخصيات</a><a href="#facs">العصابات</a><a href="#records">الأرقام القياسية</a><a href="#hallSec">قاعة المشاهير</a><a href="#archive">الأرشيف</a><a href="#streamers">الستريمرز</a>
+  <a href="#time">رحلة عبر الزمن</a><a href="#weekSec">مقطع الأسبوع</a><a href="#events">الأحداث</a><a href="#map">الخريطة</a><a href="#cats">التصنيفات</a><a href="#chars">الشخصيات</a><a href="#facs">العصابات</a><a href="#records">الأرقام القياسية</a><a href="#hallSec">قاعة المشاهير</a><a href="#archive">الأرشيف</a><a href="#streamers">الستريمرز</a>
 </nav>
 
 <main>
+  <section class="block time" id="time">
+    <div class="shelf-head"><div><h2>رحلة عبر الزمن</h2><p class="sub">اختر سنة، وعيش تاريخ ميستري تاون من أول يوم.</p></div></div>
+    <div class="tl" id="tl" role="tablist" aria-label="السنوات"></div>
+    <div class="yp" id="yp">
+      <div class="yp-head">
+        <span class="yp-big" id="ypBig"></span>
+        <dl class="yp-stats" id="ypStats"></dl>
+      </div>
+      <div class="yp-acts"><button class="btn primary sm" id="ypPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg> شغّل السنة كاملة</button><button class="btn outline sm" id="ypAll">كل مقاطع السنة في الأرشيف</button></div>
+      <div class="yp-sec" id="ypEvSec" hidden><h3>أحداث السنة</h3><div class="row ev-row" id="ypEv"></div></div>
+      <div class="yp-sec" id="ypTopSec"><h3>أقوى مقاطع السنة</h3><div class="row" id="ypTop"></div></div>
+      <div class="yp-two">
+        <div class="yp-sec" id="ypChSec" hidden><h3>أبرز الشخصيات</h3><div class="tags" id="ypCh"></div></div>
+        <div class="yp-sec" id="ypFacSec" hidden><h3>أبرز العصابات</h3><div class="tags" id="ypFac"></div></div>
+      </div>
+      <div class="yp-sec"><h3>شهور السنة</h3><p class="sub" id="ypBusy"></p><div class="months" id="ypMonths"></div>
+        <div class="yp-month" id="ypMonth" hidden><div class="yp-mhead"><b id="ypMonthT"></b><button class="btn outline sm" id="ypMonthPlay">شغّل الشهر</button></div><div class="grid" id="ypMonthGrid"></div></div>
+      </div>
+    </div>
+  </section>
+
   <section class="block" id="weekSec" hidden>
     <div class="shelf-head"><div><h2>مقطع الأسبوع</h2><p class="sub" id="weekSub">صوّت لأقوى مقطع هالأسبوع. الفائز يدخل قاعة المشاهير.</p></div></div>
     <div class="vote" id="voteBox"></div>

@@ -387,12 +387,13 @@ function publicVideo(v) {
   return { id, title: cleanTitle(v.title), desc, channelId, channelTitle, avatar: av && av !== '-' ? av : '', publishedAt, thumb, duration, views, pinned, live, likes: db.likes[id] || 0 };
 }
 const CLIP_MAX = 180, STREAM_MIN = 900; // كليب: ٣ دقايق أو أقل — بث: ربع ساعة أو أكثر
-function query({ q = '', channel = '', sort = 'new', year = '', type = '', cat = '', char = '', fac = '', place = '', ids = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
+function query({ q = '', channel = '', sort = 'new', year = '', type = '', cat = '', char = '', fac = '', place = '', ids = '', month = '', offset = 0, limit = 24, admin = false, show = 'visible' }) {
   let list = Object.values(db.videos);
   if (!admin || show === 'visible') list = list.filter(v => !v.hidden);
   if (admin && show === 'hidden') list = Object.values(db.videos).filter(v => v.hidden);
   if (channel) list = list.filter(v => v.channelId === channel);
   if (year) list = list.filter(v => (v.publishedAt || '').startsWith(year));
+  if (/^\d{4}-\d{2}$/.test(month)) list = list.filter(v => (v.publishedAt || '').startsWith(month));
   if (type === 'clips') list = list.filter(v => v.duration && v.duration <= CLIP_MAX);
   if (type === 'videos') list = list.filter(v => v.duration > CLIP_MAX && v.duration < STREAM_MIN);
   if (type === 'streams') list = list.filter(v => v.duration >= STREAM_MIN);
@@ -482,6 +483,29 @@ function buildMeta() {
   };
 }
 
+// ---------- رحلة عبر الزمن ----------
+const yearCache = new Map();
+function yearPage(y) {
+  const c = yearCache.get(y);
+  if (c && Date.now() - c.at < 120e3) return c.data;
+  const vis = Object.values(db.videos).filter(v => !v.hidden && (v.publishedAt || '').startsWith(y));
+  const chans = new Set(vis.map(v => v.channelId));
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const m = `${y}-${String(i + 1).padStart(2, '0')}`;
+    return { m, count: vis.filter(v => v.publishedAt.startsWith(m)).length };
+  });
+  const groups = list => list.map(g => ({ id: g.id, name: g.name, count: vis.filter(v => charHit(v, g)).length })).filter(g => g.count).sort((a, b) => b.count - a.count).slice(0, 8);
+  const data = {
+    year: y, count: vis.length, views: vis.reduce((s, v) => s + v.views, 0), streamers: chans.size,
+    events: db.events.filter(e => (e.date || '').startsWith(y)).sort((a, b) => a.date.localeCompare(b.date)).map(eventCard),
+    top: [...vis].sort((a, b) => b.views - a.views).slice(0, 12).map(publicVideo),
+    characters: groups(db.characters), factions: groups(db.factions), months,
+    busiest: months.reduce((m, x) => x.count > (m?.count || 0) ? x : m, null),
+  };
+  yearCache.set(y, { at: Date.now(), data });
+  return data;
+}
+
 // ---------- الأحداث ----------
 function eventCard(e) {
   const vids = (e.videoIds || []).map(id => db.videos[id]).filter(v => v && !v.hidden);
@@ -550,6 +574,7 @@ const server = http.createServer(async (req, res) => {
       const e = db.events.find(x => x.id === p.split('/')[3]);
       return e ? send(res, 200, eventFull(e)) : send(res, 404, { error: 'الحدث مو موجود' });
     }
+    if (/^\/api\/year\/\d{4}$/.test(p) && req.method === 'GET') return send(res, 200, yearPage(p.slice(10)), undefined, { 'Cache-Control': 'public, max-age=120' });
     if (p.startsWith('/api/streamer/') && req.method === 'GET') {
       const id = p.split('/')[3];
       const vids = Object.values(db.videos).filter(v => !v.hidden && v.channelId === id);
