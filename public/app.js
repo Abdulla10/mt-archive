@@ -252,6 +252,7 @@ async function pageLive() {
   const [d, kick] = await Promise.all([get('live'), get('kick').catch(() => [])]);
   $('liveDot').hidden = !d.now.length;
   view.innerHTML = `<div class="wrap">
+    <div class="bellrow">${bellHtml()}</div>
     <section class="sec">${head('يبثون الحين في ميستري تاون', d.at ? 'آخر تحديث ' + ago(d.at) + ' — يتحدث كل ساعة' : '')}
       ${d.now.length ? `<div class="livehero">${d.now.map(v => card(v, { live: true })).join('')}</div>`
         : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
@@ -260,6 +261,7 @@ async function pageLive() {
     <section class="sec">${head('آخر البثوث الكاملة', 'بثوث ميستري خلال آخر أسبوعين')}<div class="grid">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div></section>
 
   </div>`;
+  const qk = new URLSearchParams(location.search).get('kick'); if (qk) playKick(qk, qk);
 }
 
 // ---------- الأخبار ----------
@@ -408,6 +410,7 @@ async function pageKick() {
   const by = {};
   for (const v of vods) (by[v.name] ||= []).push(v);
   view.innerHTML = `<div class="wrap">
+    <div class="bellrow">${bellHtml()}</div>
     <section class="sec"><span class="kicker">أرشيف كيك</span>${head('بثوث ميستري المحفوظة من كيك', 'بثوث ستريمرز ميستري محفوظة في الموقع للأبد، حتى لو انحذفت من كيك. كل بث مع اسم صاحبه')}
       ${vods.length ? `<div class="grid">${vods.slice(0, 24).map(vodCard).join('')}</div>` : '<div class="empty">الحفظ شغّال — أول ما يخلص حفظ أول بث بيطلع هني</div>'}</section>
     ${Object.keys(by).map(n => `<section class="sec">${head('بثوث ' + esc(n), nf.format(by[n].length) + ' بث محفوظ')}<div class="row">${by[n].map(vodCard).join('')}</div></section>`).join('')}
@@ -417,23 +420,115 @@ async function pageKick() {
 function playVod(b) {
   const id = b.dataset.vod; if (!/^[0-9a-f-]{36}$/.test(id)) return;
   $('pFrame').innerHTML = `<video controls playsinline autoplay preload="metadata" poster="/vod/${id}.jpg" src="/vod/${id}.mp4" style="width:100%;height:100%;background:#000"></video>`;
-  $('pTitle').textContent = b.dataset.vtitle;
+  $('pTitle').textContent = b.dataset.vtitle; setShare(b.dataset.vtitle, '/k/' + id);
   $('pMeta').textContent = `بث ${b.dataset.vname} على كيك (kick.com/${b.dataset.vslug}) · ${date(b.dataset.vdate)} · الحقوق لصاحب البث`;
   $('player').hidden = false; document.body.style.overflow = 'hidden';
 }
 function playKick(slug, name) {
   if (!/^[\w-]{2,30}$/.test(slug)) return;
   $('pFrame').innerHTML = `<iframe src="https://player.kick.com/${slug}?autoplay=true" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="بث ${esc(name)}"></iframe>`;
-  $('pTitle').textContent = 'بث ' + name + ' على كيك';
+  $('pTitle').textContent = 'بث ' + name + ' على كيك'; setShare('', '');
   $('pMeta').textContent = 'إذا ما كان يبث الحين يطلع لك إنه مو مباشر';
   $('player').hidden = false; document.body.style.overflow = 'hidden';
+}
+
+// ---------- رسائل صغيرة ----------
+function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600); }
+function sheet(html) { $('sheetBody').innerHTML = html; $('sheet').hidden = false; }
+$('sheetClose').onclick = () => { $('sheet').hidden = true; };
+$('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
+
+// ---------- المشاركة ----------
+async function share(title, path) {
+  const url = location.origin + path;
+  if (navigator.share) { try { await navigator.share({ title, text: title + ' — البلدة الغامضة', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('انسخ الرابط، الصقه وين ما تبي'); }
+  catch { sheet(`<h3>رابط المشاركة</h3><p class="hint" style="direction:ltr;word-break:break-all;user-select:all">${esc(url)}</p>`); }
+}
+let shareNow = null;
+$('pShare').onclick = () => shareNow && share(...shareNow);
+function setShare(title, path) { shareNow = [title, path]; $('pShare').hidden = !path; }
+
+// ---------- التنبيهات ----------
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const notifOn = () => { try { return localStorage.getItem('mt_push') === '1' && Notification.permission === 'granted'; } catch { return false; } };
+const bellHtml = () => `<button class="bell ${notifOn() ? 'on' : ''}" data-bell><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg><span>${notifOn() ? 'التنبيه مفعّل ✓' : 'نبّهني لما يبدأ بث ميستري'}</span></button>`;
+function refreshBells() { document.querySelectorAll('[data-bell]').forEach(b => { b.outerHTML = bellHtml(); }); }
+async function toggleBell() {
+  if (!pushOK) {
+    if (isIOS && !standalone) return sheet(`<h3>التنبيهات على الآيفون</h3><ol class="steps">
+      <li>اضغط زر المشاركة <b>⬆️</b> تحت في سفاري</li><li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b></li>
+      <li>افتح <b>البلدة الغامضة</b> من الأيقونة اللي بتطلع في شاشتك</li><li>اضغط زر التنبيه مرة ثانية</li></ol>`);
+    return sheet('<h3>متصفحك ما يدعم التنبيهات</h3><p class="hint">جرّب من سفاري أو كروم بعد ما تحدّثه.</p>');
+  }
+  const reg = await navigator.serviceWorker.ready;
+  if (notifOn()) {
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) { await post('push/unsub', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+    try { localStorage.removeItem('mt_push'); } catch {}
+    refreshBells(); return toast('وقّفنا التنبيهات');
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return sheet('<h3>التنبيهات مقفلة</h3><p class="hint">سمحت؟ لازم تضغط «سماح» لما يطلع لك الطلب. وإذا رفضت قبل، فعّلها من إعدادات الجوال ← الإشعارات.</p>');
+  try {
+    const { key } = await get('push/key');
+    const b64 = key.replace(/-/g, '+').replace(/_/g, '/'), pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = Uint8Array.from(atob(b64 + pad), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    await post('push/sub', sub.toJSON());
+    try { localStorage.setItem('mt_push', '1'); } catch {}
+    refreshBells(); toast('تمام! بننبهك أول ما يبدأ بث ميستري 🔔');
+  } catch (e) { sheet(`<h3>ما قدرنا نفعّل التنبيه</h3><p class="hint">${esc(e.message)}</p>`); }
+}
+
+// ---------- ريلز ----------
+let reelsMuted = true;
+async function pageReels() {
+  document.body.classList.add('reels-on');
+  view.innerHTML = `<div class="reels" id="reels"><button class="mute" id="mute">🔇 اضغط للصوت</button></div>`;
+  const box = $('reels');
+  let off = 0, total = Infinity, loading = false;
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const sl = e.target;
+    if (e.isIntersecting && e.intersectionRatio > .6) activate(sl); else deactivate(sl);
+  }), { root: box, threshold: [0, .6, 1] });
+  function src(id) { return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&loop=1&playlist=${id}&rel=0&modestbranding=1&mute=${reelsMuted ? 1 : 0}`; }
+  function activate(sl) {
+    if (sl.dataset.on) return; sl.dataset.on = '1';
+    sl.querySelector('.rv').innerHTML = `<iframe src="${src(sl.dataset.id)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(sl.dataset.title)}"></iframe>`;
+    if (+sl.dataset.i >= off - 3) more();
+  }
+  function deactivate(sl) { if (!sl.dataset.on) return; delete sl.dataset.on; sl.querySelector('.rv').innerHTML = `<img src="${esc(sl.dataset.thumb)}" alt="">`; }
+  $('mute').onclick = () => {
+    reelsMuted = !reelsMuted; $('mute').textContent = reelsMuted ? '🔇 اضغط للصوت' : '🔊 الصوت شغّال';
+    const cur = box.querySelector('.reel[data-on]'); if (cur) { delete cur.dataset.on; activate(cur); }
+  };
+  async function more() {
+    if (loading || off >= total) return; loading = true;
+    try {
+      const d = await get('reels?offset=' + off); total = d.total;
+      for (const v of d.items) {
+        const sl = document.createElement('section'); sl.className = 'reel';
+        Object.assign(sl.dataset, { id: v.id, title: v.title, thumb: thumbOk(v.thumb), i: off++ });
+        sl.innerHTML = `<div class="rv"><img src="${esc(thumbOk(v.thumb))}" alt=""></div>
+          <div class="rinfo"><h3>${esc(v.title)}</h3><p>${esc(v.channelTitle)} · ${nc.format(v.views)} مشاهدة · ${ago(v.publishedAt)}</p></div>
+          <button class="rshare" data-rshare aria-label="مشاركة"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
+        box.append(sl); io.observe(sl);
+      }
+      if (!d.items.length && off === 0) box.innerHTML = '<div class="empty" style="margin:20px">ما في مقاطع قصيرة للحين</div>';
+    } finally { loading = false; }
+  }
+  await more();
 }
 
 // ---------- المشغّل ----------
 function play(id) {
   const v = store.get(id); if (!v || !/^[\w-]{11}$/.test(id)) return;
   $('pFrame').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`;
-  $('pTitle').textContent = v.title;
+  $('pTitle').textContent = v.title; setShare(v.title, '/v/' + id);
   $('pMeta').textContent = [v.channelTitle, v.views ? nc.format(v.views) + ' مشاهدة' : '', v.publishedAt ? date(v.publishedAt) : ''].filter(Boolean).join(' · ');
   $('player').hidden = false; document.body.style.overflow = 'hidden';
 }
@@ -452,6 +547,9 @@ const routes = [
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
+  [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
+  [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
+  [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b); }],
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],
@@ -461,11 +559,14 @@ async function render() {
   const r = routes.find(x => x[0].test(p)) || routes[0];
   document.querySelectorAll('.tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === r[1]));
   if (r[3]) document.title = r[3];
+  document.body.classList.remove('reels-on');
   loading();
   try { await r[2](...(p.match(r[0]) || []).slice(1)); } catch (e) { fail(e); }
 }
 document.addEventListener('click', e => {
   const pl = e.target.closest('[data-play]'); if (pl) { e.preventDefault(); return play(pl.dataset.play); }
+  if (e.target.closest('[data-bell]')) { e.preventDefault(); return toggleBell(); }
+  const rs = e.target.closest('[data-rshare]'); if (rs) { const sl = rs.closest('.reel'); return share(sl.dataset.title, '/v/' + sl.dataset.id); }
   const vb = e.target.closest('[data-vod]'); if (vb) { e.preventDefault(); return playVod(vb); }
   const kb = e.target.closest('[data-kick]'); if (kb) { e.preventDefault(); return playKick(kb.dataset.kick, kb.dataset.kname); }
   const a = e.target.closest('a[data-go]');

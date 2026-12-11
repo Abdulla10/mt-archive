@@ -662,7 +662,7 @@ function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
 };
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
@@ -685,7 +685,24 @@ function readBody(req) {
 }
 const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
-const kick = require('./kick.js')({ db, save, log, DATA_DIR });
+const push = require('./push.js')({ db, save, log });
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onLive: k => push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }) });
+
+// صفحة المشاركة: نحط صورة المقطع وعنوانه في الرابط عشان يطلع حلو في واتساب وإكس
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let indexTpl = null;
+function sharePage(req, res, info) {
+  try { indexTpl ??= fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'); } catch { return serveFile(res, PUB, 'index.html'); }
+  const host = /^[\w.-]+(:\d+)?$/.test(req.headers.host || '') ? req.headers.host : 'mt.la3bak.com';
+  const base = 'https://' + host;
+  const img = info.image.startsWith('http') ? info.image : base + info.image;
+  const tags = `<meta property="og:type" content="video.other"><meta property="og:site_name" content="البلدة الغامضة">
+<meta property="og:title" content="${escH(info.title)}"><meta property="og:description" content="${escH(info.desc)}">
+<meta property="og:image" content="${escH(img)}"><meta property="og:url" content="${escH(base + info.path)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escH(info.title)}"><meta name="twitter:image" content="${escH(img)}">`;
+  const html = indexTpl.replace(/<title>[^<]*<\/title>/, `<title>${escH(info.title)} — البلدة الغامضة</title>\n${tags}`);
+  return send(res, 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
+}
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -693,6 +710,24 @@ const server = http.createServer(async (req, res) => {
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
+    // ---- الإشعارات ----
+    if (p === '/api/push/key' && req.method === 'GET') return send(res, 200, { key: push.publicKey });
+    if ((p === '/api/push/sub' || p === '/api/push/unsub') && req.method === 'POST') {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const b = await readBody(req);
+      if (p === '/api/push/unsub') { push.unsubscribe(String(b.endpoint || '')); return send(res, 200, { ok: true }); }
+      return push.subscribe(b) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'ما قدرنا نفعّل التنبيه' });
+    }
+    if (p === '/sw.js') return send(res, 200, fs.readFileSync(path.join(PUB, 'sw.js')), 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
+    // ---- روابط المشاركة ----
+    if (/^\/v\/[\w-]{11}$/.test(p)) {
+      const v = db.videos[p.slice(3)];
+      if (v && portal.verified(v)) return sharePage(req, res, { title: cleanTitle(v.title), desc: `${v.channelTitle} · مقطع من سيرفر ميستري تاون`, image: v.thumb, path: p });
+    }
+    if (/^\/k\/[0-9a-f-]{36}$/.test(p)) {
+      const v = (db.kickVods || {})[p.slice(3)];
+      if (v && v.status === 'saved' && !v.hidden) return sharePage(req, res, { title: v.title, desc: `بث ${v.name} على كيك · محفوظ في أرشيف البلدة الغامضة`, image: `/vod/${v.uuid}.jpg`, path: p });
+    }
     // ---- أرشيف بثوث كيك ----
     if (p.startsWith('/vod/') && (req.method === 'GET' || req.method === 'HEAD')) return kick.serve(req, res, p.slice(5), SEC);
     if (p === '/api/kickvods' && req.method === 'GET') return send(res, 200, kick.list(), undefined, { 'Cache-Control': 'public, max-age=60' });
@@ -860,7 +895,8 @@ const server = http.createServer(async (req, res) => {
         save(); bust(); return send(res, 200, { ok: true, factions: db.factions });
       }
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
-      if (route === 'kick-status') return send(res, 200, kick.status());
+      if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
+      if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'kick-run' && req.method === 'POST') { kick.tick(); return send(res, 200, { ok: true }); }
       if (route === 'kick-remove' && req.method === 'POST') return send(res, kick.remove(String(body.uuid || '')) ? 200 : 404, { ok: true });
       if (route === 'backfill-restart' && req.method === 'POST') { db.state.backfill = null; db.state.backfillDone = false; save(); return send(res, 200, { ok: true }); }
@@ -869,7 +905,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {

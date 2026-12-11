@@ -498,6 +498,11 @@ module.exports = function portal(ctx) {
       if (p === '/api/streamers') return ok(cached('sts', 120e3, streamers));
       if (/^\/api\/streamer\/UC[\w-]{22}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('st' + id, 120e3, () => streamer(id))); }
       if (p === '/api/timeline') return ok(cached('tl', 300e3, timeline), 300);
+      if (p === '/api/reels') {
+        const all = cached('reels', 120e3, () => V().filter(v => v.duration > 0 && v.duration <= 90).sort(byNew).map(pv));
+        const off = Math.max(0, Math.min(5000, parseInt(Q.offset) || 0));
+        return send(res, 200, { total: all.length, items: all.slice(off, off + 12) }, undefined, { 'Cache-Control': 'public, max-age=60' });
+      }
       if (p === '/api/kick') return send(res, 200, db.settings.kick.map(n => ({ name: n, slug: n.toLowerCase() })));
       if (p === '/api/ticker') return ok(cached('tk', 30e3, ticker), 30);
     }

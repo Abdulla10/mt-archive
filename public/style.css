@@ -376,3 +376,35 @@ a.chip:hover{color:var(--ink);border-color:rgba(255,120,40,.35)}
 .tk-in>*{display:block;width:100%;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tk-in.tk-on{animation:tkin .45s var(--ease)}
 @keyframes tkin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ريلز */
+body.reels-on .foot{display:none}
+body.reels-on .ticker{display:none}
+.reels{position:relative;height:calc(100dvh - 58px);overflow-y:auto;scroll-snap-type:y mandatory;background:#000;scrollbar-width:none}
+.reels::-webkit-scrollbar{display:none}
+@media(max-width:760px){.reels{height:calc(100dvh - 58px - 72px - env(safe-area-inset-bottom))}}
+.reel{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center;background:#000}
+.rv{position:absolute;inset:0;display:grid;place-items:center}
+.rv img{width:100%;height:100%;object-fit:contain;filter:brightness(.7)}
+.rv iframe{width:100%;height:100%;border:0}
+.rinfo{position:absolute;inset:auto 0 0 0;padding:60px 16px 18px 70px;background:linear-gradient(transparent,rgba(0,0,0,.85));pointer-events:none}
+.rinfo h3{font-size:15px;line-height:1.5}
+.rinfo p{margin:4px 0 0;color:#cfc6be;font-size:12.5px}
+.rshare{position:absolute;left:14px;bottom:22px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);display:grid;place-items:center;color:#fff;z-index:2}
+.mute{position:sticky;top:12px;z-index:5;margin:12px auto -48px;display:block;height:36px;padding:0 14px;border-radius:99px;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);color:#fff;font:600 13px "IBM Plex Sans Arabic",sans-serif}
+/* مشاركة */
+.sharebtn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;margin-top:10px;border-radius:99px;background:var(--or);color:#fff;font:700 13.5px "Alexandria",sans-serif}
+.sharebtn svg{width:17px;height:17px}
+.sharebtn[hidden]{display:none}
+/* التنبيه */
+.bellrow{display:flex;justify-content:center;margin-top:22px}
+.bell{display:inline-flex;align-items:center;gap:9px;height:46px;padding:0 20px;border-radius:99px;background:linear-gradient(135deg,var(--or),var(--or2));color:#fff;font:700 14px "Alexandria",sans-serif;box-shadow:0 10px 30px -10px rgba(255,85,0,.7)}
+.bell.on{background:var(--s2);color:var(--ok);box-shadow:none;border:1px solid rgba(47,191,113,.4)}
+.bell svg{width:19px;height:19px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:#1f1915;border:1px solid var(--line);padding:10px 18px;border-radius:99px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast[hidden],.sheet[hidden]{display:none}
+.sheet{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:grid;align-items:end;justify-items:center}
+.sheet-box{width:min(480px,100%);background:var(--s1);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.sheet-box h3{font-size:17px}
+.steps{margin:0;padding-inline-start:20px;display:grid;gap:8px;font-size:14.5px}
+@media(max-width:760px){.tabs a span{font-size:10px}}
