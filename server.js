@@ -686,10 +686,8 @@ function readBody(req) {
 const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
 const push = require('./push.js')({ db, save, log });
-const xpost = require('./x.js')({ db, save, log, topClipToday: () => portal.topToday() });
 const kick = require('./kick.js')({ db, save, log, DATA_DIR, onLive: k => {
   push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
-  xpost.onLive(k);
 } });
 
 // صفحة المشاركة: نحط صورة المقطع وعنوانه في الرابط عشان يطلع حلو في واتساب وإكس
@@ -900,9 +898,6 @@ const server = http.createServer(async (req, res) => {
       }
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
-      if (route === 'x-status') return send(res, 200, xpost.status());
-      if (route === 'x-save' && req.method === 'POST') { const e = xpost.setKeys(body); return e ? send(res, 400, { error: e }) : send(res, 200, xpost.status()); }
-      if (route === 'x-test' && req.method === 'POST') { const r = await xpost.post('🔔 تجربة: النشر التلقائي من موقع البلدة الغامضة شغّال ✅ #ميستري_تاون', { force: true }); return send(res, r.ok ? 200 : 400, r.ok ? r : { error: r.error }); }
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'kick-run' && req.method === 'POST') { kick.tick(); return send(res, 200, { ok: true }); }
       if (route === 'kick-remove' && req.method === 'POST') return send(res, kick.remove(String(body.uuid || '')) ? 200 : 404, { ok: true });
