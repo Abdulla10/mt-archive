@@ -907,7 +907,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {

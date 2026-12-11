@@ -65,6 +65,7 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/versus" data-go>${I.vs}المواجهات</a>
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
   <a href="/kick" data-go>${I.live}أرشيف كيك</a>
+  <a href="/multi" data-go>📺 شاشة متعددة</a>
 </nav>`;
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
 const trendHtml = rows => rows.length ? `<div class="trend">${rows.map((r, i) => `<a href="/wiki/${esc(r.id)}" data-go><b>${nf.format(i + 1)}. ${esc(r.name)}</b><span class="tn">${nf.format(r.cur)}</span>${arrow(r.delta)}</a>`).join('')}</div>` : '<p class="hint">ما في حركة هالأسبوع للحين</p>';
@@ -252,7 +253,7 @@ async function pageLive() {
   const [d, kick] = await Promise.all([get('live'), get('kick').catch(() => [])]);
   $('liveDot').hidden = !d.now.length;
   view.innerHTML = `<div class="wrap">
-    <div class="bellrow">${bellHtml()}</div>
+    <div class="bellrow">${bellHtml()}<a class="btn ghost mbtn" href="/multi" data-go>📺 شاشة متعددة</a></div>
     <section class="sec">${head('يبثون الحين في ميستري تاون', d.at ? 'آخر تحديث ' + ago(d.at) + ' — يتحدث كل ساعة' : '')}
       ${d.now.length ? `<div class="livehero">${d.now.map(v => card(v, { live: true })).join('')}</div>`
         : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
@@ -524,6 +525,60 @@ async function pageReels() {
   await more();
 }
 
+// ---------- شاشة متعددة ----------
+async function pageMulti() {
+  const list = await get('kick');
+  const q = (new URLSearchParams(location.search).get('s') || '').split(',').filter(x => list.some(k => k.slug === x));
+  let sel = q.length ? q.slice(0, 4) : list.filter(k => k.live).slice(0, 2).map(k => k.slug);
+  if (!sel.length) sel = list.slice(0, 2).map(k => k.slug);
+  let audio = sel[0];
+  view.innerHTML = `<div class="wrap multi"><section class="sec">
+    <span class="kicker">شاشة متعددة</span>${head('شوف أكثر من بث مع بعض', 'اختار لين ٤ ستريمرز. 🔴 يعني يبث الحين. اضغط 🔊 على البث اللي تبي تسمع صوته')}
+    <div class="mpick" id="mpick"></div>
+    <div class="mgrid" id="mgrid"></div>
+  </section></div>`;
+  const name = slug => (list.find(k => k.slug === slug) || {}).name || slug;
+  function picks() {
+    $('mpick').innerHTML = list.map(k => `<button class="mchip ${sel.includes(k.slug) ? 'on' : ''}" data-mpick="${esc(k.slug)}">${k.live ? '🔴 ' : ''}${esc(k.name)}${k.live && k.viewers ? ` <small>${nc.format(k.viewers)}</small>` : ''}</button>`).join('');
+  }
+  function frame(slug) { return `https://player.kick.com/${slug}?autoplay=true&muted=${slug === audio ? 'false' : 'true'}`; }
+  function grid() {
+    const g = $('mgrid'); g.dataset.n = sel.length;
+    // نحافظ على البثوث الشغّالة وما نعيد تحميلها إلا اللي تغيّر صوته
+    const have = new Map([...g.children].map(t => [t.dataset.slug, t]));
+    for (const [slug, t] of have) if (!sel.includes(slug)) t.remove();
+    sel.forEach((slug, i) => {
+      let t = have.get(slug);
+      if (!t) {
+        t = document.createElement('div'); t.className = 'mtile'; t.dataset.slug = slug;
+        t.innerHTML = `<iframe allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="بث ${esc(name(slug))}"></iframe>
+          <div class="mbar"><b>${esc(name(slug))}</b><button data-maudio="${esc(slug)}"></button><button data-mclose="${esc(slug)}" aria-label="شيل">✕</button></div>`;
+        g.append(t);
+      }
+      const want = frame(slug), ifr = t.querySelector('iframe');
+      if (ifr.dataset.src !== want) { ifr.src = want; ifr.dataset.src = want; }
+      t.querySelector('[data-maudio]').textContent = slug === audio ? '🔊' : '🔇';
+      t.classList.toggle('loud', slug === audio);
+      t.style.order = i;
+    });
+    if (!sel.length) g.innerHTML = '<div class="empty">اختار ستريمر من فوق</div>';
+    history.replaceState(null, '', '/multi' + (sel.length ? '?s=' + sel.join(',') : ''));
+  }
+  $('mpick').onclick = e => {
+    const b = e.target.closest('[data-mpick]'); if (!b) return;
+    const s = b.dataset.mpick;
+    if (sel.includes(s)) { sel = sel.filter(x => x !== s); if (audio === s) audio = sel[0]; }
+    else { if (sel.length >= 4) return toast('أكثر شي ٤ بثوث مع بعض'); sel.push(s); if (!audio) audio = s; }
+    if ($('mgrid').querySelector('.empty')) $('mgrid').innerHTML = '';
+    picks(); grid();
+  };
+  $('mgrid').onclick = e => {
+    const a = e.target.closest('[data-maudio]'); if (a) { audio = a.dataset.maudio; return grid(); }
+    const c = e.target.closest('[data-mclose]'); if (c) { sel = sel.filter(x => x !== c.dataset.mclose); if (audio === c.dataset.mclose) audio = sel[0]; picks(); grid(); }
+  };
+  picks(); grid();
+}
+
 // ---------- المشغّل ----------
 function play(id) {
   const v = store.get(id); if (!v || !/^[\w-]{11}$/.test(id)) return;
@@ -550,6 +605,7 @@ const routes = [
   [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b); }],
+  [/^\/multi$/, 'live', pageMulti, 'شاشة متعددة — البلدة الغامضة'],
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],

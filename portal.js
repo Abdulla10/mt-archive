@@ -503,7 +503,11 @@ module.exports = function portal(ctx) {
         const off = Math.max(0, Math.min(5000, parseInt(Q.offset) || 0));
         return send(res, 200, { total: all.length, items: all.slice(off, off + 12) }, undefined, { 'Cache-Control': 'public, max-age=60' });
       }
-      if (p === '/api/kick') return send(res, 200, db.settings.kick.map(n => ({ name: n, slug: n.toLowerCase() })));
+      if (p === '/api/kick') {
+        const lv = Object.fromEntries((db.kickLive?.items || []).map(k => [k.slug, k]));
+        return send(res, 200, db.settings.kick.map(n => { const slug = n.toLowerCase(), l = lv[slug]; return { name: n, slug, live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
+          .sort((a, b) => b.live - a.live || b.viewers - a.viewers), undefined, { 'Cache-Control': 'public, max-age=60' });
+      }
       if (p === '/api/ticker') return ok(cached('tk', 30e3, ticker), 30);
     }
     if (req.method === 'POST' && p.startsWith('/api/quiz/')) {
