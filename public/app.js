@@ -259,7 +259,7 @@ async function pageLive() {
     </section>
     ${kick.length ? `<section class="sec">${head('ستريمرز ميستري على كيك', 'شاهد بثهم داخل الموقع', ['/kick', 'أرشيف كيك'])}<div class="kgrid">${kick.map(kickCard).join('')}</div></section>` : ''}
     <section class="sec">${head('آخر البثوث الكاملة', 'بثوث ميستري خلال آخر أسبوعين')}<div class="grid">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div></section>
-    <section class="sec">${head('قنوات البث', 'قنوات رفعت بثوث كاملة عنوانها يذكر ميستري')}<div class="streamers">${d.streamers.map(c => `<div class="st"><span class="av">${c.avatar ? `<img src="${esc(c.avatar)}" alt="" loading="lazy">` : esc([...c.title.trim()][0] || '؟')}</span><div><b>${esc(c.title)}</b><small>${nf.format(c.streams)} بث · ${ago(c.last)}</small></div></div>`).join('') || '<div class="empty">ما في للحين</div>'}</div></section>
+
   </div>`;
 }
 
