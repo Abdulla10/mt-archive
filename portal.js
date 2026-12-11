@@ -12,7 +12,7 @@ module.exports = function portal(ctx) {
   db.boardAll ??= {};   // name -> {pts, plays}
   db.settings.approved ??= [];
   // ستريمرز ميستري على كيك (القائمة من صاحب الموقع، تنعدل من اللوحة)
-  db.settings.kick ??= ['xEiD', 'D7MX', 'Fahad', 'AbuSwe7l', 'Firas', 'tmnaa', 'IAbdullahh', 'SXB'];
+  db.settings.kick ??= ['xEiD', 'D7MX', 'Fahad', 'AbuSwe7l', 'Firas', 'tmnaa', 'SXB'];
 
   const RESPECT = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i; // ريسبكت + فواز جنازة: ما نبيهم
   const AR = /[؀-ۿ]{2,}/;
@@ -48,6 +48,7 @@ module.exports = function portal(ctx) {
     // صارم: ما نعرض إلا المقطع اللي عنوانه نفسه يقول إنه من ميستري تاون، وما يذكر سيرفر ريسبكت
     const t = v.title || '';
     if (RESPECT.test(t)) return false;
+    if ((v.publishedAt || '') < '2024-01-01') return false; // السنين القديمة مشالة
     return strongIn(t) || /mystery\s*town|mysterytown/i.test(t);
   }
   let vCache = null, vAt = 0;

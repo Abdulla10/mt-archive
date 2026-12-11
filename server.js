@@ -52,12 +52,13 @@ db.hall ??= [];
 db.live ??= { at: null, items: [] };
 db.events ??= [];
 db.characters ??= DEFAULT_CHARS;
-db.characters = db.characters.filter(c => !/فواز|جناز/.test(c.name)); // طلب صاحب الموقع: فواز جنازة ما يطلع
+db.characters = db.characters.filter(c => !/فواز|جناز|ماثيو|كافح|سايكو|ليون/.test(c.name)); // فواز جنازة (طلب صاحب الموقع) + شخصيات سيرفر ريسبكت مو ميستري
 // ستريمرز ميستري الكبار: قنواتهم فيها محتوى ثاني، فناخذ منها بس مقاطع القراند (حتى لو العنوان ما يذكر ميستري)
 db.settings.gtaHandles ??= [];
 db.settings.gtaSeeded ??= [];
 // ما نعتمد على قنوات الستريمرز بدون اسم ميستري في العنوان (طلب صاحب الموقع: حقيقي ١٠٠٪ بس)
 db.settings.gtaHandles = []; db.settings.gtaChannels = [];
+if (db.settings.kick) db.settings.kick = db.settings.kick.filter(n => n.toLowerCase() !== 'iabdullahh');
 db.settings.channels = (db.settings.channels || []).filter(c => !c.gta);
 if (!db.state.forefill) db.state.backfillDone = false; // نبدأ نجمع من ٢٠١٩ للأمام
 db.likes ??= {};
@@ -289,7 +290,8 @@ async function backfill() {
   const terms = db.settings.terms.slice(0, 3);
   let bf = db.state.backfill || { end: new Date().toISOString(), term: 0, token: '' };
   // مؤشر ثاني يبدأ من أول السيرفر (يوليو ٢٠١٩) ويمشي للأمام، عشان السنين القديمة تتعبى بسرعة
-  let ff = db.state.forefill || { start: '2019-07-01T00:00:00Z', term: 0, token: '' };
+  let ff = db.state.forefill || { start: '2024-01-01T00:00:00Z', term: 0, token: '' };
+  if (ff.start < '2024-01-01') ff = { start: '2024-01-01T00:00:00Z', term: 0, token: '' }; // السنين قبل ٢٠٢٤ ما نبيها
   let added = 0, turn = 0;
   while (quotaLeft() > 2500) { // نخلي حصة لجمع الجديد والبث المباشر
     if (new Date(ff.start) >= new Date(bf.end)) { db.state.backfillDone = true; log('خلص جمع المقاطع القديمة كلها من ٢٠١٩ لين اليوم'); break; }
