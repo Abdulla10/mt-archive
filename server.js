@@ -687,6 +687,7 @@ const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
 const push = require('./push.js')({ db, save, log });
 const clips = require('./clips.js')({ db, save, log, DATA_DIR });
+const stats = require('./stats.js')({ db, save });
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onLive: k => {
   push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
@@ -714,6 +715,10 @@ const server = http.createServer(async (req, res) => {
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
     const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
+    if (p === '/api/hit' && req.method === 'POST') {
+      if (req.headers['x-mt'] === '1') { try { stats.hit(req, ip, await readBody(req)); } catch {} }
+      res.writeHead(204, SEC); return res.end();
+    }
     // ---- الإشعارات ----
     if (p === '/api/push/key' && req.method === 'GET') return send(res, 200, { key: push.publicKey });
     if ((p === '/api/push/sub' || p === '/api/push/unsub') && req.method === 'POST') {
@@ -931,6 +936,7 @@ const server = http.createServer(async (req, res) => {
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
+      if (route === 'stats') return send(res, 200, stats.report());
       if (route === 'kclip-status') return send(res, 200, kclips.status());
       if (route === 'kclip-run' && req.method === 'POST') { kclips.tick(); return send(res, 200, { ok: true }); }
       if (route === 'kclip-remove' && req.method === 'POST') return send(res, kclips.remove(String(body.id || '')) ? 200 : 404, { ok: true });

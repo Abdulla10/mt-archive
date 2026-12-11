@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000);
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000);
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -282,6 +282,33 @@ const CS = { queued: 'بالانتظار', working: 'تنقص الحين…', re
 async function loadClips() {
   let l; try { l = await api('clips'); } catch { return; }
   $('clipList').innerHTML = l.map(c => `<li><span><a href="/c/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a><span class="smp">من بث ${esc(c.name)} · ${nf.format(c.dur)} ثانية · ${CS[c.status] || c.status} · ${nf.format(c.views)} مشاهدة${c.error ? ' · ' + esc(c.error) : ''}</span></span><button class="mini" data-cldel="${esc(c.id)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما أحد قص لقطة</li>';
+}
+const PG = { home: 'الرئيسية', wiki: 'الموسوعة', quiz: 'التحدّي', reels: 'ريلز', r: 'ريلز (رابط كلب)', live: 'مباشر', news: 'الأخبار', kick: 'أرشيف كيك', multi: 'شاشة متعددة', clips: 'لقطات الجمهور', c: 'لقطة (رابط)', k: 'بث محفوظ (رابط)', v: 'مقطع (رابط)', versus: 'المواجهات', timeline: 'الخط الزمني', other: 'صفحات ثانية' };
+const RF = { direct: 'دخلوا مباشرة أو من واتساب', x: 'إكس', google: 'قوقل', search: 'محركات بحث ثانية', whatsapp: 'واتساب', snapchat: 'سناب', tiktok: 'تيك توك', instagram: 'انستقرام', youtube: 'يوتيوب', kick: 'كيك', discord: 'دسكورد', old: 'الرابط القديم' };
+const DV = { mobile: 'جوال 📱', desktop: 'كمبيوتر 💻' };
+const AR_D = s => new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(s + 'T00:00:00Z'));
+function bars(obj, names) {
+  const e = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, 8), tot = e.reduce((a, x) => a + x[1], 0) || 1;
+  return e.map(([k, v]) => `<li><span>${esc(names[k] || k)}</span><b>${nf.format(v)} <small class="smp">(${Math.round(v / tot * 100)}٪)</small></b><em><s style="width:${Math.max(2, v / e[0][1] * 100)}%"></s></em></li>`).join('') || '<li class="sub">للحين ما في بيانات</li>';
+}
+async function loadStats() {
+  let r; try { r = await api('stats'); } catch { return; }
+  $('vsSince').textContent = 'من ' + AR_D(r.all.since);
+  $('vsCards').innerHTML = [
+    ['live', r.online, 'بالموقع الحين'], ['', r.today.uniq, 'زوار اليوم'], ['', r.today.views, 'صفحات انفتحت اليوم'],
+    ['', r.week.uniq, 'زوار آخر ٧ أيام'], ['', r.month.uniq, 'زوار آخر ٣٠ يوم'], ['', r.all.views, 'كل الصفحات اللي انفتحت'],
+  ].map(([c, n, l]) => `<div class="${c}"><b>${nf.format(n)}</b><span>${l}</span></div>`).join('');
+  const mx = Math.max(1, ...r.chart.map(d => d.uniq));
+  $('vsChart').innerHTML = r.chart.map((d, i) => `<i class="${i === r.chart.length - 1 ? 't' : ''}" style="height:${d.uniq / mx * 100}%" title="${AR_D(d.date)}: ${nf.format(d.uniq)} زائر · ${nf.format(d.views)} صفحة"></i>`).join('');
+  $('vsChart').insertAdjacentHTML('afterend', '');
+  let x = $('vsChartX'); if (!x) { $('vsChart').insertAdjacentHTML('afterend', '<div class="vscx" id="vsChartX"></div>'); x = $('vsChartX'); }
+  x.innerHTML = `<span>${AR_D(r.chart[0].date)}</span><span>اليوم · أعلى يوم ${nf.format(mx)} زائر</span>`;
+  $('vsPages').innerHTML = bars(r.pages, PG);
+  $('vsRefs').innerHTML = bars(r.refs, RF);
+  $('vsDev').innerHTML = bars(r.dev, DV);
+  const hr = Object.entries(r.hours || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const hn = h => { h = +h; const t = h % 12 || 12; return `${t} ${h < 12 ? 'الصبح' : h < 17 ? 'الظهر' : h < 19 ? 'العصر' : 'الليل'}`; };
+  $('vsHour').innerHTML = hr.map(([h, v]) => `<li><span>الساعة ${hn(h)}</span><b>${nf.format(v)} صفحة</b></li>`).join('') || '<li class="sub">للحين ما في بيانات</li>';
 }
 const KCS = { queued: 'بالانتظار', ready: 'جاهز ✓', failed: 'فشل' };
 async function loadKc() {

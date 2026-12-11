@@ -724,8 +724,13 @@ async function render() {
   if (r[3]) document.title = r[3];
   document.body.classList.remove('reels-on');
   loading();
+  hit({ p, ref: firstHit ? document.referrer : '' }); firstHit = false;
   try { await r[2](...(p.match(r[0]) || []).slice(1)); } catch (e) { fail(e); }
 }
+// إحصائيات الزوار (لصاحب الموقع بس)
+let firstHit = true;
+function hit(b) { try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT': '1' }, body: JSON.stringify(b), keepalive: true }).catch(() => {}); } catch {} }
+setInterval(() => { if (document.visibilityState === 'visible') hit({ ping: 1 }); }, 60e3);
 document.addEventListener('click', e => {
   const pl = e.target.closest('[data-play]'); if (pl) { e.preventDefault(); return play(pl.dataset.play); }
   if (e.target.closest('[data-bell]')) { e.preventDefault(); return toggleBell(); }
