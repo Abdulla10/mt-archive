@@ -45,7 +45,19 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR }) {
       catch (e) { state.lastError = `${name}: ${e.message}`; log(`كيك ${name}: ${e.message}`); continue; }
       for (const s of Array.isArray(list) ? list : []) {
         const uuid = s.video?.uuid;
-        if (!uuid || !/^[0-9a-f-]{36}$/.test(uuid) || db.kickVods[uuid]) continue;
+        if (!uuid || !/^[0-9a-f-]{36}$/.test(uuid)) continue;
+        const live = s.is_live || !s.duration; // البث للحين شغّال: ننتظر لين يخلص عشان ننحفظه كامل
+        const ex = db.kickVods[uuid];
+        if (ex) {
+          // بث انحفظ وهو للحين شغّال (ناقص): نعيد حفظه كامل بعد ما خلص
+          if (!live && !ex.duration && (ex.status === 'saved' || ex.status === 'failed')) {
+            for (const ext of ['mp4', 'jpg']) fs.rmSync(path.join(DIR, uuid + '.' + ext), { force: true });
+            Object.assign(ex, { duration: Math.round(s.duration / 1000), kickViews: s.views || 0, status: 'queued', size: 0, tries: 0 });
+            log(`كيك: بث «${ex.title}» انحفظ ناقص، بنعيد حفظه كامل`);
+          }
+          continue;
+        }
+        if (live) continue;
         if (!MT.test(s.session_title || '') || /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i.test(s.session_title || '')) continue; // بس بثوث ميستري، بدون ريسبكت
         db.kickVods[uuid] = {
           uuid, slug, name, title: String(s.session_title || '').slice(0, 200),
