@@ -90,6 +90,7 @@ async function pageHome() {
     <span class="kicker">أرشيف معجبين</span>
     <h1>كل شي عن <em>ميستري تاون</em></h1>
     <p>موسوعة، تحدّي، بث مباشر، وأخبار — من مقاطع ميستري بس.</p>
+    <a class="offnote" href="https://mtrp.gg" target="_blank" rel="noopener">موقع غير رسمي · الموقع الرسمي: <b>mtrp.gg</b></a>
   </div></section>
   <div class="wrap">
     <div class="statbar">
