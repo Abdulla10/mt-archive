@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => {} }) {
+module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => {}, onStream = () => {} }) {
   const DIR = path.join(DATA_DIR, 'vods');
   fs.mkdirSync(DIR, { recursive: true });
   db.kickVods ??= {};
@@ -59,6 +59,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
       try { list = await getJSON(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}/videos`); }
       catch (e) { state.lastError = `${name}: ${e.message}`; log(`كيك ${name}: ${e.message}`); continue; }
       for (const s of Array.isArray(list) ? list : []) {
+        onStream(s.id, s.session_title);
         const uuid = s.video?.uuid;
         if (!uuid || !/^[0-9a-f-]{36}$/.test(uuid)) continue;
         const live = s.is_live || !s.duration; // البث للحين شغّال: ننتظر لين يخلص عشان ننحفظه كامل
@@ -179,6 +180,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
       try {
         const c = await getJSON(`https://kick.com/api/v2/channels/${encodeURIComponent(name.toLowerCase())}`);
         const ls = c.livestream;
+        if (ls) onStream(ls.id, ls.session_title);
         if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || ''))
           items.push({ name, slug: name.toLowerCase(), title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null });
       } catch {}

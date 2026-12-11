@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000);
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000);
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -283,9 +283,18 @@ async function loadClips() {
   let l; try { l = await api('clips'); } catch { return; }
   $('clipList').innerHTML = l.map(c => `<li><span><a href="/c/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a><span class="smp">من بث ${esc(c.name)} · ${nf.format(c.dur)} ثانية · ${CS[c.status] || c.status} · ${nf.format(c.views)} مشاهدة${c.error ? ' · ' + esc(c.error) : ''}</span></span><button class="mini" data-cldel="${esc(c.id)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما أحد قص لقطة</li>';
 }
+const KCS = { queued: 'بالانتظار', ready: 'جاهز ✓', failed: 'فشل' };
+async function loadKc() {
+  let k; try { k = await api('kclip-status'); } catch { return; }
+  $('kcStat').textContent = `في الريلز: ${nf.format(k.ready)} كلب · بالانتظار: ${nf.format(k.queued)} · المساحة: ${k.usedGB} جيجا` + (k.running ? ' · يسحب الحين…' : '') + (k.lastError ? ` · آخر مشكلة: ${k.lastError}` : '');
+  $('kcList').innerHTML = k.items.map(c => `<li><span>${c.status === 'ready' ? `<a href="/r/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a>` : esc(c.title)}<span class="smp">بث ${esc(c.name)} · ${nf.format(c.duration)} ثانية · ${KCS[c.status] || c.status}${c.error ? ' · ' + esc(c.error) : ''}</span></span><button class="mini" data-kcdel="${esc(c.id)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما انسحب ولا كلب</li>';
+}
+$('kcRun').onclick = async () => { try { await api('kclip-run', {}); toast('بدأ سحب الكلبات من كيك'); setTimeout(loadKc, 5000); } catch (err) { toast(err.message); } };
 $('pushTest').onclick = async () => { try { const r = await api('push-test', {}); toast(`انرسل لـ ${r.sent} جهاز`); } catch (err) { toast(err.message); } };
 $('kickRun').onclick = async () => { try { await api('kick-run', {}); toast('بدأ التشييك على كيك'); setTimeout(loadKick, 4000); } catch (err) { toast(err.message); } };
 document.addEventListener('click', async e => {
+  const kd = e.target.closest('[data-kcdel]');
+  if (kd) { if (!confirm('تحذف هذا الكلب من الريلز؟')) return; try { await api('kclip-remove', { id: kd.dataset.kcdel }); toast('انحذف'); loadKc(); } catch (err) { toast(err.message); } return; }
   const cd = e.target.closest('[data-cldel]');
   if (cd) { if (!confirm('تحذف هذي اللقطة؟')) return; try { await api('clip-remove', { id: cd.dataset.cldel }); toast('انحذفت'); loadClips(); } catch (err) { toast(err.message); } return; }
   const b = e.target.closest('[data-kdel]'); if (!b) return;

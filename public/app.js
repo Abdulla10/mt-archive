@@ -494,39 +494,42 @@ async function toggleBell() {
 
 // ---------- ريلز ----------
 let reelsMuted = true;
-async function pageReels() {
+async function pageReels(first = '') {
   document.body.classList.add('reels-on');
-  view.innerHTML = `<div class="reels" id="reels"><button class="mute" id="mute">🔇 اضغط للصوت</button></div>`;
+  view.innerHTML = `<div class="reels" id="reels"><button class="mute" id="mute">${reelsMuted ? '🔇 اضغط للصوت' : '🔊 الصوت شغّال'}</button></div>`;
   const box = $('reels');
   let off = 0, total = Infinity, loading = false;
   const io = new IntersectionObserver(es => es.forEach(e => {
     const sl = e.target;
     if (e.isIntersecting && e.intersectionRatio > .6) activate(sl); else deactivate(sl);
   }), { root: box, threshold: [0, .6, 1] });
-  function src(id) { return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&loop=1&playlist=${id}&rel=0&modestbranding=1&mute=${reelsMuted ? 1 : 0}`; }
   function activate(sl) {
     if (sl.dataset.on) return; sl.dataset.on = '1';
-    sl.querySelector('.rv').innerHTML = `<iframe src="${src(sl.dataset.id)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(sl.dataset.title)}"></iframe>`;
+    const id = sl.dataset.id;
+    sl.querySelector('.rv').innerHTML = `<video src="/kclip/${esc(id)}.mp4" poster="/kclip/${esc(id)}.jpg" playsinline autoplay loop preload="auto"${reelsMuted ? ' muted' : ''}></video>`;
+    const v = sl.querySelector('video'); v.muted = reelsMuted;
+    v.play().catch(() => { v.muted = true; reelsMuted = true; $('mute').textContent = '🔇 اضغط للصوت'; v.play().catch(() => {}); });
+    v.onclick = () => v.paused ? v.play() : v.pause();
     if (+sl.dataset.i >= off - 3) more();
   }
-  function deactivate(sl) { if (!sl.dataset.on) return; delete sl.dataset.on; sl.querySelector('.rv').innerHTML = `<img src="${esc(sl.dataset.thumb)}" alt="">`; }
+  function deactivate(sl) { if (!sl.dataset.on) return; delete sl.dataset.on; sl.querySelector('.rv').innerHTML = `<img src="/kclip/${esc(sl.dataset.id)}.jpg" alt="">`; }
   $('mute').onclick = () => {
     reelsMuted = !reelsMuted; $('mute').textContent = reelsMuted ? '🔇 اضغط للصوت' : '🔊 الصوت شغّال';
-    const cur = box.querySelector('.reel[data-on]'); if (cur) { delete cur.dataset.on; activate(cur); }
+    const v = box.querySelector('.reel[data-on] video'); if (v) { v.muted = reelsMuted; v.play().catch(() => {}); }
   };
   async function more() {
     if (loading || off >= total) return; loading = true;
     try {
-      const d = await get('reels?offset=' + off); total = d.total;
+      const d = await get('reels?offset=' + off + (first ? '&first=' + encodeURIComponent(first) : '')); total = d.total;
       for (const v of d.items) {
         const sl = document.createElement('section'); sl.className = 'reel';
-        Object.assign(sl.dataset, { id: v.id, title: v.title, thumb: thumbOk(v.thumb), i: off++ });
-        sl.innerHTML = `<div class="rv"><img src="${esc(thumbOk(v.thumb))}" alt=""></div>
-          <div class="rinfo"><h3>${esc(v.title)}</h3><p>${esc(v.channelTitle)} · ${nc.format(v.views)} مشاهدة · ${ago(v.publishedAt)}</p></div>
+        Object.assign(sl.dataset, { id: v.id, title: v.title, i: off++ });
+        sl.innerHTML = `<div class="rv"><img src="/kclip/${esc(v.id)}.jpg" alt=""></div>
+          <div class="rinfo"><h3>${esc(v.title)}</h3><p>بث ${esc(v.name)} على كيك${v.by ? ' · كلب ' + esc(v.by) : ''} · ${ago(v.created)} · الحقوق لصاحب البث</p></div>
           <button class="rshare" data-rshare aria-label="مشاركة"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
         box.append(sl); io.observe(sl);
       }
-      if (!d.items.length && off === 0) box.innerHTML = '<div class="empty" style="margin:20px">ما في مقاطع قصيرة للحين</div>';
+      if (!d.items.length && off === 0) box.innerHTML = '<div class="empty" style="margin:20px">الريلز تنسحب من كلبات كيك بروحها، أول ما ينسحب أول كلب بيطلع هني</div>';
     } finally { loading = false; }
   }
   await more();
@@ -703,6 +706,7 @@ const routes = [
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
   [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
+  [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b); }],
   [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
@@ -724,7 +728,7 @@ async function render() {
 document.addEventListener('click', e => {
   const pl = e.target.closest('[data-play]'); if (pl) { e.preventDefault(); return play(pl.dataset.play); }
   if (e.target.closest('[data-bell]')) { e.preventDefault(); return toggleBell(); }
-  const rs = e.target.closest('[data-rshare]'); if (rs) { const sl = rs.closest('.reel'); return share(sl.dataset.title, '/v/' + sl.dataset.id); }
+  const rs = e.target.closest('[data-rshare]'); if (rs) { const sl = rs.closest('.reel'); return share(sl.dataset.title, '/r/' + sl.dataset.id); }
   const vb = e.target.closest('[data-vod]'); if (vb) { e.preventDefault(); return playVod(vb); }
   const kb = e.target.closest('[data-kick]'); if (kb) { e.preventDefault(); return playKick(kb.dataset.kick, kb.dataset.kname); }
   const a = e.target.closest('a[data-go]');

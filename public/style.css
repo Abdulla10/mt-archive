@@ -388,6 +388,7 @@ body.reels-on .ticker{display:none}
 .rv{position:absolute;inset:0;display:grid;place-items:center}
 .rv img{width:100%;height:100%;object-fit:contain;filter:brightness(.7)}
 .rv iframe{width:100%;height:100%;border:0}
+.rv video{width:100%;height:100%;object-fit:contain;background:#000}
 .rinfo{position:absolute;inset:auto 0 0 0;padding:60px 16px 18px 70px;background:linear-gradient(transparent,rgba(0,0,0,.85));pointer-events:none}
 .rinfo h3{font-size:15px;line-height:1.5}
 .rinfo p{margin:4px 0 0;color:#cfc6be;font-size:12.5px}

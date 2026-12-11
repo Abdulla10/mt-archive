@@ -687,7 +687,8 @@ const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
 const push = require('./push.js')({ db, save, log });
 const clips = require('./clips.js')({ db, save, log, DATA_DIR });
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onLive: k => {
+const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onLive: k => {
   push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
 } });
 
@@ -734,6 +735,17 @@ const server = http.createServer(async (req, res) => {
     if (/^\/c\/\w{8}$/.test(p)) {
       const c = clips.get(p.slice(3));
       if (c && c.status === 'ready') return sharePage(req, res, { title: c.title, desc: `لقطة من بث ${c.name} على كيك · الحقوق لصاحب البث`, image: `/clipf/${c.id}.jpg`, path: p });
+    }
+    if (/^\/r\/[\w-]{6,64}$/.test(p)) {
+      const k = kclips.get(p.slice(3));
+      if (k) return sharePage(req, res, { title: k.title, desc: `كلب من بث ${k.name} على كيك · الحقوق لصاحب البث`, image: `/kclip/${k.id}.jpg`, path: p });
+      return serveFile(res, PUB, 'index.html');
+    }
+    // ---- الريلز (كلبات كيك) ----
+    if (p.startsWith('/kclip/') && (req.method === 'GET' || req.method === 'HEAD')) return kclips.serve(req, res, p.slice(7), SEC);
+    if (p === '/api/reels' && req.method === 'GET') {
+      const first = /^[\w-]{6,64}$/.test(Q.first || '') ? Q.first : '';
+      return send(res, 200, kclips.list(Math.max(0, Math.min(5000, parseInt(Q.offset) || 0)), first), undefined, { 'Cache-Control': first ? 'no-cache' : 'public, max-age=60' });
     }
     // ---- اللقطات ----
     if (p.startsWith('/clipf/') && (req.method === 'GET' || req.method === 'HEAD')) return clips.serve(req, res, p.slice(7), SEC);
@@ -919,6 +931,9 @@ const server = http.createServer(async (req, res) => {
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
+      if (route === 'kclip-status') return send(res, 200, kclips.status());
+      if (route === 'kclip-run' && req.method === 'POST') { kclips.tick(); return send(res, 200, { ok: true }); }
+      if (route === 'kclip-remove' && req.method === 'POST') return send(res, kclips.remove(String(body.id || '')) ? 200 : 404, { ok: true });
       if (route === 'clips') return send(res, 200, clips.admin());
       if (route === 'clip-remove' && req.method === 'POST') return send(res, clips.remove(String(body.id || '')) ? 200 : 404, { ok: true });
       if (route === 'kick-run' && req.method === 'POST') { kick.tick(); return send(res, 200, { ok: true }); }
