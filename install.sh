@@ -114,9 +114,12 @@ cat > /usr/local/bin/mt-info <<'EOF'
 #!/usr/bin/env bash
 cd /opt/mt-archive
 D=ghamida.my
-echo "الموقع:        https://$D"
-echo "لوحة التحكم:   https://$D/$(grep '^ADMIN_PATH=' .env | cut -d= -f2)/"
-echo "كلمة السر:     $(grep '^ADMIN_PASSWORD=' .env | cut -d= -f2)"
+echo "رابط الموقع:"
+echo "https://$D"
+echo "رابط لوحة التحكم:"
+echo "https://$D/$(grep '^ADMIN_PATH=' .env | cut -d= -f2)/"
+echo "كلمة السر (السطر اللي تحت):"
+echo "$(grep '^ADMIN_PASSWORD=' .env | cut -d= -f2)"
 grep -q '^YOUTUBE_API_KEY=.\+' .env && echo "مفتاح يوتيوب:  موجود ✔" || echo "مفتاح يوتيوب:  ناقص — شغّل الأمر mt-key"
 EOF
 chmod +x /usr/local/bin/mt-update /usr/local/bin/mt-key /usr/local/bin/mt-info
