@@ -2,7 +2,7 @@
 # تركيب أرشيف ميستري تاون — يضيف ملفاته بس، وما يلمس وناسة ولا Fixarvo
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-mt.la3bak.com}"
+DOMAIN="${DOMAIN:-ghamida.my}"
 DIR=/opt/mt-archive
 SITE="/etc/nginx/sites-available/$DOMAIN"
 LINK="/etc/nginx/sites-enabled/$DOMAIN"
@@ -113,7 +113,7 @@ EOF
 cat > /usr/local/bin/mt-info <<'EOF'
 #!/usr/bin/env bash
 cd /opt/mt-archive
-D=$(ls /etc/nginx/sites-enabled | grep -m1 '^mt\.' || echo mt.la3bak.com)
+D=ghamida.my
 echo "الموقع:        https://$D"
 echo "لوحة التحكم:   https://$D/$(grep '^ADMIN_PATH=' .env | cut -d= -f2)/"
 echo "كلمة السر:     $(grep '^ADMIN_PASSWORD=' .env | cut -d= -f2)"

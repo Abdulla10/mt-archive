@@ -697,7 +697,7 @@ const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 let indexTpl = null;
 function sharePage(req, res, info) {
   try { indexTpl ??= fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'); } catch { return serveFile(res, PUB, 'index.html'); }
-  const host = /^[\w.-]+(:\d+)?$/.test(req.headers.host || '') ? req.headers.host : 'mt.la3bak.com';
+  const host = /^[\w.-]+(:\d+)?$/.test(req.headers.host || '') ? req.headers.host : 'ghamida.my';
   const base = 'https://' + host;
   const img = info.image.startsWith('http') ? info.image : base + info.image;
   const tags = `<meta property="og:type" content="video.other"><meta property="og:site_name" content="البلدة الغامضة">
