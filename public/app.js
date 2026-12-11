@@ -64,7 +64,6 @@ function newsCard(n) {
 const exploreHtml = () => `<nav class="explore">
   <a href="/versus" data-go>${I.vs}المواجهات</a>
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
-  <a href="/streamers" data-go>${I.st}القنوات</a>
   <a href="/kick" data-go>${I.live}أرشيف كيك</a>
 </nav>`;
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
@@ -456,8 +455,6 @@ const routes = [
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],
-  [/^\/streamers$/, 'live', pageStreamers, 'قنوات ميستري تاون'],
-  [/^\/streamer\/(UC[\w-]{22})$/, 'live', pageStreamer],
 ];
 async function render() {
   const p = location.pathname.replace(/\/+$/, '') || '/';
