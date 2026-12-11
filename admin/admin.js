@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000);
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); loadX(); setInterval(loadKick, 30000);
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -285,6 +285,20 @@ document.addEventListener('click', async e => {
   if (!confirm('تحذف هذا البث من الموقع؟ ما بيرجع ينحفظ مرة ثانية.')) return;
   try { await api('kick-remove', { uuid: b.dataset.kdel }); toast('انحذف'); loadKick(); } catch (err) { toast(err.message); }
 });
+function xRender(x) {
+  $('xStat').textContent = (x.ready ? '✓ المفاتيح محطوطة' : '✗ المفاتيح للحين مو محطوطة') + ` · ${x.on ? 'النشر شغّال' : 'النشر مقفّل'} · تغريدات اليوم: ${nf.format(x.today)} من ${x.cap}` + (x.last && x.last[0] ? ` · آخر تغريدة: ${x.last[0].text.slice(0, 60)}…` : '');
+  $('xOn').checked = x.on; $('xLive').checked = x.live; $('xDaily').checked = x.daily;
+}
+async function loadX() { try { xRender(await api('x-status')); } catch {} }
+$('xForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const x = await api('x-save', { apiKey: $('xApiKey').value, apiSecret: $('xApiSecret').value, token: $('xToken').value, tokenSecret: $('xTokenSecret').value, on: $('xOn').checked, live: $('xLive').checked, daily: $('xDaily').checked });
+    ['xApiKey', 'xApiSecret', 'xToken', 'xTokenSecret'].forEach(i => { $(i).value = ''; });
+    xRender(x); msg($('xMsg'), 'انحفظ', true);
+  } catch (err) { msg($('xMsg'), err.message, false); }
+};
+$('xTest').onclick = async () => { try { await api('x-test', {}); toast('انشرت تغريدة التجربة في حسابك ✓'); loadX(); } catch (err) { toast('ما انشرت: ' + err.message); } };
 $('bioKey').onchange = () => { $('bioText').value = (P && P.bios[$('bioKey').value]) || ''; };
 $('bioForm').onsubmit = async e => {
   e.preventDefault();

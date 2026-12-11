@@ -90,6 +90,23 @@
     </section>
 
     <section class="panel">
+      <div class="ph"><h2>النشر التلقائي في إكس</h2><button class="btn outline sm" id="xTest" type="button">تغريدة تجربة</button></div>
+      <p class="sub" id="xStat">…</p>
+      <form id="xForm" class="stack">
+        <label class="field"><input id="xApiKey" type="password" autocomplete="off" placeholder="API Key" dir="ltr"></label>
+        <label class="field"><input id="xApiSecret" type="password" autocomplete="off" placeholder="API Key Secret" dir="ltr"></label>
+        <label class="field"><input id="xToken" type="password" autocomplete="off" placeholder="Access Token" dir="ltr"></label>
+        <label class="field"><input id="xTokenSecret" type="password" autocomplete="off" placeholder="Access Token Secret" dir="ltr"></label>
+        <p class="sub small">المفاتيح ما تنعرض مرة ثانية بعد الحفظ. اتركها فاضية إذا تبي تغيّر الخيارات بس.</p>
+        <label class="chk"><input type="checkbox" id="xOn"> تشغيل النشر التلقائي</label>
+        <label class="chk"><input type="checkbox" id="xLive"> تغريدة لما ستريمر يبدأ بث ميستري</label>
+        <label class="chk"><input type="checkbox" id="xDaily"> تغريدة يومية الساعة ٩ الليل: أكثر مقطع انشاف اليوم</label>
+        <button class="btn primary sm" type="submit">حفظ</button>
+        <p class="msg" id="xMsg"></p>
+      </form>
+    </section>
+
+    <section class="panel">
       <h2>نبذة الموسوعة</h2>
       <p class="sub">اختار شخصية أو عصابة واكتب نبذة عنها، تطلع في صفحتها في الموسوعة.</p>
       <form id="bioForm" class="stack">
