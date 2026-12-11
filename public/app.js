@@ -66,6 +66,7 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
   <a href="/kick" data-go>${I.live}أرشيف كيك</a>
   <a href="/multi" data-go>📺 شاشة متعددة</a>
+  <a href="/clips" data-go>✂️ لقطات الجمهور</a>
 </nav>`;
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
 const trendHtml = rows => rows.length ? `<div class="trend">${rows.map((r, i) => `<a href="/wiki/${esc(r.id)}" data-go><b>${nf.format(i + 1)}. ${esc(r.name)}</b><span class="tn">${nf.format(r.cur)}</span>${arrow(r.delta)}</a>`).join('')}</div>` : '<p class="hint">ما في حركة هالأسبوع للحين</p>';
@@ -406,27 +407,33 @@ const kickCard = k => `<div class="kcard"><span class="kav">${esc([...k.name][0]
 const vodCard = v => `<button class="card" data-vod="${esc(v.uuid)}" data-vname="${esc(v.name)}" data-vtitle="${esc(v.title)}" data-vdate="${esc(v.date)}" data-vslug="${esc(v.slug)}">
   <div class="thumb"><img src="/vod/${esc(v.uuid)}.jpg" alt="" loading="lazy"><span class="dur">${dur(v.duration)}</span><span class="badge kbadge">كيك</span></div>
   <h4>${esc(v.title)}</h4><div class="m">بث ${esc(v.name)} · ${date(v.date)}</div></button>`;
+const clipCard = c => `<a class="card" href="/c/${esc(c.id)}" data-go>
+  <div class="thumb"><img src="/clipf/${esc(c.id)}.jpg" alt="" loading="lazy"><span class="dur">${dur(c.dur)}</span><span class="badge kbadge cbadge">لقطة</span></div>
+  <h4>${esc(c.title)}</h4><div class="m">من بث ${esc(c.name)} · ${date(c.created)}</div></a>`;
 async function pageKick() {
-  const [list, vods] = await Promise.all([get('kick'), get('kickvods').catch(() => [])]);
+  const [list, vods, cl] = await Promise.all([get('kick'), get('kickvods').catch(() => []), get('clips').catch(() => [])]);
   const by = {};
   for (const v of vods) (by[v.name] ||= []).push(v);
   view.innerHTML = `<div class="wrap">
     <div class="bellrow">${bellHtml()}</div>
+    ${cl.length ? `<section class="sec"><span class="kicker">✂️ لقطات</span>${head('لقطات قصّها الجمهور', 'أحلى لحظات من بثوث ميستري المحفوظة', ['/clips', 'كل اللقطات'])}<div class="row">${cl.slice(0, 10).map(clipCard).join('')}</div></section>` : ''}
     <section class="sec"><span class="kicker">أرشيف كيك</span>${head('بثوث ميستري المحفوظة من كيك', 'بثوث ستريمرز ميستري محفوظة في الموقع للأبد، حتى لو انحذفت من كيك. كل بث مع اسم صاحبه')}
       ${vods.length ? `<div class="grid">${vods.slice(0, 24).map(vodCard).join('')}</div>` : '<div class="empty">الحفظ شغّال — أول ما يخلص حفظ أول بث بيطلع هني</div>'}</section>
     ${Object.keys(by).map(n => `<section class="sec">${head('بثوث ' + esc(n), nf.format(by[n].length) + ' بث محفوظ')}<div class="row">${by[n].map(vodCard).join('')}</div></section>`).join('')}
     <section class="sec">${head('ستريمرز ميستري على كيك', 'اضغط وتشوف بثه المباشر داخل الموقع')}<div class="kgrid">${list.map(kickCard).join('')}</div></section>
   </div>`;
 }
-function playVod(b) {
+function playVod(b, t = 0) {
   const id = b.dataset.vod; if (!/^[0-9a-f-]{36}$/.test(id)) return;
-  $('pFrame').innerHTML = `<video controls playsinline autoplay preload="metadata" poster="/vod/${id}.jpg" src="/vod/${id}.mp4" style="width:100%;height:100%;background:#000"></video>`;
+  $('pFrame').innerHTML = `<video id="pVid" controls playsinline autoplay preload="metadata" poster="/vod/${id}.jpg" src="/vod/${id}.mp4${t > 0 ? '#t=' + Math.floor(t) : ''}" style="width:100%;height:100%;background:#000"></video>`;
+  cutVod = { uuid: id, name: b.dataset.vname }; $('pCut').hidden = false;
   $('pTitle').textContent = b.dataset.vtitle; setShare(b.dataset.vtitle, '/k/' + id);
   $('pMeta').textContent = `بث ${b.dataset.vname} على كيك (kick.com/${b.dataset.vslug}) · ${date(b.dataset.vdate)} · الحقوق لصاحب البث`;
   $('player').hidden = false; document.body.style.overflow = 'hidden';
 }
 function playKick(slug, name) {
   if (!/^[\w-]{2,30}$/.test(slug)) return;
+  noCut();
   $('pFrame').innerHTML = `<iframe src="https://player.kick.com/${slug}?autoplay=true" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="بث ${esc(name)}"></iframe>`;
   $('pTitle').textContent = 'بث ' + name + ' على كيك'; setShare('', '');
   $('pMeta').textContent = 'إذا ما كان يبث الحين يطلع لك إنه مو مباشر';
@@ -582,12 +589,105 @@ async function pageMulti() {
 // ---------- المشغّل ----------
 function play(id) {
   const v = store.get(id); if (!v || !/^[\w-]{11}$/.test(id)) return;
+  noCut();
   $('pFrame').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`;
   $('pTitle').textContent = v.title; setShare(v.title, '/v/' + id);
   $('pMeta').textContent = [v.channelTitle, v.views ? nc.format(v.views) + ' مشاهدة' : '', v.publishedAt ? date(v.publishedAt) : ''].filter(Boolean).join(' · ');
   $('player').hidden = false; document.body.style.overflow = 'hidden';
 }
-function closePlayer() { $('player').hidden = true; $('pFrame').innerHTML = ''; document.body.style.overflow = ''; }
+function closePlayer() { $('player').hidden = true; $('pFrame').innerHTML = ''; document.body.style.overflow = ''; noCut(); }
+
+// ---------- قص لقطة ----------
+let cutVod = null, cut = { s: null, e: null }, cutPoll = null;
+function noCut() { cutVod = null; $('pCut').hidden = true; $('pCut').classList.remove('on'); $('cutBox').hidden = true; $('cutBox').innerHTML = ''; clearTimeout(cutPoll); }
+const vid = () => $('pVid');
+const tfmt = x => x == null ? '—' : dur(Math.floor(x)) || '0:00';
+$('pCut').onclick = () => {
+  const box = $('cutBox');
+  if (!box.hidden) { box.hidden = true; $('pCut').classList.remove('on'); return; }
+  const v = vid(); const now = v ? v.currentTime : 0;
+  cut = { s: now, e: now + 30 };
+  if (v && v.duration && cut.e > v.duration) cut.e = v.duration;
+  $('pCut').classList.add('on'); box.hidden = false; cutForm();
+};
+function cutForm() {
+  $('cutBox').innerHTML = `<p class="hint">شغّل البث، ولما توصل للحظة اللي تبيها اضغط «من هني». تقدر تعدّل بالثواني، وأطول لقطة دقيقة ونص.</p>
+    <div class="crow"><span class="lbl">البداية</span><span class="t" id="cS"></span><button class="cb" data-cadj="s,-5">−٥</button><button class="cb" data-cadj="s,-1">−١</button><button class="cb" data-cadj="s,1">+١</button><button class="cb" data-cadj="s,5">+٥</button><button class="cb set" data-cset="s">من هني</button></div>
+    <div class="crow"><span class="lbl">النهاية</span><span class="t" id="cE"></span><button class="cb" data-cadj="e,-5">−٥</button><button class="cb" data-cadj="e,-1">−١</button><button class="cb" data-cadj="e,1">+١</button><button class="cb" data-cadj="e,5">+٥</button><button class="cb set" data-cset="e">لين هني</button></div>
+    <div class="clen" id="cL"></div>
+    <input id="cT" maxlength="80" placeholder="عنوان اللقطة (اختياري)">
+    <div class="acts"><button class="btn ghost" data-cprev>▶️ جرّب اللقطة</button><button class="btn" data-cgo>✂️ قص اللقطة</button></div>`;
+  cutShow();
+}
+function cutShow() {
+  const v = vid(), max = v && v.duration ? v.duration : Infinity;
+  cut.s = Math.max(0, Math.min(cut.s, max)); cut.e = Math.max(0, Math.min(cut.e, max));
+  $('cS').textContent = tfmt(cut.s); $('cE').textContent = tfmt(cut.e);
+  const L = Math.round(cut.e - cut.s), ok = L >= 5 && L <= 90;
+  $('cL').className = 'clen' + (ok ? '' : ' bad');
+  $('cL').innerHTML = `طول اللقطة: <b>${L > 0 ? nf.format(L) + ' ثانية' : '—'}</b>${ok ? '' : L > 90 ? ' (أطول شي ٩٠ ثانية)' : ' (أقل شي ٥ ثواني)'}`;
+}
+let prevStop = null;
+$('cutBox').addEventListener('click', async e => {
+  const v = vid();
+  const adj = e.target.closest('[data-cadj]');
+  if (adj) { const [k, d] = adj.dataset.cadj.split(','); cut[k] += +d; return cutShow(); }
+  const set = e.target.closest('[data-cset]');
+  if (set && v) { cut[set.dataset.cset] = v.currentTime; if (set.dataset.cset === 's' && cut.e <= cut.s) cut.e = cut.s + 30; return cutShow(); }
+  if (e.target.closest('[data-cprev]') && v) {
+    v.currentTime = cut.s; v.play().catch(() => {});
+    clearInterval(prevStop); prevStop = setInterval(() => { if (v.currentTime >= cut.e) { v.pause(); clearInterval(prevStop); } }, 200);
+    return;
+  }
+  const go = e.target.closest('[data-cgo]');
+  if (go && cutVod) {
+    const L = cut.e - cut.s; if (L < 5 || L > 90) return toast(L > 90 ? 'أطول لقطة ٩٠ ثانية' : 'اللقطة لازم ٥ ثواني أو أكثر');
+    go.disabled = true;
+    try {
+      const r = await post('clip', { uuid: cutVod.uuid, start: cut.s, end: cut.e, title: $('cT').value });
+      v && v.pause(); cutWait(r.id);
+    } catch (err) { go.disabled = false; toast(err.message); }
+  }
+});
+async function cutWait(id) {
+  const box = $('cutBox');
+  box.innerHTML = '<p class="hint">جاري قص اللقطة… ثواني وتجهز</p><div class="cbar"><i></i></div>';
+  let c; try { c = await get('clip/' + id); } catch { c = null; }
+  if (!c || c.status === 'failed') { box.innerHTML = '<p class="hint">ما قدرنا نقص اللقطة، جرّب مرة ثانية</p><div class="acts"><button class="btn ghost" data-cagain>رجوع</button></div>'; box.querySelector('[data-cagain]').onclick = cutForm; return; }
+  if (c.status !== 'ready') { cutPoll = setTimeout(() => cutWait(id), 2500); return; }
+  box.innerHTML = `<p class="hint">✅ جهزت اللقطة!</p><div class="acts"><a class="btn" href="/c/${esc(id)}" data-go>شوف اللقطة</a><button class="btn ghost" data-cshare>مشاركة</button><button class="btn ghost" data-cagain>قص لقطة ثانية</button></div>`;
+  box.querySelector('[data-cshare]').onclick = () => share(c.title, '/c/' + id);
+  box.querySelector('[data-cagain]').onclick = cutForm;
+  box.querySelector('[data-go]').addEventListener('click', closePlayer);
+}
+
+// ---------- صفحة اللقطة ----------
+async function pageClip(id) {
+  let c = await get('clip/' + id + '?view=1');
+  if (c.status !== 'ready') {
+    view.innerHTML = `<div class="wrap"><div class="clipview"><p class="hint">اللقطة تنقص الحين… ثواني وتطلع</p><div class="cbar"><i></i></div></div></div>`;
+    for (let i = 0; i < 40 && c.status !== 'ready' && c.status !== 'failed'; i++) { await new Promise(r => setTimeout(r, 2500)); if (location.pathname !== '/c/' + id) return; c = await get('clip/' + id); }
+    if (c.status !== 'ready') throw new Error('ما قدرنا نجهز اللقطة');
+  }
+  document.title = c.title + ' — البلدة الغامضة';
+  const more = (await get('clips').catch(() => [])).filter(x => x.id !== c.id);
+  view.innerHTML = `<div class="wrap"><div class="clipview">
+    <video controls playsinline autoplay poster="/clipf/${esc(c.id)}.jpg" src="/clipf/${esc(c.id)}.mp4"></video>
+    <h1>${esc(c.title)}</h1>
+    <p class="m">لقطة من بث ${esc(c.name)} على كيك (kick.com/${esc(c.slug)}) · الحقوق لصاحب البث · ${nf.format(c.views)} مشاهدة</p>
+    <div class="acts"><button class="btn" id="clShare">مشاركة</button><button class="btn ghost" id="clFull">شوف البث كامل من هالمكان</button></div>
+  </div>
+  ${more.length ? `<section class="sec">${head('لقطات ثانية', '', ['/clips', 'كل اللقطات'])}<div class="row">${more.slice(0, 12).map(clipCard).join('')}</div></section>` : ''}</div>`;
+  $('clShare').onclick = () => share(c.title, '/c/' + c.id);
+  $('clFull').onclick = () => { view.querySelector('video').pause(); playVod({ dataset: { vod: c.uuid, vname: c.name, vtitle: c.vodTitle, vdate: c.created, vslug: c.slug } }, c.start); };
+}
+async function pageClips() {
+  const list = await get('clips');
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">✂️ لقطات</span>${head('لقطات قصّها الجمهور', 'افتح أي بث في «أرشيف كيك» واضغط «✂️ قص لقطة» وتقص أحلى لحظة')}
+    ${list.length ? `<div class="grid" id="clGrid">${list.map(clipCard).join('')}</div>${list.length >= 24 ? '<p style="text-align:center"><button class="btn ghost" id="clMore">المزيد</button></p>' : ''}` : '<div class="empty">للحين ما أحد قص لقطة. افتح بث من <a href="/kick" data-go>أرشيف كيك</a> وكن أول واحد</div>'}</section></div>`;
+  let off = list.length;
+  const m = $('clMore'); if (m) m.onclick = async () => { const n = await get('clips?offset=' + off); off += n.length; $('clGrid').insertAdjacentHTML('beforeend', n.map(clipCard).join('')); if (n.length < 24) m.remove(); };
+}
 $('pClose').onclick = closePlayer;
 $('player').onclick = e => { if (e.target === $('player')) closePlayer(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('player').hidden) closePlayer(); });
@@ -605,6 +705,8 @@ const routes = [
   [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b); }],
+  [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
+  [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
   [/^\/multi$/, 'live', pageMulti, 'شاشة متعددة — البلدة الغامضة'],
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],

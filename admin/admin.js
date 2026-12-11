@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000);
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000);
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -278,9 +278,16 @@ async function loadKick() {
   $('kickStat').textContent = `محفوظ: ${nf.format(k.saved)} بث · بالانتظار: ${nf.format(k.queued)} · المساحة المستخدمة: ${k.usedGB} من ${k.maxGB} جيجا · الدقة: ${k.quality} · الفاضي في السيرفر: ${k.freeGB} جيجا` + ` · مشتركين بالتنبيهات: ${nf.format(k.pushSubs || 0)}` + (k.lastError ? ` · آخر مشكلة: ${k.lastError}` : '');
   $('kickVods').innerHTML = k.items.filter(v => v.status !== 'removed' && v.status !== 'pruned').map(v => `<li><span>${esc(v.title)}<span class="smp">${esc(v.name)} · ${KS[v.status] || v.status}${v.size ? ' · ' + (v.size / 1e9).toFixed(1) + ' جيجا' : ''}${v.error ? ' · ' + esc(v.error) : ''}</span></span><button class="mini" data-kdel="${esc(v.uuid)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما في بثوث</li>';
 }
+const CS = { queued: 'بالانتظار', working: 'تنقص الحين…', ready: 'جاهزة ✓', failed: 'فشلت' };
+async function loadClips() {
+  let l; try { l = await api('clips'); } catch { return; }
+  $('clipList').innerHTML = l.map(c => `<li><span><a href="/c/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a><span class="smp">من بث ${esc(c.name)} · ${nf.format(c.dur)} ثانية · ${CS[c.status] || c.status} · ${nf.format(c.views)} مشاهدة${c.error ? ' · ' + esc(c.error) : ''}</span></span><button class="mini" data-cldel="${esc(c.id)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما أحد قص لقطة</li>';
+}
 $('pushTest').onclick = async () => { try { const r = await api('push-test', {}); toast(`انرسل لـ ${r.sent} جهاز`); } catch (err) { toast(err.message); } };
 $('kickRun').onclick = async () => { try { await api('kick-run', {}); toast('بدأ التشييك على كيك'); setTimeout(loadKick, 4000); } catch (err) { toast(err.message); } };
 document.addEventListener('click', async e => {
+  const cd = e.target.closest('[data-cldel]');
+  if (cd) { if (!confirm('تحذف هذي اللقطة؟')) return; try { await api('clip-remove', { id: cd.dataset.cldel }); toast('انحذفت'); loadClips(); } catch (err) { toast(err.message); } return; }
   const b = e.target.closest('[data-kdel]'); if (!b) return;
   if (!confirm('تحذف هذا البث من الموقع؟ ما بيرجع ينحفظ مرة ثانية.')) return;
   try { await api('kick-remove', { uuid: b.dataset.kdel }); toast('انحذف'); loadKick(); } catch (err) { toast(err.message); }

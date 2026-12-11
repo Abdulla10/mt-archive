@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=11">
+<link rel="stylesheet" href="/style.css?v=12">
 </head>
 <body>
 
@@ -54,12 +54,14 @@
     <div class="frame" id="pFrame"></div>
     <div class="pinfo"><h3 id="pTitle"></h3><p id="pMeta"></p>
       <button class="sharebtn" id="pShare" hidden><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>مشاركة</span></button>
+      <button class="sharebtn cutbtn" id="pCut" hidden>✂️ <span>قص لقطة</span></button>
+      <div class="cut" id="cutBox" hidden></div>
     </div>
   </div>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"><div class="sheet-box"><div id="sheetBody"></div><button class="btn wide" id="sheetClose">تمام</button></div></div>
-<script src="/app.js?v=8"></script>
+<script src="/app.js?v=9"></script>
 </body>
 </html>

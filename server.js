@@ -686,6 +686,7 @@ function readBody(req) {
 const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
 const push = require('./push.js')({ db, save, log });
+const clips = require('./clips.js')({ db, save, log, DATA_DIR });
 const kick = require('./kick.js')({ db, save, log, DATA_DIR, onLive: k => {
   push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
 } });
@@ -729,6 +730,25 @@ const server = http.createServer(async (req, res) => {
     if (/^\/k\/[0-9a-f-]{36}$/.test(p)) {
       const v = (db.kickVods || {})[p.slice(3)];
       if (v && v.status === 'saved' && !v.hidden) return sharePage(req, res, { title: v.title, desc: `بث ${v.name} على كيك · محفوظ في أرشيف البلدة الغامضة`, image: `/vod/${v.uuid}.jpg`, path: p });
+    }
+    if (/^\/c\/\w{8}$/.test(p)) {
+      const c = clips.get(p.slice(3));
+      if (c && c.status === 'ready') return sharePage(req, res, { title: c.title, desc: `لقطة من بث ${c.name} على كيك · الحقوق لصاحب البث`, image: `/clipf/${c.id}.jpg`, path: p });
+    }
+    // ---- اللقطات ----
+    if (p.startsWith('/clipf/') && (req.method === 'GET' || req.method === 'HEAD')) return clips.serve(req, res, p.slice(7), SEC);
+    if (p === '/api/clips' && req.method === 'GET') return send(res, 200, clips.list(Math.max(0, Math.min(2000, +Q.offset || 0))), undefined, { 'Cache-Control': 'public, max-age=30' });
+    if (p === '/api/clip' && req.method === 'POST') {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const r = clips.create(await readBody(req), ip);
+      return send(res, r.error ? (r.code || 400) : 200, r);
+    }
+    if (/^\/api\/clip\/\w{8}$/.test(p) && req.method === 'GET') {
+      const id = p.slice(10);
+      if (Q.view === '1') clips.view(id);
+      const c = clips.get(id);
+      if (!c) return send(res, 404, { error: 'اللقطة مو موجودة' });
+      return send(res, 200, c, undefined, { 'Cache-Control': 'no-cache' });
     }
     // ---- أرشيف بثوث كيك ----
     if (p.startsWith('/vod/') && (req.method === 'GET' || req.method === 'HEAD')) return kick.serve(req, res, p.slice(5), SEC);
@@ -899,6 +919,8 @@ const server = http.createServer(async (req, res) => {
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
+      if (route === 'clips') return send(res, 200, clips.admin());
+      if (route === 'clip-remove' && req.method === 'POST') return send(res, clips.remove(String(body.id || '')) ? 200 : 404, { ok: true });
       if (route === 'kick-run' && req.method === 'POST') { kick.tick(); return send(res, 200, { ok: true }); }
       if (route === 'kick-remove' && req.method === 'POST') return send(res, kick.remove(String(body.uuid || '')) ? 200 : 404, { ok: true });
       if (route === 'backfill-restart' && req.method === 'POST') { db.state.backfill = null; db.state.backfillDone = false; save(); return send(res, 200, { ok: true }); }
@@ -907,7 +929,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {
