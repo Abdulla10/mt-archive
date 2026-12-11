@@ -8,7 +8,9 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
   const DIR = path.join(DATA_DIR, 'vods');
   fs.mkdirSync(DIR, { recursive: true });
   db.kickVods ??= {};
-  db.settings.kickQuality ??= 720;      // أعلى دقة نحفظها (توفير مساحة)
+  db.settings.kickQuality ??= 480;      // أعلى دقة نحفظها (توفير مساحة)
+  if ((db.state.kickCfgVer || 0) < 1) { db.settings.kickQuality = 480; db.state.kickCfgVer = 1; } // طلب صاحب الموقع: 480
+  db.settings.kickMaxGB ??= 30;         // حد أرشيف البثوث: إذا زاد ينحذف أقدم بث
   db.settings.kickMinFreeGB ??= 8;      // نوقف الحفظ إذا المساحة الفاضية أقل من كذا
   const MT = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)|ميستري|مستري|mystery\s*town/i;
   const state = { running: false, current: null, lastRun: null, lastError: null };
@@ -31,6 +33,19 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
     const i = out.indexOf('\n'), code = +out.slice(0, i);
     if (code !== 200) throw new Error('كيك رد برقم ' + code);
     return JSON.parse(out.slice(i + 1));
+  }
+  // إذا الأرشيف زاد عن الحد، نحذف أقدم بث (ويظل مسجل عشان ما ينحفظ مرة ثانية)
+  function enforceLimit() {
+    const max = (+db.settings.kickMaxGB || 30) * 1e9;
+    const saved = Object.values(db.kickVods).filter(v => v.status === 'saved').sort((a, b) => a.date.localeCompare(b.date));
+    let used = saved.reduce((s, v) => s + (v.size || 0), 0);
+    while (used > max && saved.length > 1) {
+      const v = saved.shift();
+      for (const ext of ['mp4', 'jpg']) fs.rmSync(path.join(DIR, v.uuid + '.' + ext), { force: true });
+      used -= v.size || 0; v.status = 'pruned'; v.size = 0;
+      log(`كيك: الأرشيف وصل الحد، انحذف أقدم بث «${v.title}» (${v.name})`);
+    }
+    save();
   }
   function freeGB() {
     try { const s = fs.statfsSync(DIR); return (s.bavail * s.bsize) / 1e9; } catch { return 999; }
@@ -93,6 +108,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
       await run('ffmpeg', ['-y', '-v', 'error', '-ss', String(at), '-i', file, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', path.join(DIR, v.uuid + '.jpg')], { timeout: 120e3, capture: false }).catch(() => {});
       v.size = fs.statSync(file).size; v.status = 'saved'; v.savedAt = new Date().toISOString();
       log(`كيك: انحفظ «${v.title}» (${(v.size / 1e9).toFixed(1)} جيجا)`);
+      enforceLimit();
     } catch (e) {
       for (const f of [tmp, tmp + '.mp4', file]) fs.rmSync(f, { force: true });
       v.tries = (v.tries || 0) + 1;
@@ -106,6 +122,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
     if (state.running || !(db.settings.kick || []).length) return;
     state.running = true;
     try {
+      enforceLimit();
       await scan();
       for (const v of Object.values(db.kickVods).filter(x => x.status === 'queued' || x.status === 'downloading').sort((a, b) => b.date.localeCompare(a.date))) {
         if (freeGB() < db.settings.kickMinFreeGB) { state.lastError = 'المساحة الفاضية قليلة، وقفنا الحفظ لين تزيد مساحة السيرفر'; log('كيك: ' + state.lastError); break; }
@@ -145,7 +162,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
   function status() {
     const all = Object.values(db.kickVods);
     return { ...state, saved: all.filter(v => v.status === 'saved').length, queued: all.filter(v => v.status === 'queued').length,
-      failed: all.filter(v => v.status === 'failed').length, usedGB: +usedGB().toFixed(1), freeGB: +freeGB().toFixed(1),
+      failed: all.filter(v => v.status === 'failed').length, usedGB: +usedGB().toFixed(1), freeGB: +freeGB().toFixed(1), maxGB: +db.settings.kickMaxGB || 30, quality: (+db.settings.kickQuality || 480) + 'p',
       items: all.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40) };
   }
   function remove(uuid) {

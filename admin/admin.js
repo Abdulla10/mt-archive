@@ -272,11 +272,11 @@ $('kickForm').onsubmit = async e => {
   e.preventDefault();
   try { const r = await api('kick', { list: $('kickList').value }); $('kickList').value = r.kick.join('\n'); msg($('kickMsg'), 'انحفظت القائمة', true); } catch (err) { msg($('kickMsg'), err.message, false); }
 };
-const KS = { queued: 'بالانتظار', downloading: 'ينحفظ الحين…', saved: 'محفوظ ✓', failed: 'فشل', removed: 'انحذف' };
+const KS = { queued: 'بالانتظار', downloading: 'ينحفظ الحين…', saved: 'محفوظ ✓', failed: 'فشل', removed: 'انحذف', pruned: 'انحذف (الأرشيف وصل الحد)' };
 async function loadKick() {
   let k; try { k = await api('kick-status'); } catch { return; }
-  $('kickStat').textContent = `محفوظ: ${nf.format(k.saved)} بث · بالانتظار: ${nf.format(k.queued)} · المساحة المستخدمة: ${k.usedGB} جيجا · الفاضي في السيرفر: ${k.freeGB} جيجا` + ` · مشتركين بالتنبيهات: ${nf.format(k.pushSubs || 0)}` + (k.lastError ? ` · آخر مشكلة: ${k.lastError}` : '');
-  $('kickVods').innerHTML = k.items.filter(v => v.status !== 'removed').map(v => `<li><span>${esc(v.title)}<span class="smp">${esc(v.name)} · ${KS[v.status] || v.status}${v.size ? ' · ' + (v.size / 1e9).toFixed(1) + ' جيجا' : ''}${v.error ? ' · ' + esc(v.error) : ''}</span></span><button class="mini" data-kdel="${esc(v.uuid)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما في بثوث</li>';
+  $('kickStat').textContent = `محفوظ: ${nf.format(k.saved)} بث · بالانتظار: ${nf.format(k.queued)} · المساحة المستخدمة: ${k.usedGB} من ${k.maxGB} جيجا · الدقة: ${k.quality} · الفاضي في السيرفر: ${k.freeGB} جيجا` + ` · مشتركين بالتنبيهات: ${nf.format(k.pushSubs || 0)}` + (k.lastError ? ` · آخر مشكلة: ${k.lastError}` : '');
+  $('kickVods').innerHTML = k.items.filter(v => v.status !== 'removed' && v.status !== 'pruned').map(v => `<li><span>${esc(v.title)}<span class="smp">${esc(v.name)} · ${KS[v.status] || v.status}${v.size ? ' · ' + (v.size / 1e9).toFixed(1) + ' جيجا' : ''}${v.error ? ' · ' + esc(v.error) : ''}</span></span><button class="mini" data-kdel="${esc(v.uuid)}">حذف</button></li>`).join('') || '<li class="sub">للحين ما في بثوث</li>';
 }
 $('pushTest').onclick = async () => { try { const r = await api('push-test', {}); toast(`انرسل لـ ${r.sent} جهاز`); } catch (err) { toast(err.message); } };
 $('kickRun').onclick = async () => { try { await api('kick-run', {}); toast('بدأ التشييك على كيك'); setTimeout(loadKick, 4000); } catch (err) { toast(err.message); } };
