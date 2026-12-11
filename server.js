@@ -71,13 +71,17 @@ db.avatars ??= {};
 const SALT = (() => { db.state.salt ??= crypto.randomBytes(16).toString('hex'); return db.state.salt; })();
 
 let saveTimer = null;
+// الحفظ مرة كل ٥ ثواني بالكثير، عشان السيرفر ما يثقل لما يكثر الزوار
 function save() {
-  clearTimeout(saveTimer);
+  if (saveTimer) return;
   saveTimer = setTimeout(() => {
-    const tmp = DB_FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db));
-    fs.renameSync(tmp, DB_FILE);
-  }, 300);
+    saveTimer = null;
+    try {
+      const tmp = DB_FILE + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(db));
+      fs.renameSync(tmp, DB_FILE);
+    } catch (e) { console.error('فشل الحفظ', e.message); }
+  }, 5000);
 }
 function log(msg) {
   db.state.log.unshift({ t: new Date().toISOString(), msg });
