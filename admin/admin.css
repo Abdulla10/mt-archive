@@ -104,3 +104,16 @@ textarea,select{width:100%;font:inherit;color:inherit;background:transparent;bor
 .vsl li em{grid-column:1/-1;height:6px;border-radius:9px;background:var(--line);overflow:hidden;font-style:normal}
 .vsl li em s{display:block;height:100%;background:#ff5500;text-decoration:none}
 .vsl li b{font-weight:600}
+
+/* خريطة اللوحة */
+.admap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0b1622;touch-action:none;margin-top:10px;max-width:520px}
+.admap svg{display:block;width:100%;height:auto}
+.tmap .sea{fill:#0b1622}.tmap .land{fill:#1c1a16;stroke:#3a3328;stroke-width:2}.tmap .city{fill:#26211b;stroke:#3a3328;stroke-dasharray:4 4}
+.tmap .lake{fill:#0f2233;stroke:#22384c}.tmap .ridge{fill:none;stroke:#3d362b;stroke-width:10;stroke-linecap:round;opacity:.6}
+.tmap .reg{fill:rgba(255,255,255,.22);font-weight:700;text-anchor:middle;pointer-events:none}
+.tmap .pin{cursor:pointer}.tmap .pi{transform:scale(var(--ps,1))}.tmap.far .pin:not(.sel) .lbl{display:none}
+.tmap .pin .halo{fill:rgba(255,85,0,.18)}.tmap .pin .dot{fill:#ff5500;stroke:#fff;stroke-width:2.5}
+.tmap .pin.area .dot{fill:#f59e0b}.tmap .pin.hq .dot{fill:#7c3aed}
+.tmap .pin .n{fill:#fff;font-weight:700;font-size:14px;text-anchor:middle;pointer-events:none}
+.tmap .pin .lbl{fill:#fff;font-size:14px;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:4px;pointer-events:none}
+.tmap .pin.sel .halo{fill:rgba(255,255,255,.35)}.tmap .mark{fill:#22e06b;stroke:#fff;stroke-width:3}
