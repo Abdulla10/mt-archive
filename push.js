@@ -81,5 +81,24 @@ module.exports = function push({ db, save, log }) {
   }
   function unsubscribe(endpoint) { db.push.subs = db.push.subs.filter(x => x.endpoint !== endpoint); save(); }
 
-  return { publicKey, subscribe, unsubscribe, broadcast, count: () => db.push.subs.length };
+  // المتابعات: كل جهاز يحفظ الشخصيات والعصابات اللي يتابعها، ويجيه تنبيه بس عنهم
+  function setFollows(endpoint, ids) {
+    const s = db.push.subs.find(x => x.endpoint === endpoint); if (!s) return false;
+    s.follows = [...new Set((ids || []).map(String).filter(id => /^[cf]\d{1,5}$/.test(id)))].slice(0, 60);
+    save(); return true;
+  }
+  async function sendEach(fn) {
+    let ok = 0, gone = 0;
+    const subs = db.push.subs.filter(s => (s.follows || []).length);
+    for (let i = 0; i < subs.length; i += 20) {
+      await Promise.all(subs.slice(i, i + 20).map(async s => {
+        const data = fn(s); if (!data) return;
+        try { const st = await sendOne(s, data);
+          if (st === 404 || st === 410) { db.push.subs = db.push.subs.filter(x => x.endpoint !== s.endpoint); gone++; } else if (st < 300) ok++; } catch {}
+      }));
+    }
+    if (gone) save();
+    return ok;
+  }
+  return { publicKey, subscribe, unsubscribe, broadcast, setFollows, sendEach, count: () => db.push.subs.length, followers: () => db.push.subs.filter(s => (s.follows || []).length).length };
 };

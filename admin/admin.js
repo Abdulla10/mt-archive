@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases(); loadDet();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -318,6 +318,41 @@ $('csForm').onsubmit = async e => {
 document.addEventListener('click', async e => {
   const ed = e.target.closest('[data-csed]'); if (ed) { csFill(CSD.cases.find(c => c.id === ed.dataset.csed)); $('csTitle').scrollIntoView({ block: 'center' }); return; }
   const dl = e.target.closest('[data-csdel]'); if (dl && confirm('تحذف هذي القضية؟')) { try { await api('case-delete', { id: dl.dataset.csdel }); loadCases(); toast('انحذفت'); } catch (err) { toast(err.message); } }
+});
+
+// ---------- لعبة المحققين ----------
+let DZ = { puzzles: [], cases: [] };
+const L = ['أ', 'ب', 'ج', 'د'];
+function dzOpts(opts = ['', '', '', ''], ans = 0) {
+  $('dzOpts').innerHTML = L.map((l, i) => `<label class="field" style="display:flex;gap:8px;align-items:center"><input type="radio" name="dzAns" value="${i}" ${i === ans ? 'checked' : ''} style="width:20px;height:20px;flex:none"><input class="dzO" placeholder="الخيار ${l}${i < 2 ? '' : ' (اختياري)'}" maxlength="100" value="${esc(opts[i] || '')}"></label>`).join('') + '<p class="sub">اختار الدائرة اللي جنب الجواب الصح</p>';
+}
+async function loadDet() {
+  try { DZ = await api('det'); } catch { return; }
+  $('dzInfo').textContent = `اكتب لغز عن قصة صارت في ميستري، وحط الخيارات والجواب الصح. الجواب ما يطلع للزوار إلا بعد ما يجاوبون. عدد المحققين: ${nf.format(DZ.players)}`;
+  $('dzCase').innerHTML = '<option value="">بدون ربط بقضية</option>' + DZ.cases.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
+  $('dzList').innerHTML = DZ.puzzles.map(z => `<li><span><a href="/detective/${esc(z.id)}" target="_blank" rel="noopener">${esc(z.title)}</a><span class="smp">${esc(z.diff)} · ${esc(z.date)} · حلها ${z.solvedBy || 0} من ${z.tries || 0}</span></span><span><button class="mini" data-dzed="${esc(z.id)}">تعديل</button> <button class="mini" data-dzdel="${esc(z.id)}">حذف</button></span></li>`).join('') || '<li class="sub">للحين ما في ألغاز</li>';
+}
+function dzFill(z = {}) {
+  $('dzId').value = z.id || ''; $('dzTitle').value = z.title || ''; $('dzDiff').value = z.diff || 'متوسط';
+  $('dzDate').value = z.date || new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10); $('dzCase').value = z.caseId || '';
+  $('dzStory').value = z.story || ''; $('dzQ').value = z.question || ''; dzOpts(z.options, z.answer || 0);
+  $('dzHints').value = (z.hints || []).join('\n'); $('dzExp').value = z.explain || ''; $('dzVid').value = (z.videos || []).map(id => 'https://youtu.be/' + id).join('\n'); $('dzMsg').textContent = '';
+}
+dzFill();
+$('dzNew').onclick = () => { dzFill(); $('dzTitle').focus(); };
+$('dzForm').onsubmit = async e => {
+  e.preventDefault(); $('dzMsg').textContent = '';
+  const opts = [...document.querySelectorAll('.dzO')].map(x => x.value.trim());
+  const ansRaw = +(document.querySelector('[name=dzAns]:checked') || {}).value || 0;
+  const kept = opts.map((o, i) => ({ o, i })).filter(x => x.o);
+  const answer = kept.findIndex(x => x.i === ansRaw);
+  if (answer < 0) { $('dzMsg').textContent = 'الجواب اللي اخترته فاضي'; return; }
+  try { await api('det-save', { id: $('dzId').value, title: $('dzTitle').value, diff: $('dzDiff').value, date: $('dzDate').value, caseId: $('dzCase').value, story: $('dzStory').value, question: $('dzQ').value, options: kept.map(x => x.o), answer, hints: $('dzHints').value, explain: $('dzExp').value, videos: $('dzVid').value });
+    $('dzMsg').textContent = '✔ انحفظ اللغز'; dzFill(); loadDet(); } catch (err) { $('dzMsg').textContent = err.message; }
+};
+document.addEventListener('click', async e => {
+  const ed = e.target.closest('[data-dzed]'); if (ed) { dzFill(DZ.puzzles.find(z => z.id === ed.dataset.dzed)); $('dzTitle').scrollIntoView({ block: 'center' }); return; }
+  const dl = e.target.closest('[data-dzdel]'); if (dl && confirm('تحذف هاللغز؟ نقاط اللي حلوه تظل محفوظة')) { try { await api('det-delete', { id: dl.dataset.dzdel }); loadDet(); toast('انحذف'); } catch (err) { toast(err.message); } }
 });
 
 async function loadStats() {

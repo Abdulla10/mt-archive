@@ -65,6 +65,11 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/versus" data-go>${I.vs}المواجهات</a>
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
   <a href="/kick" data-go>${I.live}أرشيف كيك</a>
+  <a href="/search" data-go>🔍 بحث</a>
+  <a href="/radar" data-go>📡 رادار البلدة</a>
+  <a href="/watch" data-go>⭐ متابعاتي</a>
+  <a href="/memory" data-go>🧠 ذاكرة البلدة</a>
+  <a href="/detective" data-go>🕵️ لعبة المحققين</a>
   <a href="/cases" data-go>🗂️ ملفات القضايا</a>
   <a href="/multi" data-go>📺 شاشة متعددة</a>
   <a href="/clips" data-go>✂️ لقطات الجمهور</a>
@@ -155,6 +160,7 @@ async function pageEntity(id) {
       ${e.topYear ? `<div><small>أنشط سنة</small><b>${e.topYear}</b></div>` : ''}
     </div>
     ${e.bio ? `<p class="bio">${esc(e.bio)}</p>` : ''}
+    <button class="btn followbtn ${isFollow(e.id) ? 'on' : ''}" data-follow="${esc(e.id)}" data-fname="${esc(e.name)}">${isFollow(e.id) ? '⭐ تتابعه' : '☆ تابع'}</button>
   </div></section>
   <div class="wrap">
     ${e.related.length ? `<section class="sec" style="padding-top:4px">${head('أسماء تنكتب معه في نفس العنوان')}<div class="chips">${e.related.map(r => `<a class="chip" href="/wiki/${esc(r.id)}" data-go>${esc(r.name)} · ${nf.format(r.n)}</a>`).join('')}</div></section>` : ''}
@@ -490,8 +496,173 @@ async function toggleBell() {
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
     await post('push/sub', sub.toJSON());
     try { localStorage.setItem('mt_push', '1'); } catch {}
+    syncFollows();
     refreshBells(); toast('تمام! بننبهك أول ما يبدأ بث ميستري 🔔');
   } catch (e) { sheet(`<h3>ما قدرنا نفعّل التنبيه</h3><p class="hint">${esc(e.message)}</p>`); }
+}
+
+// ---------- البحث في الأرشيف ----------
+async function pageSearch() {
+  const q0 = new URLSearchParams(location.search).get('q') || '';
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🔍 البحث</span>${head('ابحث في أرشيف ميستري', 'اسم شخصية، عصابة، مكان، أو أي كلمة. يدوّر في المقاطع والبثوث المحفوظة والكلبات والقضايا والأخبار')}
+    <form class="sbox" id="sForm"><input id="sQ" type="search" placeholder="مثلاً: عبدالصمد، مداهمة، فليكا…" value="${esc(q0)}" maxlength="80" autocomplete="off"><button class="btn">بحث</button></form>
+    <div id="sRes"></div></section></div>`;
+  let t = null;
+  async function run(q) {
+    q = q.trim(); history.replaceState(null, '', q ? '/search?q=' + encodeURIComponent(q) : '/search');
+    const box = $('sRes'); if (q.length < 2) { box.innerHTML = '<p class="hint">اكتب حرفين أو أكثر</p>'; return; }
+    box.innerHTML = '<div class="cbar"><i></i></div>';
+    let r; try { r = await get('search?q=' + encodeURIComponent(q)); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    if ($('sQ').value.trim() !== q) return;
+    if (!r.total) { box.innerHTML = `<div class="empty">ما لقينا شي عن «${esc(q)}». جرّب كلمة ثانية أو اسم أقصر</div>`; return; }
+    const sec = (t, body, n) => `<h3 class="sh3">${t} <small>${nf.format(n)}</small></h3>${body}`;
+    box.innerHTML = `<p class="hint">لقينا ${nf.format(r.total)} نتيجة</p>
+      ${r.ents.length ? sec('👤 الشخصيات والعصابات', `<div class="chips">${r.ents.map(e => `<a class="chip" href="/wiki/${esc(e.id)}" data-go>${esc(e.name)} · ${nf.format(e.count)} مقطع</a>`).join('')}</div>`, r.ents.length) : ''}
+      ${r.cases.length ? sec('🗂️ القضايا', `<div class="rdr-list">${r.cases.map(c => `<a class="ritem" href="/cases/${esc(c.id)}" data-go><span><b>${esc(c.title)}</b><small>قضية ${esc(c.status)} · ${date(c.date)}</small></span></a>`).join('')}</div>`, r.cases.length) : ''}
+      ${r.news.length ? sec('📰 الأخبار', `<div class="rdr-list">${r.news.map(n => `<a class="ritem" href="/news/${esc(n.id)}" data-go><span><b>${esc(n.title)}</b><small>${date(n.date)}</small></span></a>`).join('')}</div>`, r.news.length) : ''}
+      ${r.vods.length ? sec('📼 بثوث محفوظة', `<div class="row">${r.vods.map(vodCard).join('')}</div>`, r.vods.length) : ''}
+      ${r.kclips.length ? sec('🎬 كلبات', `<div class="rdr-list">${r.kclips.map(k => `<a class="ritem" href="/r/${esc(k.id)}" data-go><span><b>${esc(k.title)}</b><small>بث ${esc(k.name)} · ${dur(k.duration)} · ${ago(k.created)}</small></span></a>`).join('')}</div>`, r.kclips.length) : ''}
+      ${r.clips.length ? sec('▶️ المقاطع', `<div class="grid">${r.clips.map(v => card(v)).join('')}</div>${r.clipsTotal > r.clips.length ? `<p class="hint">ويطلع ${nf.format(r.clipsTotal - r.clips.length)} مقطع ثاني، اكتب كلمة أدق</p>` : ''}`, r.clipsTotal) : ''}`;
+  }
+  $('sForm').onsubmit = e => { e.preventDefault(); run($('sQ').value); };
+  $('sQ').oninput = () => { clearTimeout(t); t = setTimeout(() => run($('sQ').value), 450); };
+  if (q0) run(q0); else $('sQ').focus();
+}
+
+// ---------- ذاكرة البلدة ----------
+const SER_C = ['#ff5500', '#22c55e', '#3b82f6', '#eab308', '#a855f7'];
+async function pageMemory() {
+  const qs = new URLSearchParams(location.search), dd = n => new Date(Date.now() + 4 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+  let a = qs.get('a') || dd(90), b = qs.get('b') || dd(0);
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧠 ذاكرة البلدة</span>${head('ذاكرة البلدة', 'شوف وضع ميستري في أي يوم من الماضي وقارنه بيوم ثاني. الأرقام محسوبة من تواريخ نشر المقاطع الحقيقية في الأرشيف')}
+    <div class="memf"><label>من<input type="date" id="mA"></label><label>إلى<input type="date" id="mB"></label></div>
+    <div class="chips memp"><button class="chip" data-mp="30">قبل شهر</button><button class="chip" data-mp="90">قبل ٣ شهور</button><button class="chip" data-mp="365">قبل سنة</button><button class="chip" data-mp="first">أول يوم في الأرشيف</button></div>
+    <div id="mRes"><div class="cbar"><i></i></div></div></section></div>`;
+  async function load() {
+    history.replaceState(null, '', `/memory?a=${a}&b=${b}`);
+    $('mRes').innerHTML = '<div class="cbar"><i></i></div>';
+    let r; try { r = await get(`memory?a=${a}&b=${b}`); } catch (e) { $('mRes').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    a = r.a; b = r.b; $('mA').value = a; $('mB').value = b; $('mA').min = $('mB').min = r.first; $('mA').max = $('mB').max = dd(0);
+    const chg = (x, y) => { const d = y - x; return d > 0 ? `<span class="up">▲ ${nf.format(d)}</span>` : d < 0 ? `<span class="dn">▼ ${nf.format(-d)}</span>` : '<span class="eq">—</span>'; };
+    const rk = (x, y) => !x && y ? '<span class="up">جديد</span>' : x && y ? (x > y ? `<span class="up">⬆ ${x - y}</span>` : x < y ? `<span class="dn">⬇ ${y - x}</span>` : '<span class="eq">=</span>') : '';
+    const mx = Math.max(1, ...r.series.flatMap(s => s.data)), W = 600, H = 220, px = i => 30 + i * (W - 50) / 11, py = v => H - 26 - v / mx * (H - 50);
+    $('mRes').innerHTML = `
+      <div class="memc"><div><small>${date(a)}</small><b>${nf.format(r.A.clips)}</b><span>مقطع في الأرشيف لين هاليوم</span><em>${nf.format(r.A.recent)} مقطع في آخر ٣٠ يوم قبله</em></div>
+        <div class="arr">←</div>
+        <div><small>${date(b)}</small><b>${nf.format(r.B.clips)}</b><span>مقطع في الأرشيف لين هاليوم</span><em>${nf.format(r.B.recent)} مقطع في آخر ٣٠ يوم قبله</em></div></div>
+      <h3 class="sh3">مين كان الأكثر ظهوراً وقتها ومين الحين <small>(آخر ٣٠ يوم قبل كل تاريخ)</small></h3>
+      ${r.rows.length ? `<div class="memt"><div class="mh"><span>الاسم</span><span>${date(a)}</span><span>${date(b)}</span><span>التغيير</span><span>الترتيب</span></div>
+        ${r.rows.map(x => `<a class="mr" href="/wiki/${esc(x.id)}" data-go><span>${esc(x.name)}</span><span>${nf.format(x.ra)}${x.rankA ? ` <small>#${x.rankA}</small>` : ''}</span><span>${nf.format(x.rb)}${x.rankB ? ` <small>#${x.rankB}</small>` : ''}</span><span>${chg(x.ra, x.rb)}</span><span>${rk(x.rankA, x.rankB)}</span></a>`).join('')}</div>` : '<div class="empty">ما في أسماء في هالفترة</div>'}
+      ${r.series.length ? `<h3 class="sh3">ظهور الأسماء شهر بشهر <small>(آخر ١٢ شهر لين ${date(b)})</small></h3>
+      <div class="memch"><svg viewBox="0 0 ${W} ${H}">${[0, .5, 1].map(k => `<line x1="30" x2="${W - 20}" y1="${py(mx * k)}" y2="${py(mx * k)}" class="gl"/><text x="24" y="${py(mx * k) + 4}" class="gt" text-anchor="end">${Math.round(mx * k)}</text>`).join('')}
+        ${r.months.map((m, i) => i % 2 ? '' : `<text x="${px(i)}" y="${H - 6}" class="gt" text-anchor="middle">${m.slice(2).replace('-', '/')}</text>`).join('')}
+        ${r.series.map((s, j) => `<polyline points="${s.data.map((v, i) => `${px(i)},${py(v)}`).join(' ')}" fill="none" stroke="${SER_C[j]}" stroke-width="2.5" stroke-linejoin="round"/>${s.data.map((v, i) => `<circle cx="${px(i)}" cy="${py(v)}" r="3" fill="${SER_C[j]}"><title>${esc(s.name)} ${r.months[i]}: ${v}</title></circle>`).join('')}`).join('')}</svg>
+        <div class="memlg">${r.series.map((s, j) => `<span><i style="background:${SER_C[j]}"></i>${esc(s.name)}</span>`).join('')}</div></div>` : ''}
+      ${r.topA.length ? `<h3 class="sh3">أكثر المقاطع مشاهدة وقت ${date(a)}</h3><div class="row">${r.topA.map(v => card(v)).join('')}</div>` : ''}
+      ${r.topB.length ? `<h3 class="sh3">أكثر المقاطع مشاهدة وقت ${date(b)}</h3><div class="row">${r.topB.map(v => card(v)).join('')}</div>` : ''}`;
+  }
+  $('mA').onchange = e => { a = e.target.value; load(); }; $('mB').onchange = e => { b = e.target.value; load(); };
+  view.querySelector('.memp').onclick = e => { const c = e.target.closest('[data-mp]'); if (!c) return; a = c.dataset.mp === 'first' ? '2000-01-01' : dd(+c.dataset.mp); b = dd(0); load(); };
+  load();
+}
+
+// ---------- لعبة المحققين ----------
+const detTok = () => { try { return localStorage.getItem('mt_det') || ''; } catch { return ''; } };
+async function dget(path) { const r = await fetch('/api/' + path, { headers: { 'X-Det': detTok() } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'صار خطأ'); return r.json(); }
+const DIFF = { 'سهل': 'easy', 'متوسط': 'mid', 'صعب': 'hard' };
+const meCard = m => m ? `<div class="dme"><div><small>المحقق</small><b>${esc(m.name)}</b></div><div><small>الرتبة</small><b>${m.rank.n}. ${esc(m.rank.name)}</b></div><div><small>النقاط</small><b>${nf.format(m.pts)}</b></div><div><small>قضايا محلولة</small><b>${nf.format(m.solved)}</b></div>
+  ${m.rank.next ? `<div class="dprog"><span>باقي ${nf.format(m.rank.next.at - m.pts)} نقطة لرتبة «${esc(m.rank.next.name)}»</span><em><s style="width:${Math.min(100, m.pts / m.rank.next.at * 100)}%"></s></em></div>` : '<div class="dprog"><span>👻 وصلت أعلى رتبة</span></div>'}
+  ${m.badges.length ? `<div class="dbadges">${m.badges.map(b => `<span>${b.icon} ${esc(b.name)}</span>`).join('')}</div>` : ''}</div>` : '';
+async function detJoin(after) {
+  sheet(`<h3>🕵️ ملف محقق جديد</h3><p class="hint">اختار اسم المحقق اللي بيطلع في الترتيب.</p>
+    <input id="djName" maxlength="20" placeholder="اسم المحقق" style="width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:#0d0a08;color:#fff;padding:0 12px;font:500 15px 'IBM Plex Sans Arabic',sans-serif;margin-top:8px">
+    <p class="hint" id="djErr" style="color:#ff6b6b"></p><button class="btn wide" id="djGo">ابدأ</button>`);
+  $('djGo').onclick = async () => {
+    try { const r = await post('det/join', { name: $('djName').value }); localStorage.setItem('mt_det', r.token); $('sheet').hidden = true; toast('أهلاً يا محقق ' + r.me.name + ' 🕵️'); after && after(); }
+    catch (e) { $('djErr').textContent = e.message; }
+  };
+}
+async function pageDetective() {
+  const d = await dget('det');
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🕵️ لعبة المحققين</span>${head('لعبة المحققين', 'ألغاز عن قصص ميستري. اقرأ القضية، شوف الأدلة، واختار الجواب. كل قضية لها محاولة وحدة بس')}
+    <p class="dnote">⚠️ هذي لعبة خيالية مبنية على قصص الرول بلاي، مو تحقيق حقيقي، وما لها علاقة بالأشخاص الحقيقيين اللي يلعبون الشخصيات.</p>
+    ${d.me ? meCard(d.me) : `<div class="dme dnew"><p>عشان تجمع نقاط وتترقى من «متدرب» لين «شبح البلدة»، سوّ ملف محقق.</p><button class="btn" id="dJoin">🕵️ سوّ ملف محقق</button></div>`}
+    <h3 class="sh3">القضايا</h3>
+    ${d.puzzles.length ? `<div class="dlist">${d.puzzles.map((z, i) => `<a class="dcase ${z.done ? (z.done.ok ? 'ok' : 'no') : ''}" href="/detective/${esc(z.id)}" data-go>
+      ${i === 0 ? '<span class="dnew-t">قضية جديدة</span>' : ''}<span class="dd ${DIFF[z.diff]}">${esc(z.diff)} · ${nf.format(z.pts)} نقطة</span><h4>${esc(z.title)}</h4>
+      <small>${date(z.date)} · حلها ${nf.format(z.solvedBy)} من ${nf.format(z.tries)}</small>${z.done ? `<b class="dres">${z.done.ok ? `✅ حليتها (+${z.done.pts})` : '❌ ما ضبطت'}</b>` : ''}</a>`).join('')}</div>`
+      : '<div class="empty">للحين ما في قضايا. أول ما تنضاف قضية بتطلع هني</div>'}
+    <h3 class="sh3">ترتيب المحققين</h3>
+    ${d.board.length ? `<div class="dboard">${d.board.map(p => `<div><span>${p.i <= 3 ? ['🥇', '🥈', '🥉'][p.i - 1] : p.i}</span><b>${esc(p.name)}</b><small>${esc(p.rank)} · ${nf.format(p.solved)} قضية</small><em>${nf.format(p.pts)}</em></div>`).join('')}</div>` : '<div class="empty">للحين محد حل قضية. كن الأول!</div>'}
+    <h3 class="sh3">الرتب</h3><div class="dranks">${d.ranks.map((r, i) => `<span class="${d.me && d.me.rank.n === i + 1 ? 'on' : ''}">${i + 1}. ${esc(r.name)} <small>${nf.format(r.at)}+</small></span>`).join('')}</div>
+  </section></div>`;
+  const j = $('dJoin'); if (j) j.onclick = () => detJoin(pageDetective);
+}
+async function pageDetCase(id) {
+  const z = await dget('det/' + id);
+  document.title = z.title + ' — لعبة المحققين';
+  let choice = -1;
+  const draw = () => {
+    view.innerHTML = `<div class="wrap"><article class="casepage">
+      <a class="more" href="/detective" data-go>→ كل القضايا</a>
+      <div class="cfile"><span class="dd ${DIFF[z.diff]}">${esc(z.diff)} · ${nf.format(z.pts)} نقطة</span><span class="cdate">قضية ${date(z.date)}</span></div>
+      <h1>🕵️ ${esc(z.title)}</h1>
+      <div class="csum">${esc(z.story).replace(/\n/g, '<br>')}</div>
+      ${z.videos.length ? `<h3>🎬 الأدلة المصوّرة</h3><div class="row">${z.videos.map(v => card(v)).join('')}</div>` : ''}
+      <h3>❓ ${esc(z.question)}</h3>
+      <div class="dopts">${z.options.map((o, i) => `<button class="dopt ${z.done ? (i === z.answer ? 'right' : z.done && !z.done.ok && i === z.mine ? 'wrong' : '') : choice === i ? 'pick' : ''}" data-op="${i}" ${z.done ? 'disabled' : ''}>${['أ', 'ب', 'ج', 'د', 'هـ'][i]}) ${esc(o)}</button>`).join('')}</div>
+      ${z.hints.length ? `<div class="dhints">${z.hints.map((h, i) => `<p>💡 تلميح ${i + 1}: ${esc(h)}</p>`).join('')}</div>` : ''}
+      ${z.done ? `<div class="dresult ${z.done.ok ? 'ok' : 'no'}">${z.done.ok ? `✅ صح! أخذت ${nf.format(z.done.pts)} نقطة` : '❌ الجواب غلط، والصح عليه إطار أخضر'}${z.explain ? `<p>${esc(z.explain)}</p>` : ''}</div>`
+        : `<div class="dacts">${z.used < z.hintsN ? `<button class="btn ghost" id="dHint">💡 تلميح (${nf.format(z.hintsN - z.used)} باقي، كل تلميح ينقص ٢٥٪ من النقاط)</button>` : ''}<button class="btn" id="dSend" ${choice < 0 ? 'disabled' : ''}>قدّم جوابك النهائي</button></div>`}
+      <p class="dnote">⚠️ لعبة خيالية من قصص الرول بلاي، مو تحقيق حقيقي.</p>
+    </article></div>`;
+    view.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { if (z.done) return; choice = +b.dataset.op; draw(); });
+    const h = $('dHint'); if (h) h.onclick = async () => { if (!detTok()) return detJoin(draw); try { const r = await post('det/hint', { token: detTok(), id: z.id }); z.hints = r.hints; z.used = r.used; draw(); } catch (e) { toast(e.message); } };
+    const sd = $('dSend'); if (sd) sd.onclick = async () => {
+      if (!detTok()) return detJoin(draw);
+      if (!confirm('متأكد؟ ما تقدر تغيّر جوابك بعدين')) return;
+      try { const r = await post('det/answer', { token: detTok(), id: z.id, choice }); z.done = { ok: r.ok, pts: r.pts }; z.answer = r.answer; z.explain = r.explain; z.mine = choice; draw();
+        toast(r.ok ? `🎉 صح! +${r.pts} نقطة · رتبتك: ${r.me.rank.name}` : '❌ ما ضبطت هالمرة'); } catch (e) { toast(e.message); }
+    };
+  };
+  draw();
+}
+
+// ---------- تابع شخصيتك ----------
+const follows = () => { try { return JSON.parse(localStorage.getItem('mt_follow') || '[]'); } catch { return []; } };
+const isFollow = id => follows().some(f => f.id === id);
+async function syncFollows() {
+  if (!notifOn()) return;
+  try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await post('push/follows', { endpoint: sub.endpoint, follows: follows().map(f => f.id) }); } catch {}
+}
+async function toggleFollow(b) {
+  const id = b.dataset.follow, name = b.dataset.fname; let f = follows();
+  const on = !f.some(x => x.id === id);
+  f = on ? [...f, { id, name }] : f.filter(x => x.id !== id);
+  try { localStorage.setItem('mt_follow', JSON.stringify(f.slice(-60))); } catch {}
+  document.querySelectorAll(`[data-follow="${CSS.escape(id)}"]`).forEach(x => { x.classList.toggle('on', on); x.textContent = on ? '⭐ تتابعه' : '☆ تابع'; });
+  if (!on) { syncFollows(); return toast('شلناه من متابعاتك'); }
+  if (notifOn()) { await syncFollows(); return toast(`تمام! بننبهك أول ما ينزل مقطع عن ${name} 🎭`); }
+  sheet(`<h3>⭐ صرت تتابع ${esc(name)}</h3><p class="hint">تلقاه في صفحة «متابعاتي». تبي يجيك تنبيه على جوالك أول ما ينزل مقطع جديد عنه؟</p>
+    <button class="btn wide" id="fwBell" style="margin-top:10px">🔔 فعّل التنبيه</button>`);
+  $('fwBell').onclick = async () => { $('sheet').hidden = true; await toggleBell(); await syncFollows(); };
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-follow]'); if (b) { e.preventDefault(); toggleFollow(b); } });
+async function pageWatch() {
+  const f = follows();
+  if (!f.length) { view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">⭐ متابعاتي</span>${head('متابعاتي')}
+    <div class="empty">للحين ما تتابع أحد. افتح أي شخصية أو عصابة في <a href="/wiki" data-go>الموسوعة</a> واضغط «☆ تابع»، وكل مقاطعها الجديدة بتطلع لك هني.</div></section></div>`; return; }
+  const d = await get('watch?ids=' + f.map(x => x.id).join(','));
+  let seen = 0; try { seen = +localStorage.getItem('mt_watch_seen') || 0; } catch {}
+  const names = Object.fromEntries(d.ents.map(e => [e.id, e.name]));
+  const fresh = seen ? d.items.filter(v => new Date(v.publishedAt) > seen).length : 0;
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">⭐ متابعاتي</span>${head('متابعاتي', fresh ? `🆕 ${nf.format(fresh)} مقطع جديد من آخر مرة دخلت` : 'كل جديد عن الشخصيات والعصابات اللي تتابعها')}
+    <div class="wchips">${d.ents.map(e => `<span class="wchip"><a href="/wiki/${esc(e.id)}" data-go>${esc(e.name)} <small>${nf.format(e.count)}</small></a><button data-follow="${esc(e.id)}" data-fname="${esc(e.name)}" class="on" aria-label="إلغاء المتابعة">✕</button></span>`).join('')}</div>
+    ${notifOn() ? '<p class="hint">🔔 التنبيه شغّال: بيجيك تنبيه أول ما ينزل مقطع جديد عنهم.</p>' : '<button class="btn ghost" id="wBell" style="margin:6px 0 14px">🔔 فعّل التنبيه عشان يجيك كل جديد</button>'}
+    ${d.items.length ? `<div class="grid">${d.items.map(v => card(v).replace('<h4>', `${seen && new Date(v.publishedAt) > seen ? '<span class="newtag">جديد</span>' : ''}<h4>`).replace('</button>', `<div class="wents">${v.ents.map(id => esc(names[id] || '')).join(' · ')}</div></button>`)).join('')}</div>` : '<div class="empty">ما في مقاطع عنهم للحين</div>'}
+  </section></div>`;
+  const wb = $('wBell'); if (wb) wb.onclick = async () => { await toggleBell(); await syncFollows(); pageWatch(); };
+  try { localStorage.setItem('mt_watch_seen', String(Date.now())); } catch {}
 }
 
 // ---------- ريلز ----------
@@ -562,6 +733,78 @@ async function pageCase(id) {
     <div class="acts" style="margin-top:18px"><button class="btn" id="csShare">مشاركة القضية</button></div>
   </article></div>`;
   $('csShare').onclick = () => share(c.title + ' — ملفات القضايا', '/cases/' + c.id);
+}
+
+// ---------- رادار البلدة ----------
+const RT = { live: ['بث مباشر', 'red', 12], case: ['قضية', 'red', 720], news: ['خبر', 'orange', 336], clip: ['مقطع جديد', 'green', 168], vod: ['بث محفوظ', 'green', 168], kclip: ['كلب', 'yellow', 72] };
+const RSEC = { live: [-90, 40], case: [-40, 40], news: [10, 40], clip: [60, 110], vod: [180, 40], kclip: [230, 40] };
+let radarTimer = null;
+async function pageRadar() {
+  clearInterval(radarTimer);
+  const F = { types: new Set(Object.keys(RT)), ent: '', hours: 168, sel: '' };
+  let D = await get('radar');
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">📡 رادار البلدة</span>${head('رادار البلدة', 'كل نقطة شي حقيقي صار في ميستري: بث، مقطع، خبر، قضية. كل ما كانت أقرب للوسط كانت أحدث. اضغط على أي نقطة')}
+    <div class="rdr-top"><span id="rdUpd"></span><span class="rdr-live" id="rdLive"></span></div>
+    <div class="rdr-wrap"><div class="rdr" id="rdr"></div>
+      <div class="rdr-side">
+        <div class="rdr-box"><h3>فلترة</h3>
+          <div class="rdr-chips" id="rdTypes"></div>
+          <div class="rdr-row"><select id="rdEnt"><option value="">كل الشخصيات والعصابات</option></select>
+          <select id="rdHrs"><option value="24">آخر ٢٤ ساعة</option><option value="72">آخر ٣ أيام</option><option value="168" selected>آخر ٧ أيام</option><option value="720">آخر ٣٠ يوم</option></select></div></div>
+        <div class="rdr-box" id="rdPick" hidden></div>
+        <div class="rdr-box"><h3>مؤشر النشاط <small>(مقاطع ميستري كل يوم، آخر ١٤ يوم)</small></h3><div class="rdr-act" id="rdAct"></div></div>
+        <div class="rdr-box"><h3>الأكثر ظهوراً هالأسبوع</h3><div id="rdTop"></div></div>
+      </div></div>
+    <h3 class="rdr-h">كل اللي في الرادار</h3><div class="rdr-list" id="rdList"></div>
+  </section></div>`;
+  const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967295; };
+  const vis = () => D.items.filter(i => F.types.has(i.type) && (!F.ent || i.ents.includes(F.ent)) && (Date.now() - new Date(i.t)) / 3600e3 <= Math.max(F.hours, i.type === 'live' ? 1e9 : 0));
+  function pos(i) {
+    const [a0, span] = RSEC[i.type], age = Math.max(0, (Date.now() - new Date(i.t)) / 3600e3), max = RT[i.type][2];
+    const r = 34 + Math.min(1, Math.pow(age / max, 0.55)) * 150, a = (a0 + hash(i.id) * span) * Math.PI / 180;
+    return [200 + r * Math.cos(a), 200 + r * Math.sin(a)];
+  }
+  function draw() {
+    const list = vis();
+    $('rdUpd').textContent = 'آخر تحديث: ' + new Date(D.at).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
+    const nl = D.items.filter(i => i.type === 'live').length;
+    $('rdLive').innerHTML = nl ? `🔴 ${nf.format(nl)} يبث الحين` : 'ما في أحد يبث الحين';
+    const labels = Object.entries(RSEC).map(([t, [a0, sp]]) => { const a = (a0 + sp / 2) * Math.PI / 180; return `<text x="${200 + 196 * Math.cos(a)}" y="${200 + 196 * Math.sin(a)}" class="rl">${RT[t][0]}</text>`; }).join('');
+    $('rdr').innerHTML = `<svg viewBox="-12 -12 424 424" class="rsvg">
+      <defs><radialGradient id="rbg"><stop offset="0" stop-color="#1b0d05"/><stop offset="1" stop-color="#060403"/></radialGradient>
+      <linearGradient id="rsw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5500" stop-opacity="0"/><stop offset="1" stop-color="#ff5500" stop-opacity=".35"/></linearGradient></defs>
+      <circle cx="200" cy="200" r="190" fill="url(#rbg)" stroke="#ff550055"/>
+      ${[150, 110, 70, 34].map(r => `<circle cx="200" cy="200" r="${r}" class="rr"/>`).join('')}
+      <path d="M200 10V390M10 200H390" class="rr"/>
+      ${Object.values(RSEC).map(([a0]) => { const a = a0 * Math.PI / 180; return `<path d="M200 200L${200 + 190 * Math.cos(a)} ${200 + 190 * Math.sin(a)}" class="rr d"/>`; }).join('')}
+      <g class="sweep"><path d="M200 200L390 200A190 190 0 0 0 ${200 + 190 * Math.cos(-0.6)} ${200 + 190 * Math.sin(-0.6)}Z" fill="url(#rsw)"/><path d="M200 200L390 200" stroke="#ff7a33" stroke-width="2"/></g>
+      ${labels}
+      ${list.map(i => { const [x, y] = pos(i), r = 4.5 + Math.min(5, Math.log10((i.w || 0) + 10) - 1); return `<g class="rp ${RT[i.type][1]} ${F.sel === i.id ? 'on' : ''}" data-ri="${esc(i.id)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${(r + 7).toFixed(1)}" class="h"/><circle r="${r.toFixed(1)}" class="c"/></g>`; }).join('')}
+      <circle cx="200" cy="200" r="5" fill="#ff5500"/></svg>`;
+    $('rdTypes').innerHTML = Object.entries(RT).map(([t, [n, c]]) => `<button class="rchip ${c} ${F.types.has(t) ? 'on' : ''}" data-rt="${t}"><i></i>${n} <b>${nf.format(D.items.filter(i => i.type === t).length)}</b></button>`).join('');
+    const ids = [...new Set(D.items.flatMap(i => i.ents))];
+    $('rdEnt').innerHTML = '<option value="">كل الشخصيات والعصابات</option>' + ids.map(id => `<option value="${esc(id)}" ${F.ent === id ? 'selected' : ''}>${esc(D.entNames[id] || id)}</option>`).join('');
+    const mx = Math.max(1, ...D.activity.map(a => a.n));
+    $('rdAct').innerHTML = D.activity.map(a => `<i style="height:${Math.max(4, a.n / mx * 100)}%" title="${esc(a.d)}: ${a.n}"><b>${a.n || ''}</b></i>`).join('');
+    const bars = (arr) => { const m = Math.max(1, ...arr.map(e => e.n)); return arr.map(e => `<a class="rtop" href="/wiki/${esc(e.id)}" data-go><span>${esc(e.name)}</span><b>${nf.format(e.n)} مقطع</b><em><s style="width:${e.n / m * 100}%"></s></em></a>`).join(''); };
+    $('rdTop').innerHTML = (D.chars.length || D.facs.length) ? `${D.chars.length ? '<h4>الشخصيات</h4>' + bars(D.chars) : ''}${D.facs.length ? '<h4>العصابات والجهات</h4>' + bars(D.facs) : ''}` : '<p class="sub">ما في مقاطع تذكر أسماء هالأسبوع</p>';
+    $('rdList').innerHTML = list.length ? list.slice(0, 60).map(i => `<button class="ritem ${RT[i.type][1]}" data-ri="${esc(i.id)}"><i></i><span><b>${esc(i.title)}</b><small>${RT[i.type][0]} · ${esc(i.sub)} · ${ago(i.t)}</small></span></button>`).join('') : '<div class="empty">ما في شي بهالفلتر</div>';
+  }
+  function pick(id) {
+    const i = D.items.find(x => x.id === id); if (!i) return; F.sel = id; draw();
+    const b = $('rdPick'); b.hidden = false;
+    b.innerHTML = `<span class="rchip ${RT[i.type][1]} on"><i></i>${RT[i.type][0]}</span><h3 style="margin:8px 0 4px">${esc(i.title)}</h3><p class="sub">${esc(i.sub)} · ${ago(i.t)}</p>
+      ${i.ents.length ? `<div class="cpeople">${i.ents.map(e => `<a href="/wiki/${esc(e)}" data-go>${esc(D.entNames[e] || e)}</a>`).join('')}</div>` : ''}
+      <button class="btn" id="rdGo" style="margin-top:10px">${i.type === 'live' || i.play ? '▶️ شغّل' : 'افتح'}</button>`;
+    $('rdGo').onclick = () => { if (i.kick) playKick(i.kick, i.name); else if (i.play) { store.set(i.play.id, i.play); play(i.play.id); } else if (i.go) { history.pushState(null, '', i.go); render(); scrollTo(0, 0); } };
+    if (innerWidth < 900) b.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  view.querySelector('.rdr-wrap').addEventListener('click', e => { const r = e.target.closest('[data-rt]'); if (r) { F.types.has(r.dataset.rt) ? F.types.delete(r.dataset.rt) : F.types.add(r.dataset.rt); if (!F.types.size) Object.keys(RT).forEach(t => F.types.add(t)); draw(); } });
+  view.addEventListener('click', e => { const p = e.target.closest('[data-ri]'); if (p) pick(p.dataset.ri); });
+  $('rdEnt').onchange = e => { F.ent = e.target.value; draw(); };
+  $('rdHrs').onchange = e => { F.hours = +e.target.value; draw(); };
+  draw();
+  radarTimer = setInterval(async () => { if (location.pathname !== '/radar') return clearInterval(radarTimer); try { D = await get('radar'); draw(); } catch {} }, 60e3);
 }
 
 // ---------- شاشة متعددة ----------
@@ -740,6 +983,12 @@ const routes = [
   [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b); }],
   [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
   [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
+  [/^\/detective$/, 'quiz', pageDetective, 'لعبة المحققين — البلدة الغامضة'],
+  [/^\/detective\/(z[a-f0-9]{8})$/, 'quiz', pageDetCase, 'لعبة المحققين — البلدة الغامضة'],
+  [/^\/memory$/, 'wiki', pageMemory, 'ذاكرة البلدة — البلدة الغامضة'],
+  [/^\/search$/, 'wiki', pageSearch, 'البحث — البلدة الغامضة'],
+  [/^\/watch$/, 'wiki', pageWatch, 'متابعاتي — البلدة الغامضة'],
+  [/^\/radar$/, 'live', pageRadar, 'رادار البلدة — البلدة الغامضة'],
   [/^\/cases$/, 'wiki', pageCases, 'ملفات القضايا الغامضة — البلدة الغامضة'],
   [/^\/cases\/([a-f0-9]{8})$/, 'wiki', pageCase, 'ملفات القضايا — البلدة الغامضة'],
   [/^\/multi$/, 'live', pageMulti, 'شاشة متعددة — البلدة الغامضة'],

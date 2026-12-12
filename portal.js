@@ -445,6 +445,33 @@ module.exports = function portal(ctx) {
       firstClip: pv(byDate[0]), top: [...vids].sort(byViews).slice(0, 12).map(pv), latest: [...vids].sort(byNew).slice(0, 12).map(pv) };
   }
 
+  // ---------- رادار البلدة ----------
+  // كل نقطة في الرادار شي حقيقي من الموقع (بث، مقطع، خبر، قضية، كلب)، ومكانها محسوب من نوعها وقِدمها، مو عشوائي
+  function radar() {
+    const now = Date.now(), H = 3600e3, items = [];
+    const ents = [...(db.characters || []).map(e => ({ e, k: 'c' })), ...(db.factions || []).map(e => ({ e, k: 'f' }))];
+    const entsOf = v => ents.filter(({ e }) => mentions(v, e)).map(({ e }) => e.id);
+    for (const k of db.kickLive?.items || []) items.push({ type: 'live', lvl: 'red', id: 'k:' + k.slug, title: k.title, sub: `${k.name} يبث الحين على كيك · ${nfmt(k.viewers)} مشاهد`, t: k.since ? new Date(String(k.since).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(k.since) ? '' : 'Z')).toISOString() : db.kickLive.at, w: k.viewers, kick: k.slug, name: k.name, ents: [] });
+    for (const l of live().now.slice(0, 6)) items.push({ type: 'live', lvl: 'red', id: 'y:' + l.id, title: l.title, sub: `${l.channelTitle} يبث الحين على يوتيوب`, t: l.publishedAt, w: l.views || 0, play: pv(l), ents: entsOf(l) });
+    for (const c of db.cases || []) if (c.status !== 'مغلقة') items.push({ type: 'case', lvl: 'red', id: 'c:' + c.id, title: c.title, sub: `قضية ${c.status}`, t: (c.date || '') + 'T12:00:00Z', w: 0, go: '/cases/' + c.id, ents: c.videos.map(id => db.videos[id]).filter(Boolean).flatMap(entsOf) });
+    for (const n of db.news || []) if (now - new Date(n.date) < 14 * 24 * H) items.push({ type: 'news', lvl: 'orange', id: 'n:' + n.id, title: n.title, sub: 'خبر من إدارة الموقع', t: n.date, w: 0, go: '/news/' + n.id, ents: [] });
+    for (const v of V()) if (now - new Date(v.publishedAt) < 7 * 24 * H) items.push({ type: 'clip', lvl: 'green', id: 'v:' + v.id, title: cleanTitle(v.title), sub: `${v.channelTitle} · ${nfmt(v.views)} مشاهدة`, t: v.publishedAt, w: v.views, play: pv(v), ents: entsOf(v) });
+    for (const k of Object.values(db.kickClips || {})) if (k.status === 'ready' && !k.hidden && now - new Date(k.created) < 3 * 24 * H)
+      items.push({ type: 'kclip', lvl: 'yellow', id: 'r:' + k.id, title: k.title, sub: `كلب من بث ${k.name} (عنوانه كتبه متابع، مو مؤكد)`, t: k.created, w: k.kickViews || 0, go: '/r/' + k.id, ents: [] });
+    for (const v of Object.values(db.kickVods || {})) if (v.status === 'saved' && !v.hidden && now - new Date(v.savedAt || v.date) < 7 * 24 * H)
+      items.push({ type: 'vod', lvl: 'green', id: 'b:' + v.uuid, title: v.title, sub: `بث ${v.name} انحفظ في الأرشيف`, t: v.date, w: v.kickViews || 0, go: '/k/' + v.uuid, ents: [] });
+    items.forEach(i => { i.ents = [...new Set(i.ents)]; });
+    items.sort((a, b) => (b.t || '').localeCompare(a.t || ''));
+    // أكثر الأسماء ظهوراً في مقاطع آخر ٧ أيام، ونشاط المقاطع لكل يوم في آخر ١٤ يوم
+    const week = V().filter(v => now - new Date(v.publishedAt) < 7 * 24 * H);
+    const top = list => list.map(e => ({ id: e.id, name: e.name, n: week.filter(v => mentions(v, e)).length })).filter(e => e.n).sort((a, b) => b.n - a.n).slice(0, 6);
+    const days = {};
+    for (let i = 13; i >= 0; i--) days[dayOf(now - i * 24 * H)] = 0;
+    for (const v of V()) { const d = dayOf(v.publishedAt); if (d in days) days[d]++; }
+    return { at: new Date().toISOString(), items: items.slice(0, 120), chars: top(db.characters || []), facs: top(db.factions || []),
+      activity: Object.entries(days).map(([d, n]) => ({ d, n })), entNames: Object.fromEntries(ents.map(({ e }) => [e.id, e.name])) };
+  }
+
   // ---------- الخط الزمني ----------
   function timeline() {
     const by = {};
@@ -526,6 +553,10 @@ module.exports = function portal(ctx) {
       }
       if (p === '/api/cases') return ok(cached('cases', 60e3, casesList));
       if (/^\/api\/cases\/[a-f0-9]{8}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('cs' + id, 60e3, () => casePage(id))); }
+      if (p === '/api/memory') { const d = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '') ? x : ''; const a = d(Q.a), b = d(Q.b); if (cache.size > 400) for (const k of cache.keys()) if (k.startsWith('mem:')) cache.delete(k); return send(res, 200, cached('mem:' + a + b, 300e3, () => memory(a, b)), undefined, { 'Cache-Control': 'public, max-age=300' }); }
+      if (p === '/api/search') { const q = String(Q.q || '').slice(0, 80); if (cache.size > 400) for (const k of cache.keys()) if (k.startsWith('sr:')) cache.delete(k); const r = q.trim() ? cached('sr:' + q, 60e3, () => search(q)) : null; return send(res, 200, r || { q, total: 0, ents: [], clips: [], vods: [], kclips: [], cases: [], news: [] }, undefined, { 'Cache-Control': 'public, max-age=60' }); }
+      if (p === '/api/watch') { const ids = String(Q.ids || '').split(',').filter(x => /^[cf]\d{1,5}$/.test(x)).slice(0, 60); return send(res, 200, watch(ids), undefined, { 'Cache-Control': 'public, max-age=60' }); }
+      if (p === '/api/radar') return send(res, 200, cached('radar', 30e3, radar), undefined, { 'Cache-Control': 'public, max-age=30' });
       if (p === '/api/ticker') return ok(cached('tk', 30e3, ticker), 30);
     }
     if (req.method === 'POST' && p.startsWith('/api/quiz/')) {
@@ -612,6 +643,77 @@ module.exports = function portal(ctx) {
     return false;
   }
 
+  // ---------- البحث في الأرشيف ----------
+  // يدوّر في كل شي حقيقي في الموقع: المقاطع، البثوث المحفوظة، الكلبات، القضايا، الأخبار، الشخصيات
+  function search(q) {
+    const words = norm(q).replace(/[^؀-ۿa-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 2).slice(0, 6);
+    if (!words.length) return null;
+    const has = t => { const x = norm(t); return words.every(w => x.includes(w)); };
+    const ents = entList().filter(({ e }) => has(e.name) || e.aliases.some(a => has(a)))
+      .slice(0, 8).map(({ e, kind }) => ({ id: e.id, name: e.name, kind, count: V().filter(v => mentions(v, e)).length }));
+    const clips = V().filter(v => has(v.title)).sort(byNew);
+    const vods = Object.values(db.kickVods || {}).filter(v => v.status === 'saved' && !v.hidden && has(v.title + ' ' + v.name)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const kc = Object.values(db.kickClips || {}).filter(k => k.status === 'ready' && !k.hidden && has(k.title + ' ' + k.name)).sort((a, b) => b.created.localeCompare(a.created));
+    const cases = (db.cases || []).filter(c => has(c.title + ' ' + c.summary + ' ' + c.evidence.join(' ')));
+    const news = (db.news || []).filter(n => has(n.title + ' ' + n.body));
+    return {
+      q: String(q).slice(0, 80), total: ents.length + clips.length + vods.length + kc.length + cases.length + news.length,
+      ents, clips: clips.slice(0, 40).map(pv), clipsTotal: clips.length,
+      vods: vods.slice(0, 12).map(v => ({ uuid: v.uuid, name: v.name, slug: v.slug, title: v.title, date: v.date, duration: v.duration })),
+      kclips: kc.slice(0, 12).map(k => ({ id: k.id, title: k.title, name: k.name, duration: k.duration, created: k.created })),
+      cases: cases.slice(0, 10).map(c => ({ id: c.id, title: c.title, status: c.status, date: c.date })),
+      news: news.slice(0, 10).map(n => ({ id: n.id, title: n.title, date: n.date })),
+    };
+  }
+
+  // ---------- ذاكرة البلدة ----------
+  // حالة البلدة في أي تاريخ محسوبة من تواريخ نشر المقاطع الحقيقية، ومقارنة تاريخين
+  function memory(a, b) {
+    const all = V(), first = all.reduce((m, v) => !m || v.publishedAt < m ? v.publishedAt : m, '').slice(0, 10) || today();
+    const clamp = d => d < first ? first : d > today() ? today() : d;
+    a = clamp(a || first); b = clamp(b || today()); if (a > b) [a, b] = [b, a];
+    const end = d => d + 'T23:59:59Z', back30 = d => new Date(new Date(d + 'T00:00:00Z') - 29 * 864e5).toISOString().slice(0, 10) + 'T00:00:00Z';
+    const st = d => { const upto = all.filter(v => v.publishedAt <= end(d)), recent = upto.filter(v => v.publishedAt >= back30(d));
+      return { clips: upto.length, recent: recent.length, channels: new Set(upto.map(v => v.channelId)).size, upto, recent }; };
+    const A = st(a), B = st(b);
+    const rows = entList().map(({ e, kind }) => {
+      const ra = A.recent.filter(v => mentions(v, e)).length, rb = B.recent.filter(v => mentions(v, e)).length;
+      const ta = A.upto.filter(v => mentions(v, e)).length, tb = B.upto.filter(v => mentions(v, e)).length;
+      return { id: e.id, name: e.name, kind, ra, rb, ta, tb };
+    }).filter(r => r.tb > 0 || r.ta > 0);
+    const rank = (k) => { const s = [...rows].sort((x, y) => y[k] - x[k]); return Object.fromEntries(s.map((r, i) => [r.id, r[k] ? i + 1 : null])); };
+    const rkA = rank('ra'), rkB = rank('rb');
+    rows.forEach(r => { r.rankA = rkA[r.id]; r.rankB = rkB[r.id]; });
+    rows.sort((x, y) => y.rb - x.rb || y.tb - x.tb);
+    // مقاطع الأسماء الأكثر ظهوراً شهر بشهر (آخر ١٢ شهر لين التاريخ الثاني)
+    const months = []; const bd = new Date(b + 'T00:00:00Z');
+    for (let i = 11; i >= 0; i--) { const d = new Date(Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth() - i, 1)); months.push(d.toISOString().slice(0, 7)); }
+    const topIds = [...rows].sort((x, y) => y.tb - x.tb).slice(0, 5);
+    const series = topIds.map(r => { const e = entList().find(x => x.e.id === r.id).e;
+      return { id: r.id, name: r.name, data: months.map(m => all.filter(v => v.publishedAt.startsWith(m) && mentions(v, e)).length) }; });
+    const pick = list => [...list].sort(byViews).slice(0, 4).map(pv);
+    return { first, a, b, A: { clips: A.clips, recent: A.recent.length, channels: A.channels }, B: { clips: B.clips, recent: B.recent.length, channels: B.channels }, rows: rows.slice(0, 30), months, series, topA: pick(A.recent), topB: pick(B.recent) };
+  }
+
+  // ---------- تابع شخصيتك ----------
+  const entList = () => [...(db.characters || []).map(e => ({ e, kind: 'char' })), ...(db.factions || []).map(e => ({ e, kind: 'fac' }))];
+  function watch(ids) {
+    const want = entList().filter(({ e }) => ids.includes(e.id));
+    if (!want.length) return { ents: [], items: [] };
+    const items = V().map(v => ({ v, ents: want.filter(({ e }) => mentions(v, e)).map(({ e }) => e.id) })).filter(x => x.ents.length)
+      .sort((a, b) => byNew(a.v, b.v)).slice(0, 60).map(x => ({ ...pv(x.v), ents: x.ents }));
+    return { ents: want.map(({ e, kind }) => ({ id: e.id, name: e.name, kind, count: V().filter(v => mentions(v, e)).length })), items };
+  }
+  // المقاطع المؤكدة الجديدة من آخر مرة، مع الأسماء اللي تذكرها (للتنبيهات)
+  function newSince(t) {
+    const out = [];
+    for (const v of V()) if ((v.addedAt || 0) > t && Date.now() - new Date(v.publishedAt) < 3 * 24 * 3600e3) {
+      const ents = entList().filter(({ e }) => mentions(v, e)).map(({ e }) => ({ id: e.id, name: e.name }));
+      if (ents.length) out.push({ v: pv(v), ents });
+    }
+    return out;
+  }
+
   const topToday = () => { const since = Date.now() - 24 * 3600e3; return V().filter(v => new Date(v.publishedAt) > since).sort(byViews)[0] || null; };
-  return { route, admin, clearCache, verified, topToday, approvedIds: () => { apCache = null; return [...approved()]; } };
+  return { route, admin, clearCache, verified, topToday, newSince, approvedIds: () => { apCache = null; return [...approved()]; } };
 };

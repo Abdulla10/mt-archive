@@ -692,8 +692,26 @@ function readBody(req) {
 const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
 const push = require('./push.js')({ db, save, log });
+const det = require('./detective.js')({ db, save, publicVideo });
 const clips = require('./clips.js')({ db, save, log, DATA_DIR });
 const stats = require('./stats.js')({ db, save });
+// تنبيه المتابعين: كل ١٠ دقايق نشيّك على المقاطع الجديدة، وكل جهاز يجيه تنبيه واحد عن الشخصيات اللي يتابعها
+setInterval(async () => {
+  try {
+    const last = db.state.watchAt || Date.now(); db.state.watchAt = Date.now();
+    const fresh = portal.newSince(last); if (!fresh.length) return;
+    const n = await push.sendEach(s => {
+      const f = new Set(s.follows), hits = fresh.filter(x => x.ents.some(e => f.has(e.id)));
+      if (!hits.length) return null;
+      const names = [...new Set(hits.flatMap(x => x.ents.filter(e => f.has(e.id)).map(e => e.name)))].slice(0, 3).join('، ');
+      return hits.length === 1
+        ? { title: `🎭 مقطع جديد عن ${names}`, body: hits[0].v.title, url: '/v/' + hits[0].v.id, tag: 'watch' }
+        : { title: `🎭 ${hits.length} مقاطع جديدة عن ${names}`, body: hits[0].v.title, url: '/watch', tag: 'watch' };
+    });
+    if (n) log(`تنبيه المتابعين وصل ${n} جهاز`);
+    save();
+  } catch (e) { console.error('watch', e.message); }
+}, 10 * 60e3);
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onLive: k => {
   push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
@@ -727,10 +745,11 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- الإشعارات ----
     if (p === '/api/push/key' && req.method === 'GET') return send(res, 200, { key: push.publicKey });
-    if ((p === '/api/push/sub' || p === '/api/push/unsub') && req.method === 'POST') {
+    if ((p === '/api/push/sub' || p === '/api/push/unsub' || p === '/api/push/follows') && req.method === 'POST') {
       if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
       const b = await readBody(req);
       if (p === '/api/push/unsub') { push.unsubscribe(String(b.endpoint || '')); return send(res, 200, { ok: true }); }
+      if (p === '/api/push/follows') return push.setFollows(String(b.endpoint || ''), b.follows) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'فعّل التنبيه أول' });
       return push.subscribe(b) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'ما قدرنا نفعّل التنبيه' });
     }
     if (p === '/sw.js') return send(res, 200, fs.readFileSync(path.join(PUB, 'sw.js')), 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
@@ -777,6 +796,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/vod/') && (req.method === 'GET' || req.method === 'HEAD')) return kick.serve(req, res, p.slice(5), SEC);
     if (p === '/api/kickvods' && req.method === 'GET') return send(res, 200, kick.list(), undefined, { 'Cache-Control': 'public, max-age=60' });
     // ---- البوابة: موسوعة، تحدّي، مباشر، أخبار ----
+    if (p.startsWith('/api/det')) { const r = await det.route(req, res, p, Q, ip, { send, readBody }); if (r !== false) return; }
     if (p.startsWith('/api/') && !p.startsWith('/api/admin/')) {
       const r = await portal.route(req, res, p, Q, ip, { send, readBody, likeKey });
       if (r !== false) return;
@@ -941,6 +961,7 @@ const server = http.createServer(async (req, res) => {
         save(); bust(); return send(res, 200, { ok: true, factions: db.factions });
       }
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
+      { const r = det.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -964,7 +985,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {
