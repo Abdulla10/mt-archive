@@ -291,6 +291,12 @@ function bars(obj, names) {
   const e = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, 8), tot = e.reduce((a, x) => a + x[1], 0) || 1;
   return e.map(([k, v]) => `<li><span>${esc(names[k] || k)}</span><b>${nf.format(v)} <small class="smp">(${Math.round(v / tot * 100)}٪)</small></b><em><s style="width:${Math.max(2, v / e[0][1] * 100)}%"></s></em></li>`).join('') || '<li class="sub">للحين ما في بيانات</li>';
 }
+fetch('/api/support').then(r => r.json()).then(d => { $('supUrl').value = d.url || ''; }).catch(() => {});
+$('supForm').onsubmit = async e => {
+  e.preventDefault(); $('supMsg').textContent = '';
+  try { const r = await api('support', { url: $('supUrl').value }); $('supUrl').value = r.url; $('supMsg').textContent = r.url ? '✔ انحفظ، والزر بيطلع في الموقع خلال دقيقة' : '✔ انشال الزر من الموقع'; }
+  catch (err) { $('supMsg').textContent = err.message; }
+};
 async function loadStats() {
   let r; try { r = await api('stats'); } catch { return; }
   $('vsSince').textContent = 'من ' + AR_D(r.all.since);

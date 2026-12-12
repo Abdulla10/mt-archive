@@ -463,3 +463,8 @@ body.reels-on .ticker{display:none}
 .foot p{max-width:560px;line-height:1.8}
 .offnote{display:inline-block;margin-top:12px;padding:6px 14px;border-radius:99px;background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--mute);font-size:12.5px;text-decoration:none}
 .offnote b{color:#fff;direction:ltr}
+
+/* زر الدعم */
+.sup{display:inline-flex;align-items:center;gap:6px;padding:11px 22px;border-radius:99px;background:var(--or);color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;box-shadow:0 8px 24px rgba(255,85,0,.3);margin-bottom:4px}
+.sup[hidden]{display:none}
+.sup:hover{background:var(--or2)}

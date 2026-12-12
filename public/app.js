@@ -727,6 +727,8 @@ async function render() {
   hit({ p, ref: firstHit ? document.referrer : '' }); firstHit = false;
   try { await r[2](...(p.match(r[0]) || []).slice(1)); } catch (e) { fail(e); }
 }
+// زر الدعم (يطلع إذا صاحب الموقع حط رابط Ko-fi في اللوحة)
+fetch('/api/support').then(r => r.json()).then(d => { if (/^https:\/\/(www\.)?ko-fi\.com\//.test(d.url || '')) { const b = $('supBtn'); b.href = d.url; b.hidden = false; } }).catch(() => {});
 // إحصائيات الزوار (لصاحب الموقع بس)
 let firstHit = true;
 function hit(b) { try { fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT': '1' }, body: JSON.stringify(b), keepalive: true }).catch(() => {}); } catch {} }

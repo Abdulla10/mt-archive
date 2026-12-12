@@ -780,6 +780,7 @@ const server = http.createServer(async (req, res) => {
       if (r !== false) return;
     }
     // ---- عام ----
+    if (p === '/api/support' && req.method === 'GET') return send(res, 200, { url: db.settings.supportUrl || '' }, undefined, { 'Cache-Control': 'public, max-age=60' });
     if (p === '/api/meta' && req.method === 'GET') return send(res, 200, meta(), undefined, { 'Cache-Control': 'public, max-age=60' });
     if (p === '/api/videos' && req.method === 'GET') return send(res, 200, query(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
     if (p.startsWith('/api/video/') && req.method === 'GET') {
@@ -940,6 +941,13 @@ const server = http.createServer(async (req, res) => {
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
+      if (route === 'support' && req.method === 'POST') {
+        let u = String(body.url || '').trim().replace(/^http:\/\//i, 'https://');
+        if (u && !/^https:\/\//i.test(u)) u = 'https://' + u;
+        u = u.replace(/\/+$/, '');
+        if (u && !/^https:\/\/(www\.)?ko-fi\.com\/[\w-]{2,60}$/i.test(u)) return send(res, 400, { error: 'الرابط لازم يكون رابط صفحتك في Ko-fi، مثل ko-fi.com/ghamida' });
+        db.settings.supportUrl = u; save(); return send(res, 200, { ok: true, url: u });
+      }
       if (route === 'stats') return send(res, 200, stats.report());
       if (route === 'kclip-status') return send(res, 200, kclips.status());
       if (route === 'kclip-run' && req.method === 'POST') { kclips.tick(); return send(res, 200, { ok: true }); }
