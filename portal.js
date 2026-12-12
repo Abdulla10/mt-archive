@@ -15,6 +15,8 @@ module.exports = function portal(ctx) {
   db.settings.kick ??= ['xEiD', 'D7MX', 'Fahad', 'AbuSwe7l', 'Firas', 'tmnaa', 'SXB'];
 
   const RESPECT = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i; // ريسبكت + فواز جنازة: ما نبيهم
+  // كلمات تدل إن المقطع مو عن ميستري (مثل مسابقة الرياضيات الهندية MTRP)
+  const NOT_MT = /\b(nmtc|ioqm|prmo|inmo|imo|rmo|olympiads?|maths?|mathematics|jee|neet|ntse|cbse|icse|syllabus|webinar|guidance session|talented students|exam|class \d+|grade \d+|tutorial)\b/i;
   const MIN_ENT = 3; // الاسم ما يطلع إلا إذا عنده ٣ مقاطع أو أكثر
   const AR = /[؀-ۿ]{2,}/;
   const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
@@ -49,6 +51,7 @@ module.exports = function portal(ctx) {
     // صارم: ما نعرض إلا المقطع اللي عنوانه نفسه يقول إنه من ميستري تاون، وما يذكر سيرفر ريسبكت
     const t = v.title || '';
     if (RESPECT.test(t)) return false;
+    if (NOT_MT.test(t)) return false; // مسابقات رياضيات هندية ودروس اسمها بالصدفة MTRP
     if ((v.publishedAt || '') < '2024-01-01') return false; // السنين القديمة مشالة
     return strongIn(t) || /mystery\s*town|mysterytown/i.test(t);
   }
