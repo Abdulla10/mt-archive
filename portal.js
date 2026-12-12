@@ -16,7 +16,10 @@ module.exports = function portal(ctx) {
 
   const RESPECT = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i; // ريسبكت + فواز جنازة: ما نبيهم
   // كلمات تدل إن المقطع مو عن ميستري (مثل مسابقة الرياضيات الهندية MTRP)
-  const NOT_MT = /\b(nmtc|ioqm|prmo|inmo|imo|rmo|olympiads?|maths?|mathematics|jee|neet|ntse|cbse|icse|syllabus|webinar|guidance session|talented students|exam|class \d+|grade \d+|tutorial)\b/i;
+  const NOT_MT = /\b(nmtc|ioqm|prmo|inmo|imo|rmo|olympiads?|maths?|mathematics|jee|neet|ntse|cbse|icse|syllabus|webinar|guidance session|talented students|exam|class \d+|grades? \d+|tutorial|isi kolkata|vedantu|contest)\b/i;
+  // قنوات مو لها علاقة بميستري دخلت بالغلط
+  db.settings.banned ??= [];
+  for (const c of ['UC6ZNKyptoGkiJ12VdQW2eAw', 'UCPFn447O8-X7UdcW3AmIydQ']) if (!db.settings.banned.includes(c)) db.settings.banned.push(c);
   const MIN_ENT = 3; // الاسم ما يطلع إلا إذا عنده ٣ مقاطع أو أكثر
   const AR = /[؀-ۿ]{2,}/;
   const GTA = /قراند|جراند|\bgta\b|gta\s*5|الحيا[ةه] الواقعي[ةه]|رول ?بلاي|roleplay|fivem|سيرفر|السوات|عصاب[ةه]|مداهم[ةه]|الشرط[ةه]|مستري|ميستري|\bmt\b|كيلر|تشاندلر|فلاديمير|ليل ويزي|عبد ?الصمد|القرشي|ماثيو ستانلي|لطام/i;
