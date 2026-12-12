@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases(); loadMap();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -298,59 +298,27 @@ $('supForm').onsubmit = async e => {
   catch (err) { $('supMsg').textContent = err.message; }
 };
 // ---------- ملفات القضايا ----------
-let CSD = { cases: [], places: [] };
+let CSD = { cases: [] };
 async function loadCases() {
   try { CSD = await api('cases'); } catch { return; }
-  $('csPlace').innerHTML = '<option value="">بدون مكان</option>' + CSD.places.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   $('csList').innerHTML = CSD.cases.map(c => `<li><span><a href="/cases/${esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a><span class="smp">${esc(c.status)} · ${esc(c.date)} · ${c.videos.length} مقطع</span></span><span><button class="mini" data-csed="${esc(c.id)}">تعديل</button> <button class="mini" data-csdel="${esc(c.id)}">حذف</button></span></li>`).join('') || '<li class="sub">للحين ما في قضايا</li>';
 }
 function csFill(c = {}) {
   $('csId').value = c.id || ''; $('csTitle').value = c.title || ''; $('csStatus').value = c.status || 'مفتوحة';
-  $('csDate').value = c.date || new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10); $('csPlace').value = c.placeId || '';
+  $('csDate').value = c.date || new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
   $('csSum').value = c.summary || ''; $('csEv').value = (c.evidence || []).join('\n');
   $('csVid').value = (c.videos || []).map(id => 'https://youtu.be/' + id).join('\n'); $('csMsg').textContent = '';
 }
 $('csNew').onclick = () => { csFill(); $('csTitle').focus(); };
 $('csForm').onsubmit = async e => {
   e.preventDefault(); $('csMsg').textContent = '';
-  try { await api('case-save', { id: $('csId').value, title: $('csTitle').value, status: $('csStatus').value, date: $('csDate').value, placeId: $('csPlace').value, summary: $('csSum').value, evidence: $('csEv').value, videos: $('csVid').value });
+  try { await api('case-save', { id: $('csId').value, title: $('csTitle').value, status: $('csStatus').value, date: $('csDate').value, summary: $('csSum').value, evidence: $('csEv').value, videos: $('csVid').value });
     $('csMsg').textContent = '✔ انحفظت القضية'; csFill(); loadCases(); } catch (err) { $('csMsg').textContent = err.message; }
 };
 document.addEventListener('click', async e => {
   const ed = e.target.closest('[data-csed]'); if (ed) { csFill(CSD.cases.find(c => c.id === ed.dataset.csed)); $('csTitle').scrollIntoView({ block: 'center' }); return; }
   const dl = e.target.closest('[data-csdel]'); if (dl && confirm('تحذف هذي القضية؟')) { try { await api('case-delete', { id: dl.dataset.csdel }); loadCases(); toast('انحذفت'); } catch (err) { toast(err.message); } }
 });
-
-// ---------- خريطة البلدة ----------
-let AM = [], amPZ = null, amMark = null;
-function amDraw(sel) {
-  $('amBox').innerHTML = TownMap.svg(AM, { sel, mark: amMark });
-  amPZ = TownMap.panZoom($('amBox'));
-}
-async function loadMap() { try { AM = await api('map'); } catch { return; } amDraw(); }
-function amOpen(pl) {
-  $('amForm').hidden = false; $('amMsg').textContent = '';
-  $('amId').value = pl.id || ''; $('amName').value = pl.name || ''; $('amKind').value = pl.kind || 'مقر';
-  $('amAlias').value = (pl.aliases || []).filter(a => a !== pl.name).join('، '); $('amDesc').value = pl.desc || '';
-  $('amX').value = pl.wx; $('amY').value = pl.wy; $('amDel').hidden = !pl.id;
-  $('amInfo').textContent = pl.id ? `${pl.count} مقطع يذكر هالمكان. تقدر تضغط على مكان ثاني في الخريطة عشان تنقله.` : 'مكان جديد: اكتب اسمه واحفظ.';
-  amMark = { wx: pl.wx, wy: pl.wy }; amDraw(pl.id); $('amName').focus();
-}
-$('amBox').addEventListener('click', e => {
-  if (amPZ && amPZ.moved()) return;
-  const g = e.target.closest('[data-place]');
-  if (g) return amOpen(AM.find(p => p.id === g.dataset.place));
-  const pt = amPZ.pt(e.clientX, e.clientY), w = TownMap.fromXY(pt.x, pt.y);
-  if (!$('amForm').hidden && $('amId').value) { $('amX').value = w.wx; $('amY').value = w.wy; amMark = w; amDraw($('amId').value); $('amInfo').textContent = 'انتقل المكان، اضغط «حفظ المكان».'; return; }
-  amOpen({ ...w, kind: 'مقر' });
-});
-$('amForm').onsubmit = async e => {
-  e.preventDefault(); $('amMsg').textContent = '';
-  try { const r = await api('map-save', { id: $('amId').value, name: $('amName').value, kind: $('amKind').value, aliases: $('amAlias').value, desc: $('amDesc').value, wx: +$('amX').value, wy: +$('amY').value });
-    AM = r.places; amMark = null; $('amForm').hidden = true; amDraw(); toast('انحفظ المكان'); loadCases(); } catch (err) { $('amMsg').textContent = err.message; }
-};
-$('amDel').onclick = async () => { if (!confirm('تحذف هالمكان من الخريطة؟')) return; try { const r = await api('map-delete', { id: $('amId').value }); AM = r.places; amMark = null; $('amForm').hidden = true; amDraw(); } catch (err) { toast(err.message); } };
-$('amCancel').onclick = () => { amMark = null; $('amForm').hidden = true; amDraw(); };
 
 async function loadStats() {
   let r; try { r = await api('stats'); } catch { return; }

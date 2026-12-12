@@ -70,49 +70,6 @@ module.exports = function portal(ctx) {
   const byViews = (a, b) => b.views - a.views;
   const byNew = (a, b) => b.publishedAt.localeCompare(a.publishedAt);
 
-  // ---------- خريطة البلدة ----------
-  // أماكن حقيقية في خريطة اللعبة (إحداثيات العالم في GTA V)، وكل مكان يرتبط بالمقاطع اللي عنوانها يذكره
-  // المكان ما يطلع للناس إلا إذا عنده مقطع حقيقي واحد على الأقل
-  const PLACES = [
-    ['مستشفى بيلبوكس', 'مكان', 300, -585, ['مستشفى', 'المستشفى', 'بيلبوكس', 'pillbox']],
-    ['مركز شرطة ميشن رو', 'مكان', 440, -985, ['مركز الشرطه', 'مركز شرطه', 'ميشن رو', 'mission row']],
-    ['بنك باسيفيك ستاندرد', 'مكان', 235, 216, ['البنك المركزي', 'باسيفيك', 'pacific standard']],
-    ['بنك فليكا', 'مكان', 150, -1040, ['فليكا', 'فليكا بنك', 'fleeca']],
-    ['سجن بولينغبروك', 'مكان', 1850, 2600, ['السجن', 'سجن', 'بولينغبروك', 'bolingbroke']],
-    ['مطار لوس سانتوس', 'مكان', -1037, -2737, ['المطار', 'مطار']],
-    ['برج ميز بانك', 'مكان', -75, -818, ['ميز بانك', 'maze bank']],
-    ['لوحة فاينوود', 'مكان', 711, 1198, ['فاينوود', 'vinewood']],
-    ['ساندي شورز', 'منطقة', 1850, 3700, ['ساندي شورز', 'ساندي', 'sandy shores', 'sandy']],
-    ['باليتو باي', 'منطقة', -150, 6400, ['باليتو', 'paleto']],
-    ['جبل تشيلياد', 'منطقة', 500, 5600, ['تشيلياد', 'chiliad']],
-    ['قاعدة فورت زانكودو', 'مكان', -2200, 3100, ['زانكودو', 'القاعده العسكريه', 'zancudo']],
-    ['قروف ستريت', 'منطقة', 100, -1900, ['قروف', 'grove street']],
-    ['ميناء لوس سانتوس', 'مكان', 900, -3000, ['الميناء', 'ميناء']],
-    ['رصيف ديل بيرو', 'مكان', -1640, -1060, ['ديل بيرو', 'del perro', 'فسبوتشي', 'vespucci']],
-    ['كازينو دايموند', 'مكان', 925, 46, ['الكازينو', 'كازينو', 'casino']],
-    ['مختبرات هيومن', 'مكان', 3600, 3700, ['هيومن لاب', 'هيومن', 'humane']],
-    ['قريب سيد', 'منطقة', 1700, 4800, ['قريب سيد', 'grapeseed']],
-  ];
-  if (!db.places || (db.state.placeVer || 0) < 1) {
-    db.places = PLACES.map(([name, kind, wx, wy, aliases], i) => ({ id: 'p' + (i + 1), name, kind, wx, wy, aliases, desc: '' }));
-    db.state.placeVer = 1;
-  }
-  const placeVids = pl => V().filter(v => pl.aliases.some(a => hit(norm(v.title), a)));
-  function mapData(all = false) {
-    return db.places.map(pl => {
-      const vids = placeVids(pl);
-      const first = vids.reduce((m, v) => !m || v.publishedAt < m ? v.publishedAt : m, '');
-      return { id: pl.id, name: pl.name, kind: pl.kind, wx: pl.wx, wy: pl.wy, count: vids.length, first, ...(all ? { aliases: pl.aliases, desc: pl.desc } : {}) };
-    }).filter(p => all || p.count > 0);
-  }
-  function placePage(id) {
-    const pl = db.places.find(p => p.id === id); if (!pl) return null;
-    const vids = placeVids(pl); if (!vids.length) return null;
-    const old = [...vids].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
-    return { id: pl.id, name: pl.name, kind: pl.kind, desc: pl.desc, count: vids.length, views: vids.reduce((s, v) => s + v.views, 0),
-      first: old[0].publishedAt, firstVid: pv(old[0]), top: [...vids].sort(byViews).slice(0, 6).map(pv), latest: [...vids].sort(byNew).slice(0, 30).map(pv) };
-  }
-
   // ---------- ملفات القضايا الغامضة ----------
   // القضايا يكتبها صاحب الموقع من اللوحة، والشخصيات المرتبطة تطلع بروحها من عناوين المقاطع الحقيقية
   db.cases ??= [];
@@ -121,9 +78,8 @@ module.exports = function portal(ctx) {
     const vids = c.videos.map(id => db.videos[id]).filter(v => v && !v.hidden);
     const ents = [...(db.characters || []).map(e => ({ e, k: 'c' })), ...(db.factions || []).map(e => ({ e, k: 'f' }))]
       .filter(({ e }) => vids.some(v => mentions(v, e))).map(({ e, k }) => ({ id: e.id, name: e.name, kind: k === 'f' ? 'fac' : 'char' }));
-    const pl = c.placeId ? db.places.find(p => p.id === c.placeId) : null;
     const o = { id: c.id, title: c.title, status: c.status, date: c.date, summary: full ? c.summary : c.summary.slice(0, 160), count: vids.length,
-      thumb: vids[0] ? pv(vids[0]).thumb : '', people: ents, place: pl ? { id: pl.id, name: pl.name } : null };
+      thumb: vids[0] ? pv(vids[0]).thumb : '', people: ents };
     if (full) { o.evidence = c.evidence; o.videos = vids.sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).map(pv); }
     return o;
   }
@@ -568,8 +524,6 @@ module.exports = function portal(ctx) {
         return send(res, 200, db.settings.kick.map(n => { const slug = n.toLowerCase(), l = lv[slug]; return { name: n, slug, live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
           .sort((a, b) => b.live - a.live || b.viewers - a.viewers), undefined, { 'Cache-Control': 'public, max-age=60' });
       }
-      if (p === '/api/map') return ok(cached('map', 120e3, () => mapData()));
-      if (/^\/api\/map\/p\d{1,4}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('mp' + id, 120e3, () => placePage(id))); }
       if (p === '/api/cases') return ok(cached('cases', 60e3, casesList));
       if (/^\/api\/cases\/[a-f0-9]{8}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('cs' + id, 60e3, () => casePage(id))); }
       if (p === '/api/ticker') return ok(cached('tk', 30e3, ticker), 30);
@@ -601,21 +555,7 @@ module.exports = function portal(ctx) {
         entities: [...(db.characters || []).map(c => ({ key: 'char:' + c.name, name: c.name })), ...(db.factions || []).map(f => ({ key: 'fac:' + f.name, name: f.name }))],
       });
     }
-    if (route === 'map') return send(res, 200, mapData(true));
-    if (route === 'map-save') {
-      const name = String(body.name || '').trim().slice(0, 60); if (!name) return send(res, 400, { error: 'اكتب اسم المكان' });
-      const wx = Math.round(+body.wx), wy = Math.round(+body.wy);
-      if (!isFinite(wx) || !isFinite(wy) || wx < -4500 || wx > 5000 || wy < -4500 || wy > 8500) return send(res, 400, { error: 'حدد المكان على الخريطة' });
-      const aliases = [...new Set([name, ...String(body.aliases || '').split(/[\n,،]/)].map(a => a.trim()).filter(a => a.length >= 2))].slice(0, 12);
-      const kind = ['مقر', 'مكان', 'منطقة'].includes(body.kind) ? body.kind : 'مكان';
-      const desc = String(body.desc || '').trim().slice(0, 500);
-      const ex = db.places.find(p => p.id === body.id);
-      if (ex) Object.assign(ex, { name, kind, wx, wy, aliases, desc });
-      else db.places.push({ id: 'p' + (Math.max(0, ...db.places.map(p => +p.id.slice(1))) + 1), name, kind, wx, wy, aliases, desc });
-      return done({ ok: true, places: mapData(true) });
-    }
-    if (route === 'map-delete') { db.places = db.places.filter(p => p.id !== body.id); return done({ ok: true, places: mapData(true) }); }
-    if (route === 'cases') return send(res, 200, { cases: [...db.cases].sort((a, b) => (b.date || '').localeCompare(a.date || '')), places: db.places.map(p => ({ id: p.id, name: p.name })) });
+    if (route === 'cases') return send(res, 200, { cases: [...db.cases].sort((a, b) => (b.date || '').localeCompare(a.date || '')) });
     if (route === 'case-save') {
       const title = String(body.title || '').trim().slice(0, 120); if (!title) return send(res, 400, { error: 'اكتب عنوان القضية' });
       const summary = String(body.summary || '').trim().slice(0, 4000); if (!summary) return send(res, 400, { error: 'اكتب ملخص القضية' });
@@ -626,10 +566,9 @@ module.exports = function portal(ctx) {
       for (const l of lines) { const id = ytId(l); if (id && db.videos[id]) { if (!videos.includes(id)) videos.push(id); } else bad.push(l); }
       if (bad.length) return send(res, 400, { error: 'هذي الروابط مو موجودة في أرشيف الموقع: ' + bad.slice(0, 3).join(' ، ') });
       if (!videos.length) return send(res, 400, { error: 'حط رابط مقطع واحد على الأقل كدليل' });
-      const placeId = db.places.some(p => p.id === body.placeId) ? body.placeId : '';
       const ex = db.cases.find(c => c.id === body.id);
-      if (ex) Object.assign(ex, { title, summary, status, date, evidence, videos, placeId });
-      else db.cases.push({ id: crypto.randomBytes(4).toString('hex'), title, summary, status, date, evidence, videos, placeId, created: new Date().toISOString() });
+      if (ex) Object.assign(ex, { title, summary, status, date, evidence, videos });
+      else db.cases.push({ id: crypto.randomBytes(4).toString('hex'), title, summary, status, date, evidence, videos, created: new Date().toISOString() });
       return done({ ok: true });
     }
     if (route === 'case-delete') { db.cases = db.cases.filter(c => c.id !== body.id); return done({ ok: true }); }

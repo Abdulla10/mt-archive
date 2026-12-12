@@ -105,7 +105,6 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <label class="field" style="flex:1;min-width:130px"><select id="csStatus"><option>مفتوحة</option><option>مغلقة</option><option>غامضة</option></select></label>
           <label class="field" style="flex:1;min-width:130px"><input id="csDate" type="date"></label>
-          <label class="field" style="flex:1;min-width:130px"><select id="csPlace"><option value="">بدون مكان</option></select></label>
         </div>
         <label class="field"><textarea id="csSum" rows="5" maxlength="4000" placeholder="ملخص القضية: وش صار، ومتى، ومين كان فيها"></textarea></label>
         <label class="field"><textarea id="csEv" rows="4" placeholder="الأدلة، كل دليل في سطر"></textarea></label>
@@ -114,21 +113,6 @@
         <p class="msg" id="csMsg"></p>
       </form>
       <ul class="chlist" id="csList"></ul>
-    </section>
-
-    <section class="panel">
-      <h2>خريطة البلدة 🗺️</h2>
-      <p class="sub">الأماكن اللي عليها نقطة برتقالية. اضغط على أي مكان عشان تعدّله، أو اضغط على أي نقطة فاضية في الخريطة عشان تضيف مكان جديد (مثل مقر عصابة). المكان ما يطلع في الموقع إلا إذا فيه مقاطع عنوانها يذكره.</p>
-      <div class="admap" id="amBox"></div>
-      <form id="amForm" class="stack" style="margin-top:10px" hidden>
-        <input type="hidden" id="amId"><input type="hidden" id="amX"><input type="hidden" id="amY">
-        <label class="field"><input id="amName" placeholder="اسم المكان" maxlength="60"></label>
-        <label class="field"><select id="amKind"><option value="مكان">مكان</option><option value="مقر">مقر عصابة أو جهة</option><option value="منطقة">منطقة</option></select></label>
-        <label class="field"><textarea id="amAlias" rows="2" placeholder="أسماء ثانية للمكان تنكتب في عناوين المقاطع، افصل بينها بفاصلة"></textarea></label>
-        <label class="field"><textarea id="amDesc" rows="2" maxlength="500" placeholder="وصف قصير (اختياري)"></textarea></label>
-        <div style="display:flex;gap:8px"><button class="btn primary sm" type="submit">حفظ المكان</button><button class="btn outline sm" type="button" id="amDel">حذف</button><button class="btn outline sm" type="button" id="amCancel">إلغاء</button></div>
-        <p class="sub" id="amInfo"></p><p class="msg" id="amMsg"></p>
-      </form>
     </section>
 
     <section class="panel">
@@ -276,7 +260,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/townmap.js?v=2"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>

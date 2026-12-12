@@ -469,34 +469,6 @@ body.reels-on .ticker{display:none}
 .sup[hidden]{display:none}
 .sup:hover{background:var(--or2)}
 
-/* خريطة البلدة */
-.mapwrap{position:relative}
-.mapbox{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#0b1622;touch-action:none;max-height:78vh}
-.tmap{display:block;width:100%;height:auto;max-height:78vh;user-select:none;-webkit-user-select:none}
-.tmap .sea{fill:#0b1622}.tmap .land{fill:#1c1a16;stroke:#3a3328;stroke-width:2}
-.tmap .city{fill:#26211b;stroke:#3a3328;stroke-dasharray:4 4}
-.tmap .lake{fill:#0f2233;stroke:#22384c}.tmap .ridge{fill:none;stroke:#3d362b;stroke-width:10;stroke-linecap:round;opacity:.6}
-.tmap .reg{fill:rgba(255,255,255,.22);font-family:"Alexandria",sans-serif;font-weight:700;text-anchor:middle;pointer-events:none}
-.tmap .pin{cursor:pointer}
-.tmap .pi{transform:scale(var(--ps,1))}
-.tmap.far .pin:not(.sel) .lbl{display:none}
-.tmap .pin .halo{fill:rgba(255,85,0,.18)}
-.tmap .pin .dot{fill:#ff5500;stroke:#fff;stroke-width:2.5}
-.tmap .pin.area .dot{fill:#f59e0b}.tmap .pin.hq .dot{fill:#7c3aed}
-.tmap .pin .n{fill:#fff;font:700 14px "Alexandria",sans-serif;text-anchor:middle;pointer-events:none}
-.tmap .pin .lbl{fill:#fff;font:600 14px "IBM Plex Sans Arabic",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#000;stroke-width:4px;pointer-events:none}
-.tmap .pin.sel .halo{fill:rgba(255,255,255,.35)}.tmap .pin.sel .dot{stroke-width:4}
-.tmap .mark{fill:#22e06b;stroke:#fff;stroke-width:3}
-.mapctl{position:absolute;top:12px;left:12px;display:grid;gap:6px}
-.mapctl button{width:40px;height:40px;border-radius:12px;background:rgba(0,0,0,.65);border:1px solid var(--line);color:#fff;font-size:20px;cursor:pointer}
-.maplist{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none}
-.mchip{flex:none;padding:8px 14px;border-radius:99px;background:var(--s1);border:1px solid var(--line);color:var(--ink);font:500 13.5px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
-.mchip b{color:var(--or);margin-inline-start:4px}
-.mplace{margin-top:18px}.mplace h3{font-size:16px;margin:20px 0 10px}
-.mph{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.mph h2{margin:4px 0}.mph p{margin:2px 0;color:var(--mute);font-size:13.5px}.mph .mdesc{color:var(--ink);margin-top:8px}
-.mapnote{color:var(--mute);font-size:12px;margin-top:14px}
-
 /* ملفات القضايا */
 .cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .case{display:block;background:var(--s1);border:1px solid var(--line);border-radius:16px;overflow:hidden;color:var(--ink);text-decoration:none}

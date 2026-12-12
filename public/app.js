@@ -65,7 +65,6 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/versus" data-go>${I.vs}المواجهات</a>
   <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
   <a href="/kick" data-go>${I.live}أرشيف كيك</a>
-  <a href="/map" data-go>🗺️ خريطة البلدة</a>
   <a href="/cases" data-go>🗂️ ملفات القضايا</a>
   <a href="/multi" data-go>📺 شاشة متعددة</a>
   <a href="/clips" data-go>✂️ لقطات الجمهور</a>
@@ -543,7 +542,7 @@ const CST = { 'مفتوحة': 'open', 'مغلقة': 'closed', 'غامضة': 'mys
 const caseCard = c => `<a class="case" href="/cases/${esc(c.id)}" data-go>
   <div class="cthumb">${thumbOk(c.thumb) ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : ''}<span class="cst ${CST[c.status] || ''}">${esc(c.status)}</span></div>
   <div class="cbody"><span class="cdate">ملف رقم ${esc(c.id.slice(0, 4).toUpperCase())} · ${date(c.date)}</span><h3>${esc(c.title)}</h3><p>${esc(c.summary)}${c.summary.length >= 160 ? '…' : ''}</p>
-  <div class="cpeople">${c.people.slice(0, 4).map(e => `<span>${esc(e.name)}</span>`).join('')}${c.place ? `<span class="cpl">📍 ${esc(c.place.name)}</span>` : ''}</div></div></a>`;
+  <div class="cpeople">${c.people.slice(0, 4).map(e => `<span>${esc(e.name)}</span>`).join('')}</div></div></a>`;
 async function pageCases() {
   const list = await get('cases');
   view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🗂️ ملفات القضايا</span>${head('ملفات القضايا الغامضة', 'جرائم وقضايا وأحداث صارت في ميستري تاون، كل قضية مع أدلتها ومقاطعها والشخصيات اللي ظهرت فيها')}
@@ -559,45 +558,10 @@ async function pageCase(id) {
     <div class="csum">${esc(c.summary).replace(/\n/g, '<br>')}</div>
     ${c.evidence.length ? `<h3>🔎 الأدلة</h3><ol class="cev">${c.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ol>` : ''}
     ${c.people.length ? `<h3>👥 الشخصيات المرتبطة</h3><div class="cpeople big">${c.people.map(e => `<a href="/wiki/${esc(e.id)}" data-go>${esc(e.name)}</a>`).join('')}</div>` : ''}
-    ${c.place ? `<h3>📍 مكان القضية</h3><div class="cpeople big"><a href="/map/${esc(c.place.id)}" data-go>${esc(c.place.name)} — شوفه على الخريطة</a></div>` : ''}
     <h3>🎬 المقاطع (من الأقدم للأحدث)</h3><div class="grid">${c.videos.map(v => card(v)).join('')}</div>
     <div class="acts" style="margin-top:18px"><button class="btn" id="csShare">مشاركة القضية</button></div>
   </article></div>`;
   $('csShare').onclick = () => share(c.title + ' — ملفات القضايا', '/cases/' + c.id);
-}
-
-// ---------- خريطة البلدة ----------
-async function pageMap(sel = '') {
-  const places = await get('map');
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🗺️ خريطة البلدة</span>${head('خريطة ميستري تاون', 'أماكن حقيقية من خريطة اللعبة، وكل مكان معه مقاطع ميستري اللي عنوانها يذكره. اضغط على أي دائرة، والرقم داخلها عدد المقاطع')}
-    ${places.length ? `<div class="mapwrap"><div class="mapbox" id="mapBox">${TownMap.svg(places, { sel })}</div>
-      <div class="mapctl"><button id="mzi" aria-label="تكبير">＋</button><button id="mzo" aria-label="تصغير">－</button><button id="mzr" aria-label="الخريطة كاملة">⤢</button></div>
-      <div class="maplist">${[...places].sort((a, b) => b.count - a.count).map(p => `<button class="mchip" data-mp="${esc(p.id)}">${esc(p.name)} <b>${nf.format(p.count)}</b></button>`).join('')}</div></div>
-      <div id="mapPlace"></div>
-      <p class="mapnote">الخريطة رسم مبسّط من الموقع، مو خريطة اللعبة الأصلية. والأماكن تنربط بالمقاطع حسب عناوينها بس.</p>` : '<div class="empty">للحين ما في مقاطع تذكر أماكن</div>'}
-  </section></div>`;
-  if (!places.length) return;
-  const box = $('mapBox'), pz = TownMap.panZoom(box);
-  $('mzi').onclick = () => pz.zoom(1 / 1.4); $('mzo').onclick = () => pz.zoom(1.4); $('mzr').onclick = () => pz.reset();
-  async function open(id, focus) {
-    const pl = places.find(p => p.id === id); if (!pl) return;
-    box.querySelectorAll('.pin').forEach(g => g.classList.toggle('sel', g.dataset.place === id));
-    if (focus) pz.focus(pl.wx, pl.wy);
-    history.replaceState(null, '', '/map/' + id);
-    const d = $('mapPlace'); d.innerHTML = '<div class="cbar"><i></i></div>';
-    let r; try { r = await get('map/' + id); } catch { d.innerHTML = ''; return; }
-    d.innerHTML = `<div class="mplace"><div class="mph"><div><span class="kicker">${esc(r.kind)}</span><h2>${esc(r.name)}</h2>
-        <p>${nf.format(r.count)} مقطع يذكره · ${nc.format(r.views)} مشاهدة · أول ذكر ${date(r.first)}</p>${r.desc ? `<p class="mdesc">${esc(r.desc)}</p>` : ''}</div>
-        <button class="btn ghost" id="mpShare">مشاركة</button></div>
-      <h3>أول مقطع ذكره</h3><div class="row">${card(r.firstVid)}</div>
-      <h3>الأكثر مشاهدة</h3><div class="row">${r.top.map(v => card(v)).join('')}</div>
-      <h3>آخر المقاطع</h3><div class="grid">${r.latest.map(v => card(v)).join('')}</div></div>`;
-    $('mpShare').onclick = () => share(r.name + ' — خريطة ميستري تاون', '/map/' + r.id);
-    if (!focus) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-  box.addEventListener('click', e => { if (pz.moved()) return; const g = e.target.closest('[data-place]'); if (g) open(g.dataset.place, false); });
-  view.querySelector('.maplist').addEventListener('click', e => { const b = e.target.closest('[data-mp]'); if (b) open(b.dataset.mp, true); });
-  if (sel) open(sel, true);
 }
 
 // ---------- شاشة متعددة ----------
@@ -778,8 +742,6 @@ const routes = [
   [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
   [/^\/cases$/, 'wiki', pageCases, 'ملفات القضايا الغامضة — البلدة الغامضة'],
   [/^\/cases\/([a-f0-9]{8})$/, 'wiki', pageCase, 'ملفات القضايا — البلدة الغامضة'],
-  [/^\/map$/, 'wiki', pageMap, 'خريطة ميستري تاون — البلدة الغامضة'],
-  [/^\/map\/(p\d{1,4})$/, 'wiki', pageMap, 'خريطة ميستري تاون — البلدة الغامضة'],
   [/^\/multi$/, 'live', pageMulti, 'شاشة متعددة — البلدة الغامضة'],
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
   [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
