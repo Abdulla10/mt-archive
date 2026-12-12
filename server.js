@@ -68,6 +68,8 @@ if (!db.state.forefill) db.state.backfillDone = false; // نبدأ نجمع من
 db.likes ??= {};
 db.likeKeys ??= {};
 db.avatars ??= {};
+// رابط الدعم (Ko-fi) — ينحط مرة وحدة، وبعدها يتغيّر من اللوحة
+if (!db.state.supVer) { db.settings.supportUrl ||= 'https://ko-fi.com/mtapex_'; db.state.supVer = 1; }
 const SALT = (() => { db.state.salt ??= crypto.randomBytes(16).toString('hex'); return db.state.salt; })();
 
 let saveTimer = null;
