@@ -137,7 +137,7 @@ async function pageHome() {
           ? head('<i class="ldot"></i>يبثون الحين', `${nf.format(d.liveNow.length + (d.kickLive || []).length)} يبث في ميستري الحين`, ['/live', 'الكل'])
             + ((d.kickLive || []).length ? `<div class="hklive">${d.kickLive.map(k => `<button class="hkl" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}"><i class="ldot"></i><b>${esc(k.name)}</b><small>${esc(k.title)}</small><span>${nf.format(k.viewers)} مشاهد · كيك</span></button>`).join('')}</div>` : '')
             + (d.liveNow.length ? `<div class="row">${d.liveNow.map(v => card(v, { live: true })).join('')}</div>` : '')
-          : head('ما في أحد يبث الحين', 'هذي آخر البثوث اللي خلصت', ['/live', 'الكل']) + `<div class="row">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div>`}
+          : head('ما في أحد يبث الحين', 'هذي آخر بثوث كيك اللي خلصت ومحفوظة في الموقع', ['/kick', 'الكل']) + `<div class="row">${d.streams.map(vodCard).join('') || '<div class="empty">ما في بثوث محفوظة للحين</div>'}</div>`}
         </section>
         <section class="box o5">${head('في مثل هذا اليوم', 'وش صار في ميستري بنفس التاريخ بالسنين اللي فاتت')}${otdHtml(d.onThisDay)}</section>
         <section class="box o3">${head('آخر الأخبار', '', ['/news', 'الكل'])}<div class="nlist">${d.news.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div></section>
@@ -294,7 +294,7 @@ async function pageLive() {
         : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
     </section>
     ${kick.length ? `<section class="sec">${head('ستريمرز ميستري على كيك', 'شاهد بثهم داخل الموقع', ['/kick', 'أرشيف كيك'])}<div class="kgrid">${kick.map(kickCard).join('')}</div></section>` : ''}
-    <section class="sec">${head('آخر البثوث الكاملة', 'بثوث ميستري خلال آخر أسبوعين')}<div class="grid">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div></section>
+    <section class="sec">${head('آخر البثوث اللي خلصت', 'بثوث ستريمرز ميستري على كيك، محفوظة كاملة في الموقع', ['/kick', 'كل البثوث المحفوظة'])}<div class="grid">${d.streams.map(vodCard).join('') || '<div class="empty">ما في بثوث محفوظة للحين</div>'}</div></section>
 
   </div>`;
   const qk = new URLSearchParams(location.search).get('kick'); if (qk) playKick(qk, qk);

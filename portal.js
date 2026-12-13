@@ -209,7 +209,10 @@ module.exports = function portal(ctx) {
     const ap = approved();
     const items = (db.live?.items || []).filter(i => !RESPECT.test(i.title) && (strongIn(i.title) || /mystery\s*town|mysterytown/i.test(i.title)));
     const since = Date.now() - 14 * 864e5;
-    const streams = V().filter(v => v.duration >= STREAM_MIN && new Date(v.publishedAt) > since).sort(byNew).slice(0, 12).map(pv);
+    // آخر البثوث = بثوث كيك الحقيقية المحفوظة في الموقع (مو مقاطع طويلة)
+    const streams = Object.values(db.kickVods || {}).filter(v => v.status === 'saved' && !v.hidden)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 12)
+      .map(v => ({ uuid: v.uuid, name: v.name, slug: v.slug, title: v.title, date: v.date, duration: v.duration }));
     const ch = {};
     for (const v of V()) {
       const c = ch[v.channelId] ||= { id: v.channelId, title: v.channelTitle, n: 0, last: '', streams: 0 };
