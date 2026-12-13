@@ -70,6 +70,7 @@ const exploreHtml = () => `<nav class="explore">
   <a href="/watch" data-go>⭐ متابعاتي</a>
   <a href="/memory" data-go>🧠 ذاكرة البلدة</a>
   <a href="/detective" data-go>🕵️ لعبة المحققين</a>
+  <a href="/blackfiles" data-go>🗄️ الملفات السوداء</a>
   <a href="/cases" data-go>🗂️ ملفات القضايا</a>
   <a href="/multi" data-go>📺 شاشة متعددة</a>
   <a href="/clips" data-go>✂️ لقطات الجمهور</a>
@@ -628,6 +629,118 @@ async function pageDetCase(id) {
   draw();
 }
 
+// ---------- الملفات السوداء ----------
+const BF_LV = ['', 'LEVEL 01', 'LEVEL 02', 'LEVEL 03', 'LEVEL 04', 'LEVEL 05'];
+const bfFx = () => { try { return localStorage.getItem('bf_fx') !== 'off'; } catch { return true; } };
+const ICO_LOCK = '<svg viewBox="0 0 24 24" class="bfi"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.4"/></svg>';
+const ICO_OPEN = '<svg viewBox="0 0 24 24" class="bfi"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+const ICO_FP = '<svg viewBox="0 0 24 24" class="bffp"><path d="M12 4a7 7 0 0 0-7 7v2M19 13v-2a7 7 0 0 0-3.5-6M8 20c1-2 1.5-4 1.5-7a2.5 2.5 0 0 1 5 0c0 3-.5 5-1.5 7M12 13c0 3-.5 6-2 8M16.5 17c.3-1.3.5-2.6.5-4"/></svg>';
+function bfType(el, text) { if (!bfFx()) { el.textContent = text; return; } let i = 0; const ch = '01#%&@$*'; const t = setInterval(() => { el.textContent = text.slice(0, i) + [...text.slice(i)].map(c => c === ' ' ? ' ' : ch[Math.random() * ch.length | 0]).join(''); if (++i > text.length) { clearInterval(t); el.textContent = text; } }, 28); }
+async function pageBlack() {
+  const d = await dget('bf');
+  const m = d.me;
+  view.innerHTML = `<div class="bfw ${bfFx() ? 'fx' : ''}"><div class="wrap">
+    <section class="bfhead"><div class="bft">${ICO_FP}<div><h1 class="glitch" data-t="BLACK FILES">BLACK FILES</h1><p>الملفات السوداء · أرشيف البلدة السري</p></div></div><span class="bfcls">CLASSIFIED</span></section>
+    <p class="bfnote">لعبة ألغاز: فك الشفرات عشان تفتح الملفات وترفع رتبتك. الملفات <b class="ok">«الموثّقة»</b> مبنية على مقاطع حقيقية من الأرشيف، والملفات <b class="fic">«الخيالية»</b> قصص من الموقع للتسلية. ما فيها أي معلومات عن اللاعبين الحقيقيين.</p>
+    ${m ? `<div class="bfstats"><div><small>الرتبة</small><b>${esc(m.rank.name)}</b></div><div><small>النقاط</small><b>${nf.format(m.xp)}</b></div><div><small>الملفات المفتوحة</small><b>${nf.format(m.opened)}<i>/${nf.format(m.total)}</i></b></div><div><small>الأدلة</small><b>${nf.format(m.evidence)}<i>/${nf.format(m.evTotal)}</i></b></div>
+      <div class="bfprog">${m.rank.next ? `<span>باقي ${nf.format(m.rank.next.at - m.xp)} نقطة لرتبة «${esc(m.rank.next.name)}»</span><em><s style="width:${Math.min(100, m.xp / m.rank.next.at * 100)}%"></s></em>` : '<span>👁️ وصلت أعلى رتبة: المجهول الأعظم</span>'}</div></div>`
+      : `<div class="bfstats join"><p>أنت «مجهول». سوّ ملف عميل عشان تبدأ تفتح الملفات وتنحفظ نقاطك.</p><button class="bfbtn" id="bfJoin">سوّ ملف عميل</button></div>`}
+    <h2 class="bfh">الملفات</h2>
+    <div class="bffiles">${d.files.map(f => `<article class="bff ${f.open ? 'open' : f.blocked ? 'blocked' : 'avail'}" data-bf="${esc(f.id)}">
+      <header>${f.open ? ICO_OPEN : ICO_LOCK}<div><small>${f.level === 5 ? 'BLACK FILE' : 'FILE'} — ${esc(f.no)} · ${BF_LV[f.level]}</small><h3>${esc(f.title)}</h3></div>
+        <span class="bftag ${f.kind === 'خيالي' ? 'fic' : 'ok'}">${esc(f.kind)}</span></header>
+      ${f.open ? `<a class="bfbtn ghost" href="/blackfiles/${esc(f.id)}" data-go>📂 افتح الملف</a>`
+        : f.blocked ? `<p class="bfwhy">🔒 ${f.why.map(esc).join(' · ')}</p>`
+        : `<p class="bfp">${esc(f.puzzle.prompt)}</p>${f.puzzle.cipher ? `<div class="bfc" dir="ltr" data-cipher="${esc(f.puzzle.cipher)}">${esc(f.puzzle.cipher)}</div>` : ''}
+          <div class="bfhints">${f.puzzle.hints.map((h, i) => `<p>💡 ${i + 1}: ${esc(h)}</p>`).join('')}</div>
+          <form class="bfform"><input name="a" autocomplete="off" placeholder="اكتب الجواب" dir="auto" maxlength="40"><button class="bfbtn">${ICO_LOCK} فك التشفير وفتح الملف</button></form>
+          <p class="bfmsg"></p>${f.puzzle.hintsLeft ? `<button class="bflink" data-hint>عرض تلميح (${nf.format(f.puzzle.hintsLeft)} باقي · ينقص ٢٠٪ من النقاط)</button>` : ''}`}
+      <footer><span>${esc(f.puzzle ? f.puzzle.typeName : f.open ? 'مفتوح' : 'مقفل')}</span><span>+${nf.format(f.reward)} نقطة</span><span>${esc(f.status)}</span></footer></article>`).join('')}</div>
+    ${m ? `<h2 class="bfh">المهام السرية</h2>${d.missions.length ? `<div class="bfmis">${d.missions.map(x => `<div><b>${esc(x.title)}</b><small>تنتهي ${date(x.endsAt)} · +${nf.format(x.reward)} نقطة</small><em><s style="width:${x.progress / x.target * 100}%"></s></em><span>${nf.format(x.progress)} / ${nf.format(x.target)}</span>
+      ${x.claimed ? '<i class="done">✔ أخذت المكافأة</i>' : x.done ? `<button class="bfbtn" data-claim="${esc(x.id)}">خذ المكافأة</button>` : ''}</div>`).join('')}</div>` : '<p class="bfnote">ما في مهام شغّالة الحين.</p>'}` : ''}
+    <h2 class="bfh">حقيبة الأدلة</h2>
+    <p class="bfnote">في رموز مخفية في صفحات الموقع (شكلها مثل <span dir="ltr">ABCD-12</span>). لما تلقى واحد، اكتبه هني أو في المحطة بأمر <span dir="ltr">scan</span>.</p>
+    <form class="bfform" id="bfScan"><input name="c" dir="ltr" placeholder="XXXX-00" maxlength="20" autocomplete="off"><button class="bfbtn">فحص الرمز</button></form><p class="bfmsg" id="bfScanMsg"></p>
+    <div id="bfEv"></div>
+    <h2 class="bfh">المحطة <span dir="ltr">BLACK TERMINAL</span></h2>
+    <div class="bfterm" id="bfTerm"><div class="out" id="bfOut"></div><form id="bfCmd"><span dir="ltr">agent@ghamida:~$</span><input id="bfIn" dir="ltr" autocomplete="off" spellcheck="false" maxlength="80"></form></div>
+    <h2 class="bfh">الرتب</h2><div class="bfranks">${d.ranks.map((r, i) => `<span class="${m && m.rank.n === i + 1 ? 'on' : ''}">${i + 1}. ${esc(r.name)} <small>${nf.format(r.at)}+</small></span>`).join('')}</div>
+    <p class="bfnote" style="margin-top:16px"><label><input type="checkbox" id="bfFxT" ${bfFx() ? 'checked' : ''}> المؤثرات الحركية</label></p>
+  </div></div>`;
+  view.querySelectorAll('.bfc').forEach(c => bfType(c, c.dataset.cipher));
+  const j = $('bfJoin'); if (j) j.onclick = () => detJoin(pageBlack);
+  $('bfFxT').onchange = e => { try { localStorage.setItem('bf_fx', e.target.checked ? 'on' : 'off'); } catch {} pageBlack(); };
+  view.querySelectorAll('.bff.avail').forEach(card => {
+    const id = card.dataset.bf, msg = card.querySelector('.bfmsg');
+    card.querySelector('.bfform').onsubmit = async e => {
+      e.preventDefault(); if (!detTok()) return detJoin(pageBlack);
+      const a = e.target.a.value.trim(); if (!a) return;
+      try { const r = await post('bf/decrypt', { token: detTok(), id, answer: a });
+        if (r.ok) { card.classList.add('unlocking'); msg.className = 'bfmsg good'; msg.textContent = `✔ تم فك التشفير. +${r.pts} نقطة`; setTimeout(pageBlack, bfFx() ? 1100 : 200); }
+        else { msg.className = 'bfmsg bad'; msg.textContent = `الرمز غير صحيح. باقي لك ${r.left} محاولات هالساعة.`; card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+      } catch (err) { msg.className = 'bfmsg bad'; msg.textContent = err.message; }
+    };
+    const hb = card.querySelector('[data-hint]'); if (hb) hb.onclick = async () => {
+      if (!detTok()) return detJoin(pageBlack);
+      try { const r = await post('bf/hint', { token: detTok(), id }); card.querySelector('.bfhints').innerHTML = r.hints.map((h, i) => `<p>💡 ${i + 1}: ${esc(h)}</p>`).join(''); hb.textContent = r.hintsLeft ? `عرض تلميح (${r.hintsLeft} باقي)` : ''; if (!r.hintsLeft) hb.remove(); } catch (err) { toast(err.message); }
+    };
+  });
+  view.querySelectorAll('[data-claim]').forEach(b => b.onclick = async () => { try { const r = await post('bf/claim', { token: detTok(), id: b.dataset.claim }); toast(`+${r.pts} نقطة 🎖️`); pageBlack(); } catch (e) { toast(e.message); } });
+  async function scan(code) {
+    if (!detTok()) { detJoin(pageBlack); return 'سوّ ملف عميل أول'; }
+    const r = await post('bf/scan', { token: detTok(), code });
+    if (!r.ok) return '✖ الرمز غير معروف';
+    if (r.already) return `• هذا الدليل عندك من قبل: ${r.title}`;
+    return `✔ دليل جديد: ${r.title} (+${r.pts} نقطة)`;
+  }
+  $('bfScan').onsubmit = async e => { e.preventDefault(); const c = e.target.c.value.trim(); if (!c) return; try { const t = await scan(c); $('bfScanMsg').textContent = t; $('bfScanMsg').className = 'bfmsg ' + (t.startsWith('✔') ? 'good' : 'bad'); if (t.startsWith('✔')) setTimeout(pageBlack, 1200); } catch (err) { $('bfScanMsg').textContent = err.message; } };
+  if (detTok()) dget('bf/evidence').then(ev => { $('bfEv').innerHTML = ev.length ? `<div class="bfev">${ev.map(e => `<div><b dir="ltr">${esc(e.code)}</b><span>${esc(e.title)}</span><small>${esc(e.text)}</small></div>`).join('')}</div>` : ''; }).catch(() => {});
+  // ---- المحطة: أوامر محددة بس، كلها تنادي نفس واجهات السيرفر ----
+  const out = $('bfOut'), print = (t, c = '') => { out.insertAdjacentHTML('beforeend', `<div class="${c}">${esc(t)}</div>`); out.scrollTop = out.scrollHeight; };
+  const CMDS = {
+    help: () => ['الأوامر المتاحة:', 'help      — عرض الأوامر', 'status    — حالتك', 'rank      — رتبتك', 'files     — الملفات المتاحة لك', 'open 001  — افتح ملف مفتوح', 'decrypt 001 الجواب — فك شفرة ملف', 'hint 001  — تلميح لملف', 'scan CODE — فحص رمز دليل', 'evidence  — أدلتك', 'missions  — المهام', 'archive كلمة — بحث في الأرشيف', 'clear     — تنظيف الشاشة'],
+    status: async () => { const r = await dget('bf'); if (!r.me) return ['أنت «مجهول». سوّ ملف عميل من فوق.']; return [`العميل: ${r.me.name}`, `الرتبة: ${r.me.rank.name}`, `النقاط: ${r.me.xp}`, `الملفات: ${r.me.opened}/${r.me.total}`, `الأدلة: ${r.me.evidence}/${r.me.evTotal}`]; },
+    rank: async () => { const r = await dget('bf'); return r.me ? [`${r.me.rank.n}. ${r.me.rank.name}`, r.me.rank.next ? `التالية: ${r.me.rank.next.name} عند ${r.me.rank.next.at} نقطة` : 'أعلى رتبة'] : ['مجهول']; },
+    files: async () => { const r = await dget('bf'); return r.files.map(f => `[${f.open ? 'مفتوح' : f.blocked ? 'محظور' : 'مقفل'}] ${f.no} ${BF_LV[f.level]} — ${f.title}`); },
+    open: async a => { const r = await dget('bf'); const f = r.files.find(x => x.no === a[0]); if (!f) return ['✖ رقم ملف غلط']; if (!f.open) return ['✖ الملف مقفل. استخدم decrypt']; history.pushState(null, '', '/blackfiles/' + f.id); render(); scrollTo(0, 0); return ['...يفتح الملف']; },
+    decrypt: async a => { const r = await dget('bf'); const f = r.files.find(x => x.no === a[0]); if (!f) return ['✖ رقم ملف غلط']; if (!a[1]) return ['الطريقة: decrypt 001 الجواب'];
+      if (!detTok()) return ['سوّ ملف عميل أول']; const x = await post('bf/decrypt', { token: detTok(), id: f.id, answer: a.slice(1).join(' ') });
+      if (x.already) return ['• الملف مفتوح من قبل']; if (x.ok) { setTimeout(pageBlack, 1500); return [`✔ ACCESS GRANTED — +${x.pts} نقطة`]; } return [`✖ ACCESS DENIED — باقي ${x.left} محاولات`]; },
+    hint: async a => { const r = await dget('bf'); const f = r.files.find(x => x.no === a[0]); if (!f) return ['✖ رقم ملف غلط']; if (!detTok()) return ['سوّ ملف عميل أول']; const x = await post('bf/hint', { token: detTok(), id: f.id }); return x.hints.map((h, i) => `💡 ${i + 1}: ${h}`); },
+    scan: async a => a[0] ? [await scan(a[0])] : ['الطريقة: scan CODE'],
+    evidence: async () => { if (!detTok()) return ['ما عندك أدلة']; const ev = await dget('bf/evidence'); return ev.length ? ev.map(e => `${e.code} — ${e.title}`) : ['الحقيبة فاضية']; },
+    missions: async () => { const r = await dget('bf'); return r.missions.length ? r.missions.map(x => `${x.claimed ? '✔' : x.done ? '★' : '·'} ${x.title} (${x.progress}/${x.target}) +${x.reward}`) : ['ما في مهام']; },
+    archive: async a => { if (!a.length) return ['الطريقة: archive كلمة']; const r = await get('search?q=' + encodeURIComponent(a.join(' '))); return r.total ? [`${r.total} نتيجة:`, ...r.clips.slice(0, 6).map(v => '▶ ' + v.title)] : ['ما في نتائج']; },
+    clear: () => { out.innerHTML = ''; return []; },
+  };
+  print('GHAMIDA INTELLIGENCE DIVISION — اكتب help', 'dim');
+  $('bfCmd').onsubmit = async e => {
+    e.preventDefault(); const line = $('bfIn').value.trim(); $('bfIn').value = ''; if (!line) return;
+    print('$ ' + line, 'me');
+    const [cmd, ...args] = line.split(/\s+/), fn = CMDS[cmd.toLowerCase()];
+    if (!fn) return print(`✖ أمر غير معروف: ${cmd.slice(0, 20)} — اكتب help`, 'bad');
+    try { for (const l of await fn(args)) print(l); } catch (err) { print('✖ ' + err.message, 'bad'); }
+  };
+}
+async function pageBlackFile(id) {
+  const r = await fetch('/api/bf/f/' + id, { headers: { 'X-Det': detTok() } }), d = await r.json().catch(() => ({}));
+  if (r.status === 403) { view.innerHTML = `<div class="bfw"><div class="wrap"><div class="bfdenied">${ICO_LOCK}<h1>ACCESS DENIED</h1><p>هالملف مقفل عليك. ارجع للملفات وفك شفرته أول.</p><a class="bfbtn" href="/blackfiles" data-go>الملفات</a></div></div></div>`; return; }
+  if (!r.ok) throw new Error(d.error || 'صار خطأ');
+  document.title = d.title + ' — الملفات السوداء';
+  view.innerHTML = `<div class="bfw ${bfFx() ? 'fx' : ''}"><div class="wrap"><article class="bfdoc">
+    <a class="more" href="/blackfiles" data-go>→ كل الملفات</a>
+    <div class="bfstamp ${d.level >= 4 ? 'ts' : ''}">${d.level >= 4 ? 'TOP SECRET' : 'CLASSIFIED'}</div>
+    <small class="bfno">${d.level === 5 ? 'BLACK FILE' : 'FILE'} — ${esc(d.no)} · ${BF_LV[d.level]} · ${esc(d.levelName)}</small>
+    <h1>${esc(d.title)}</h1>
+    <div class="bfmeta"><span class="bftag ${d.kind === 'خيالي' ? 'fic' : 'ok'}">${d.kind === 'خيالي' ? 'خيالي — قصة من الموقع' : 'موثّق — من مقاطع الأرشيف'}</span><span>الحالة: ${esc(d.status)}</span>${d.eventDate ? `<span>تاريخ الحدث: ${date(d.eventDate)}</span>` : ''}</div>
+    <div class="bfbody">${esc(d.body).replace(/\n/g, '<br>')}</div>
+    ${d.timeline.length ? `<h3>الخط الزمني</h3><ol class="bftl">${d.timeline.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+    ${d.people.length ? `<h3>الشخصيات والجهات المرتبطة</h3><div class="cpeople big">${d.people.map(e => `<a href="/wiki/${esc(e.id)}" data-go>${esc(e.name)}</a>`).join('')}</div>` : ''}
+    ${d.videos.length ? `<h3>الأدلة والمصادر الأصلية</h3><div class="row">${d.videos.map(v => card(v)).join('')}</div>` : ''}
+    ${d.related.length ? `<h3>ملفات مرتبطة</h3><div class="cpeople big">${d.related.map(x => `<a href="/blackfiles/${esc(x.id)}" data-go>${esc(x.no)} — ${esc(x.title)}</a>`).join('')}</div>` : ''}
+  </article></div></div>`;
+}
+
 // ---------- تابع شخصيتك ----------
 const follows = () => { try { return JSON.parse(localStorage.getItem('mt_follow') || '[]'); } catch { return []; } };
 const isFollow = id => follows().some(f => f.id === id);
@@ -983,6 +1096,8 @@ const routes = [
   [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b); }],
   [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
   [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
+  [/^\/blackfiles$/, 'quiz', pageBlack, 'الملفات السوداء — البلدة الغامضة'],
+  [/^\/blackfiles\/(b[a-f0-9]{8})$/, 'quiz', pageBlackFile, 'الملفات السوداء — البلدة الغامضة'],
   [/^\/detective$/, 'quiz', pageDetective, 'لعبة المحققين — البلدة الغامضة'],
   [/^\/detective\/(z[a-f0-9]{8})$/, 'quiz', pageDetCase, 'لعبة المحققين — البلدة الغامضة'],
   [/^\/memory$/, 'wiki', pageMemory, 'ذاكرة البلدة — البلدة الغامضة'],
@@ -1005,6 +1120,9 @@ async function render() {
   loading();
   hit({ p, ref: firstHit ? document.referrer : '' }); firstHit = false;
   try { await r[2](...(p.match(r[0]) || []).slice(1)); } catch (e) { fail(e); }
+  // رموز أدلة مخفية للعبة الملفات السوداء
+  const CLUE = { '/radar': 'ECHO-19', '/memory': 'DUSK-07', '/detective': 'RAVEN-33', '/blackfiles': 'NIGHT-52', '/search': 'ORBIT-88' }[p];
+  if (CLUE && view.firstElementChild) view.insertAdjacentHTML('beforeend', `<p class="hidclue" dir="ltr">⌁ ${CLUE}</p>`);
 }
 // زر الدعم (يطلع إذا صاحب الموقع حط رابط Ko-fi في اللوحة)
 fetch('/api/support').then(r => r.json()).then(d => { if (/^https:\/\/(www\.)?ko-fi\.com\//.test(d.url || '')) { const b = $('supBtn'); b.href = d.url; b.hidden = false; } }).catch(() => {});

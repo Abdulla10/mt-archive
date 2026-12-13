@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases(); loadDet();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases(); loadDet(); loadBF();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -318,6 +318,40 @@ $('csForm').onsubmit = async e => {
 document.addEventListener('click', async e => {
   const ed = e.target.closest('[data-csed]'); if (ed) { csFill(CSD.cases.find(c => c.id === ed.dataset.csed)); $('csTitle').scrollIntoView({ block: 'center' }); return; }
   const dl = e.target.closest('[data-csdel]'); if (dl && confirm('تحذف هذي القضية؟')) { try { await api('case-delete', { id: dl.dataset.csdel }); loadCases(); toast('انحذفت'); } catch (err) { toast(err.message); } }
+});
+
+// ---------- الملفات السوداء ----------
+let BF = { files: [], evidence: [], missions: [], log: [] };
+async function loadBF() {
+  try { BF = await api('bf'); } catch { return; }
+  $('bfInfo').textContent = `عدد العملاء: ${nf.format(BF.stats.players)} · ملفات انفتحت: ${nf.format(BF.stats.opened)} · لاعبين وصلوا حد المحاولات: ${nf.format(BF.stats.blocked)}. الملف الموثّق لازم يكون معه مقطع من الأرشيف، وإذا القصة من خيالك اختار «خيالي» وبيطلع عليه تنبيه واضح.`;
+  $('bfList').innerHTML = BF.files.map(f => `<li><span><a href="/blackfiles/${esc(f.id)}" target="_blank" rel="noopener">${esc(f.no)} — ${esc(f.title)}</a><span class="smp">مستوى ${f.level} · ${esc(f.kind)} · ${esc(f.puzzle.type)} · يحتاج ${f.req.minXp} نقطة · انفتح ${f.opens || 0} مرة</span></span><span><button class="mini" data-bfed="${esc(f.id)}">تعديل</button> <button class="mini" data-bfdel="${esc(f.id)}">حذف</button></span></li>`).join('') || '<li class="sub">ما في ملفات</li>';
+  $('bfEvList').innerHTML = BF.evidence.map(e => `<li><span><b dir="ltr">${esc(e.code)}</b> — ${esc(e.title)}<span class="smp">${esc(e.where || '')} · ${e.pts} نقطة</span></span><button class="mini" data-bfevdel="${esc(e.id)}">حذف</button></li>`).join('') || '<li class="sub">ما في أدلة</li>';
+  $('bfMList').innerHTML = BF.missions.map(m => `<li><span>${esc(m.title)}<span class="smp">${m.type === 'files' ? 'فتح' : 'أدلة'} ${m.target} · +${m.reward} · تنتهي ${esc(m.endsAt.slice(0, 10))}</span></span><button class="mini" data-bfmdel="${esc(m.id)}">حذف</button></li>`).join('') || '<li class="sub">ما في مهام</li>';
+  $('bfLog').innerHTML = BF.log.slice(0, 20).map(l => `<li><span>${esc(l.what)}<span class="smp">${esc(l.who)} · ${esc(l.at.slice(0, 16).replace('T', ' '))}</span></span></li>`).join('') || '<li class="sub">ما في عمليات للحين</li>';
+}
+function bfFill(f = { puzzle: {}, req: {} }) {
+  $('bfId').value = f.id || ''; $('bfTitle').value = f.title || ''; $('bfLevel').value = f.level || 1; $('bfKind').value = f.kind || 'موثّق'; $('bfStatus').value = f.status || 'مغلق';
+  $('bfDate').value = f.eventDate || ''; $('bfType').value = f.puzzle.type || 'base64'; $('bfAns').value = f.puzzle.answer || ''; $('bfKey').value = f.puzzle.key || '';
+  $('bfPrompt').value = f.puzzle.prompt || ''; $('bfHints').value = (f.puzzle.hints || []).join('\n'); $('bfBody').value = f.body || ''; $('bfTl').value = (f.timeline || []).join('\n');
+  $('bfVid').value = (f.videos || []).map(id => 'https://youtu.be/' + id).join('\n'); $('bfMin').value = f.req.minXp ?? ''; $('bfRew').value = f.reward ?? ''; $('bfMsg').textContent = '';
+}
+$('bfNew').onclick = () => { bfFill(); $('bfTitle').focus(); };
+$('bfForm').onsubmit = async e => {
+  e.preventDefault(); $('bfMsg').textContent = '';
+  try { await api('bf-file', { id: $('bfId').value, title: $('bfTitle').value, level: $('bfLevel').value, kind: $('bfKind').value, status: $('bfStatus').value, eventDate: $('bfDate').value,
+      type: $('bfType').value, answer: $('bfAns').value, key: $('bfKey').value, prompt: $('bfPrompt').value, hints: $('bfHints').value, body: $('bfBody').value, timeline: $('bfTl').value,
+      videos: $('bfVid').value, minXp: $('bfMin').value, reward: $('bfRew').value });
+    $('bfMsg').textContent = '✔ انحفظ الملف'; bfFill(); loadBF(); } catch (err) { $('bfMsg').textContent = err.message; }
+};
+$('bfEvForm').onsubmit = async e => { e.preventDefault(); try { await api('bf-ev', { code: $('bfEvCode').value, title: $('bfEvTitle').value, where: $('bfEvWhere').value, pts: $('bfEvPts').value }); e.target.reset(); loadBF(); toast('انضاف الدليل'); } catch (err) { toast(err.message); } };
+$('bfMForm').onsubmit = async e => { e.preventDefault(); try { await api('bf-mission', { title: $('bfMTitle').value, type: $('bfMType').value, target: $('bfMTarget').value, reward: $('bfMRew').value, startsAt: new Date().toISOString(), endsAt: $('bfMEnd').value ? $('bfMEnd').value + 'T23:59:59+04:00' : '' }); e.target.reset(); loadBF(); toast('انضافت المهمة'); } catch (err) { toast(err.message); } };
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-bfed],[data-bfdel],[data-bfevdel],[data-bfmdel]'); if (!t) return;
+  if (t.dataset.bfed) { bfFill(BF.files.find(f => f.id === t.dataset.bfed)); $('bfTitle').scrollIntoView({ block: 'center' }); return; }
+  if (!confirm('متأكد تبي تحذف؟')) return;
+  const [route, id] = t.dataset.bfdel ? ['bf-file-del', t.dataset.bfdel] : t.dataset.bfevdel ? ['bf-ev-del', t.dataset.bfevdel] : ['bf-mission-del', t.dataset.bfmdel];
+  try { await api(route, { id }); loadBF(); toast('انحذف'); } catch (err) { toast(err.message); }
 });
 
 // ---------- لعبة المحققين ----------

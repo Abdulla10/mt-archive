@@ -693,6 +693,7 @@ const PUB = path.join(__dirname, 'public'), ADM = path.join(__dirname, 'admin');
 const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTitle, STREAM_MIN });
 const push = require('./push.js')({ db, save, log });
 const det = require('./detective.js')({ db, save, publicVideo });
+const bf = require('./blackfiles.js')({ db, save, publicVideo, log });
 const clips = require('./clips.js')({ db, save, log, DATA_DIR });
 const stats = require('./stats.js')({ db, save });
 // تنبيه المتابعين: كل ١٠ دقايق نشيّك على المقاطع الجديدة، وكل جهاز يجيه تنبيه واحد عن الشخصيات اللي يتابعها
@@ -796,6 +797,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/vod/') && (req.method === 'GET' || req.method === 'HEAD')) return kick.serve(req, res, p.slice(5), SEC);
     if (p === '/api/kickvods' && req.method === 'GET') return send(res, 200, kick.list(), undefined, { 'Cache-Control': 'public, max-age=60' });
     // ---- البوابة: موسوعة، تحدّي، مباشر، أخبار ----
+    if (p.startsWith('/api/bf')) { const r = await bf.route(req, res, p, Q, ip, { send, readBody }); if (r !== false) return; }
     if (p.startsWith('/api/det')) { const r = await det.route(req, res, p, Q, ip, { send, readBody }); if (r !== false) return; }
     if (p.startsWith('/api/') && !p.startsWith('/api/admin/')) {
       const r = await portal.route(req, res, p, Q, ip, { send, readBody, likeKey });
@@ -962,6 +964,7 @@ const server = http.createServer(async (req, res) => {
       }
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       { const r = det.admin(route, body, res, send); if (r !== false) return; }
+      { const r = bf.admin(route, body, res, send); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -985,7 +988,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {

@@ -116,6 +116,58 @@
     </section>
 
     <section class="panel">
+      <div class="ph"><h2>الملفات السوداء 🗄️</h2><span><button class="btn outline sm" id="bfNew" type="button">ملف جديد</button></span></div>
+      <p class="sub" id="bfInfo"></p>
+      <form id="bfForm" class="stack" style="margin-top:10px">
+        <input type="hidden" id="bfId">
+        <label class="field"><input id="bfTitle" placeholder="عنوان الملف" maxlength="100"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label class="field" style="flex:1;min-width:110px"><select id="bfLevel"><option value="1">مستوى ١: عام</option><option value="2">مستوى ٢: مقيد</option><option value="3">مستوى ٣: سري</option><option value="4">مستوى ٤: شديد السرية</option><option value="5">مستوى ٥: أسود محظور</option></select></label>
+          <label class="field" style="flex:1;min-width:110px"><select id="bfKind"><option>موثّق</option><option>خيالي</option></select></label>
+          <label class="field" style="flex:1;min-width:110px"><select id="bfStatus"><option>مفتوح</option><option selected>مغلق</option><option>قيد التحقيق</option><option>غير مكتمل</option><option>مؤرشف</option></select></label>
+          <label class="field" style="flex:1;min-width:110px"><input id="bfDate" type="date"></label>
+        </div>
+        <p class="sub">اللغز اللي يفتح الملف:</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label class="field" style="flex:1;min-width:130px"><select id="bfType"><option value="base64">Base64</option><option value="caesar">شفرة قيصر</option><option value="binary">ثنائي Binary</option><option value="hex">Hexadecimal</option><option value="morse">شفرة مورس</option><option value="vigenere">شفرة فيجنير</option><option value="text">سؤال عادي</option></select></label>
+          <label class="field" style="flex:1;min-width:130px"><input id="bfAns" placeholder="الجواب الصح (ما يطلع للزوار)" maxlength="40" dir="auto"></label>
+          <label class="field" style="flex:1;min-width:100px"><input id="bfKey" placeholder="المفتاح (لقيصر رقم، لفيجنير كلمة)" maxlength="20" dir="ltr"></label>
+        </div>
+        <label class="field"><textarea id="bfPrompt" rows="2" maxlength="500" placeholder="شرح اللغز للاعب (كيف يحله)"></textarea></label>
+        <label class="field"><textarea id="bfHints" rows="2" placeholder="تلميحات (لين ٣)، كل واحد في سطر"></textarea></label>
+        <label class="field"><textarea id="bfBody" rows="4" maxlength="5000" placeholder="محتوى الملف (يطلع بس بعد الفتح)"></textarea></label>
+        <label class="field"><textarea id="bfTl" rows="2" placeholder="الخط الزمني، كل حدث في سطر"></textarea></label>
+        <label class="field"><textarea id="bfVid" rows="2" dir="ltr" placeholder="روابط مقاطع الأرشيف (لازم للملف الموثّق)"></textarea></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label class="field" style="flex:1;min-width:130px"><input id="bfMin" type="number" min="0" placeholder="النقاط المطلوبة لفتحه"></label>
+          <label class="field" style="flex:1;min-width:130px"><input id="bfRew" type="number" min="1" placeholder="مكافأة الفتح (نقاط)"></label>
+        </div>
+        <button class="btn primary sm" type="submit">حفظ الملف</button><p class="msg" id="bfMsg"></p>
+      </form>
+      <ul class="chlist" id="bfList"></ul>
+      <h3 style="margin-top:18px">الأدلة المخفية</h3>
+      <form id="bfEvForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <input class="field" id="bfEvCode" placeholder="الرمز مثل ABCD-12" dir="ltr" style="flex:1;min-width:110px;height:40px">
+        <input class="field" id="bfEvTitle" placeholder="اسم الدليل" style="flex:1;min-width:110px;height:40px">
+        <input class="field" id="bfEvWhere" placeholder="وين مخبّى" style="flex:1;min-width:110px;height:40px">
+        <input class="field" id="bfEvPts" type="number" placeholder="نقاط" style="width:80px;height:40px">
+        <button class="btn primary sm" type="submit">إضافة</button>
+      </form>
+      <ul class="chlist" id="bfEvList"></ul>
+      <h3 style="margin-top:18px">المهام</h3>
+      <form id="bfMForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <input class="field" id="bfMTitle" placeholder="عنوان المهمة" style="flex:2;min-width:150px;height:40px">
+        <select class="field" id="bfMType" style="height:40px"><option value="files">فتح ملفات</option><option value="evidence">لقى أدلة</option></select>
+        <input class="field" id="bfMTarget" type="number" placeholder="العدد" style="width:80px;height:40px">
+        <input class="field" id="bfMRew" type="number" placeholder="مكافأة" style="width:90px;height:40px">
+        <input class="field" id="bfMEnd" type="date" title="تنتهي" style="height:40px">
+        <button class="btn primary sm" type="submit">إضافة</button>
+      </form>
+      <ul class="chlist" id="bfMList"></ul>
+      <h3 style="margin-top:18px">آخر العمليات</h3><ul class="chlist" id="bfLog"></ul>
+    </section>
+
+    <section class="panel">
       <div class="ph"><h2>لعبة المحققين 🕵️</h2><span><button class="btn outline sm" id="dzNew" type="button">لغز جديد</button></span></div>
       <p class="sub" id="dzInfo">اكتب لغز عن قصة صارت في ميستري، وحط الخيارات والجواب الصح. الجواب ما يطلع للزوار إلا بعد ما يجاوبون.</p>
       <form id="dzForm" class="stack" style="margin-top:10px">
