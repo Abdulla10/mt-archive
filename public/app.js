@@ -61,20 +61,45 @@ function newsCard(n) {
   const text = n.body || (n.items || []).map(v => v.title).join(' · ');
   return `<a class="nitem" href="/news/${esc(n.id)}" data-go>${pic}<div><time>${date(n.date)}</time><h3>${esc(n.title)}</h3><p>${esc(text)}</p></div></a>`;
 }
-const exploreHtml = () => `<nav class="explore">
-  <a href="/versus" data-go>${I.vs}المواجهات</a>
-  <a href="/timeline" data-go>${I.tl}الخط الزمني</a>
-  <a href="/kick" data-go>${I.live}أرشيف كيك</a>
-  <a href="/search" data-go>🔍 بحث</a>
-  <a href="/radar" data-go>📡 رادار البلدة</a>
-  <a href="/watch" data-go>⭐ متابعاتي</a>
-  <a href="/memory" data-go>🧠 ذاكرة البلدة</a>
-  <a href="/detective" data-go>🕵️ لعبة المحققين</a>
-  <a href="/blackfiles" data-go>🗄️ الملفات السوداء</a>
-  <a href="/cases" data-go>🗂️ ملفات القضايا</a>
-  <a href="/multi" data-go>📺 شاشة متعددة</a>
-  <a href="/clips" data-go>✂️ لقطات الجمهور</a>
-</nav>`;
+// ---------- خريطة الأقسام (مكان واحد لكل الأقسام) ----------
+const SECTIONS = [
+  ['watch', '📺 شاهد', 'بثوث ومقاطع ميستري', [
+    ['/live', '🔴', 'مباشر', 'منو يبث في ميستري الحين'],
+    ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
+    ['/kick', '📼', 'البثوث المحفوظة', 'بثوث كيك محفوظة في الموقع'],
+    ['/clips', '✂️', 'لقطات الجمهور', 'لقطات قصّها الزوار من البثوث'],
+    ['/multi', '📺', 'شاشة متعددة', 'أكثر من بث في شاشة وحدة'],
+  ]],
+  ['discover', '📚 اكتشف', 'كل شي عن البلدة', [
+    ['/wiki', '👤', 'الموسوعة', 'الشخصيات والعصابات'],
+    ['/search', '🔍', 'البحث', 'دوّر على أي اسم أو حدث'],
+    ['/news', '📰', 'الأخبار', 'وش صار في المدينة'],
+    ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
+    ['/radar', '📡', 'رادار البلدة', 'كل الجديد في شاشة وحدة'],
+    ['/watch', '⭐', 'متابعاتي', 'الشخصيات اللي تتابعها'],
+    ['/memory', '🧠', 'ذاكرة البلدة', 'قارن البلدة بين تاريخين'],
+    ['/timeline', '🕰️', 'الخط الزمني', 'تاريخ ميستري سنة بسنة'],
+    ['/versus', '⚔️', 'المواجهات', 'قارن بين شخصيتين'],
+  ]],
+  ['play', '🎮 العب', 'ألعاب وألغاز ميستري', [
+    ['/quiz', '🏆', 'التحدّي اليومي', '١٥ سؤال كل يوم وترتيب'],
+    ['/detective', '🕵️', 'لعبة المحققين', 'حل القضايا واجمع رتب'],
+    ['/blackfiles', '🗄️', 'الملفات السوداء', 'فك الشفرات وافتح الملفات'],
+  ]],
+];
+const secCards = (items, big) => `<div class="secg ${big ? 'big' : ''}">${items.map(([h, ic, t, d]) => `<a href="${h}" data-go><span class="si">${ic}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
+const exploreHtml = () => `<div class="quick">${SECTIONS.map(([k, t, , items]) => `<section><h3>${t}<a href="${k === 'play' ? '/play' : '/sections#' + k}" data-go>الكل</a></h3><div class="qrow">${items.slice(0, 6).map(([h, ic, n]) => `<a href="${h}" data-go><span>${ic}</span>${n}</a>`).join('')}</div></section>`).join('')}</div>`;
+async function pageSections() {
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">كل الأقسام</span>${head('وين تبي تروح؟', 'كل أقسام البلدة الغامضة في مكان واحد')}
+    <form class="sbox" id="secS"><input type="search" placeholder="🔍 ابحث في الأرشيف…" name="q"><button class="btn">بحث</button></form>
+    ${SECTIONS.map(([k, t, d, items]) => `<div class="secblock" id="${k}"><h2>${t}</h2><p class="hint">${d}</p>${secCards(items)}</div>`).join('')}</section></div>`;
+  $('secS').onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); history.pushState(null, '', '/search' + (q ? '?q=' + encodeURIComponent(q) : '')); render(); scrollTo(0, 0); };
+  if (location.hash) { const el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
+}
+async function pagePlay() {
+  const play = SECTIONS.find(x => x[0] === 'play');
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎮 العب</span>${head('العب واجمع نقاط', 'اختار لعبتك')}${secCards(play[3], true)}</section></div>`;
+}
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
 const trendHtml = rows => rows.length ? `<div class="trend">${rows.map((r, i) => `<a href="/wiki/${esc(r.id)}" data-go><b>${nf.format(i + 1)}. ${esc(r.name)}</b><span class="tn">${nf.format(r.cur)}</span>${arrow(r.delta)}</a>`).join('')}</div>` : '<p class="hint">ما في حركة هالأسبوع للحين</p>';
 const otdHtml = d => d.length ? `<div class="otd">${d.map(y => `<div><h3>قبل ${nf.format(y.ago)} ${y.ago === 1 ? 'سنة' : y.ago === 2 ? 'سنتين' : 'سنين'} (${y.year})</h3><div class="row">${y.items.map(v => card(v)).join('')}</div></div>`).join('')}</div>` : '<p class="hint">ما لقينا شي في هالتاريخ بالسنين اللي فاتت</p>';
@@ -105,7 +130,6 @@ async function pageHome() {
       <div><b>${nf.format(d.stats.channels)}</b><span>قناة</span></div>
       <div><b>${nc.format(d.stats.views)}</b><span>مشاهدة</span></div>
     </div>
-    <nav class="doors">${doors.map(([h, ic, t, p]) => `<a class="door" href="${h}" data-go><span class="ic">${ic}</span><span><b>${t}</b><small>${p}</small></span></a>`).join('')}</nav>
     ${exploreHtml()}
     <div class="home">
       <div class="hmain">
@@ -139,7 +163,6 @@ async function pageWiki() {
     <div class="kv"><div><small>مقطع مؤكد</small><b>${nf.format(d.stats.clips)}</b></div><div><small>قناة</small><b>${nf.format(d.stats.channels)}</b></div><div><small>مشاهدة</small><b>${nc.format(d.stats.views)}</b></div></div>
   </div></section>
   <div class="wrap">
-    ${exploreHtml()}
     <section class="sec" style="padding-top:8px">${head('عن السيرفر')}<div class="facts">${d.facts.map(f => `<div class="fact"><small>${esc(f.k)}</small><b>${esc(f.v)}</b>${f.note ? `<p>${esc(f.note)}</p>` : ''}</div>`).join('')}</div></section>
     <section class="sec">${head('تاريخ المدينة سنة بسنة', 'اختار سنة وشوف المقاطع الأكثر مشاهدة')}<div class="years">${d.timeline.map(y => `<a class="yr" href="/wiki/year/${y.year}" data-go>${y.top ? `<img src="${esc(thumbOk(y.top.thumb))}" alt="" loading="lazy">` : ''}<b>${y.year}</b><span>${nf.format(y.count)} مقطع</span></a>`).join('')}</div></section>
     <section class="sec">${head('الشخصيات', 'مرتبة حسب عدد المقاطع اللي عنوانها يذكر الاسم')}<div class="ents">${d.characters.filter(c => c.count).map(ent).join('')}</div></section>
@@ -1086,30 +1109,32 @@ const routes = [
   [/^\/wiki$/, 'wiki', pageWiki, 'موسوعة ميستري تاون'],
   [/^\/wiki\/year\/(\d{4})$/, 'wiki', pageYear],
   [/^\/wiki\/([cf]\d+)$/, 'wiki', pageEntity],
-  [/^\/quiz$/, 'quiz', pageQuiz, 'تحدّي ميستري تاون'],
+  [/^\/sections$/, 'more', pageSections, 'كل الأقسام — البلدة الغامضة'],
+  [/^\/play$/, 'play', pagePlay, 'العب — البلدة الغامضة'],
+  [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
-  [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
-  [/^\/news\/([\w-]+)$/, 'news', pageArticle],
+  [/^\/news$/, 'more', pageNews, 'أخبار ميستري تاون'],
+  [/^\/news\/([\w-]+)$/, 'more', pageArticle],
   [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b); }],
   [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
   [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
-  [/^\/blackfiles$/, 'quiz', pageBlack, 'الملفات السوداء — البلدة الغامضة'],
-  [/^\/blackfiles\/(b[a-f0-9]{8})$/, 'quiz', pageBlackFile, 'الملفات السوداء — البلدة الغامضة'],
-  [/^\/detective$/, 'quiz', pageDetective, 'لعبة المحققين — البلدة الغامضة'],
-  [/^\/detective\/(z[a-f0-9]{8})$/, 'quiz', pageDetCase, 'لعبة المحققين — البلدة الغامضة'],
-  [/^\/memory$/, 'wiki', pageMemory, 'ذاكرة البلدة — البلدة الغامضة'],
-  [/^\/search$/, 'wiki', pageSearch, 'البحث — البلدة الغامضة'],
+  [/^\/blackfiles$/, 'play', pageBlack, 'الملفات السوداء — البلدة الغامضة'],
+  [/^\/blackfiles\/(b[a-f0-9]{8})$/, 'play', pageBlackFile, 'الملفات السوداء — البلدة الغامضة'],
+  [/^\/detective$/, 'play', pageDetective, 'لعبة المحققين — البلدة الغامضة'],
+  [/^\/detective\/(z[a-f0-9]{8})$/, 'play', pageDetCase, 'لعبة المحققين — البلدة الغامضة'],
+  [/^\/memory$/, 'more', pageMemory, 'ذاكرة البلدة — البلدة الغامضة'],
+  [/^\/search$/, 'more', pageSearch, 'البحث — البلدة الغامضة'],
   [/^\/watch$/, 'wiki', pageWatch, 'متابعاتي — البلدة الغامضة'],
-  [/^\/radar$/, 'live', pageRadar, 'رادار البلدة — البلدة الغامضة'],
-  [/^\/cases$/, 'wiki', pageCases, 'ملفات القضايا الغامضة — البلدة الغامضة'],
-  [/^\/cases\/([a-f0-9]{8})$/, 'wiki', pageCase, 'ملفات القضايا — البلدة الغامضة'],
+  [/^\/radar$/, 'more', pageRadar, 'رادار البلدة — البلدة الغامضة'],
+  [/^\/cases$/, 'more', pageCases, 'ملفات القضايا الغامضة — البلدة الغامضة'],
+  [/^\/cases\/([a-f0-9]{8})$/, 'more', pageCase, 'ملفات القضايا — البلدة الغامضة'],
   [/^\/multi$/, 'live', pageMulti, 'شاشة متعددة — البلدة الغامضة'],
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
-  [/^\/versus$/, 'wiki', pageVersus, 'مواجهات ميستري تاون'],
-  [/^\/timeline$/, 'wiki', pageTimeline, 'الخط الزمني لميستري تاون'],
+  [/^\/versus$/, 'more', pageVersus, 'مواجهات ميستري تاون'],
+  [/^\/timeline$/, 'more', pageTimeline, 'الخط الزمني لميستري تاون'],
 ];
 async function render() {
   const p = location.pathname.replace(/\/+$/, '') || '/';
