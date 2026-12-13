@@ -668,3 +668,7 @@ a.ritem{text-decoration:none}
 .secg.big .si{grid-row:1/3;font-size:38px;align-self:center}.secg.big b{font-size:18px}
 
 @media(max-width:860px){.top-in{position:relative}.hsearch{position:absolute;left:max(4vw,16px);top:50%;transform:translateY(-50%);margin:0}}
+
+.hklive{display:grid;gap:8px;margin-bottom:10px}
+.hkl{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:10px;text-align:start;padding:12px;border-radius:14px;background:rgba(255,40,40,.07);border:1px solid rgba(255,60,60,.35);color:var(--ink);cursor:pointer;font:inherit}
+.hkl .ldot{grid-row:1/4;align-self:center}.hkl b{font-size:15px}.hkl small{color:var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hkl span{color:var(--mute);font-size:12px}

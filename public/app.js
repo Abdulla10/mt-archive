@@ -133,9 +133,11 @@ async function pageHome() {
     ${exploreHtml()}
     <div class="home">
       <div class="hmain">
-        <section class="box o1">${d.liveNow.length
-          ? head('<i class="ldot"></i>يبثون الحين', '', ['/live', 'الكل']) + `<div class="row">${d.liveNow.map(v => card(v, { live: true })).join('')}</div>`
-          : head('آخر البثوث', 'ما في أحد يبث الحين', ['/live', 'الكل']) + `<div class="row">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div>`}
+        <section class="box o1">${(d.liveNow.length || (d.kickLive || []).length)
+          ? head('<i class="ldot"></i>يبثون الحين', `${nf.format(d.liveNow.length + (d.kickLive || []).length)} يبث في ميستري الحين`, ['/live', 'الكل'])
+            + ((d.kickLive || []).length ? `<div class="hklive">${d.kickLive.map(k => `<button class="hkl" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}"><i class="ldot"></i><b>${esc(k.name)}</b><small>${esc(k.title)}</small><span>${nf.format(k.viewers)} مشاهد · كيك</span></button>`).join('')}</div>` : '')
+            + (d.liveNow.length ? `<div class="row">${d.liveNow.map(v => card(v, { live: true })).join('')}</div>` : '')
+          : head('ما في أحد يبث الحين', 'هذي آخر البثوث اللي خلصت', ['/live', 'الكل']) + `<div class="row">${d.streams.map(v => card(v)).join('') || '<div class="empty">ما في بثوث للحين</div>'}</div>`}
         </section>
         <section class="box o5">${head('في مثل هذا اليوم', 'وش صار في ميستري بنفس التاريخ بالسنين اللي فاتت')}${otdHtml(d.onThisDay)}</section>
         <section class="box o3">${head('آخر الأخبار', '', ['/news', 'الكل'])}<div class="nlist">${d.news.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div></section>

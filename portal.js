@@ -555,6 +555,7 @@ module.exports = function portal(ctx) {
     return {
       stats: w.stats, facts: w.facts,
       liveNow: l.now.slice(0, 4), streams: l.streams.slice(0, 4),
+      kickLive: (db.kickLive?.items || []).map(k => ({ name: k.name, slug: k.slug, title: k.title, viewers: k.viewers })).slice(0, 6),
       news: n.slice(0, 3),
       characters: w.characters.filter(c => c.count).slice(0, 8),
       board: board(),
