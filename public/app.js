@@ -110,7 +110,7 @@ const fail = e => { view.innerHTML = `<div class="wrap sec"><div class="empty">$
 // ---------- الرئيسية ----------
 async function pageHome() {
   const d = await get('home');
-  $('liveDot').hidden = !d.liveNow.length;
+  if ($('liveDot')) $('liveDot').hidden = !d.liveNow.length;
   const doors = [
     ['/wiki', I.wiki, 'الموسوعة', 'الشخصيات والعصابات وتاريخ المدينة سنة بسنة'],
     ['/quiz', I.quiz, 'التحدّي', 'أسئلة يومية عن ميستري تاون، وترتيب للاعبين'],
@@ -287,7 +287,7 @@ async function runQuiz(mode) {
 // ---------- مباشر ----------
 async function pageLive() {
   const [d, kick] = await Promise.all([get('live'), get('kick').catch(() => [])]);
-  $('liveDot').hidden = !d.now.length;
+  if ($('liveDot')) $('liveDot').hidden = !d.now.length;
   view.innerHTML = `<div class="wrap">
     <div class="bellrow">${bellHtml()}<a class="btn ghost mbtn" href="/multi" data-go>📺 شاشة متعددة</a></div>
     <section class="sec">${head('يبثون الحين في ميستري تاون', d.at ? 'آخر تحديث ' + ago(d.at) + ' — يتحدث كل ساعة' : '')}
