@@ -262,7 +262,7 @@ module.exports = function portal(ctx) {
   function news() {
     const fileOf = n => n.file && db.newsVids?.[n.file]?.status === 'ready' ? { id: n.file, duration: db.newsVids[n.file].duration || 0 } : null;
     const posts = db.news.map(n => ({ ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null, file: fileOf(n) }));
-    return [...posts, ...weeklies(), ...digests()].sort((a, b) => new Date(b.date) - new Date(a.date));
+    return posts.sort((a, b) => new Date(b.date) - new Date(a.date));
   }
   function newsItem(id) {
     if (id.startsWith('d-')) return digests(60).find(d => d.id === id) || null;
