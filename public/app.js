@@ -131,7 +131,6 @@ async function pageHome() {
       <div><b>${nf.format(d.stats.channels)}</b><span>قناة</span></div>
       <div><b>${nc.format(d.stats.views)}</b><span>مشاهدة</span></div>
     </div>
-    ${exploreHtml()}
     <div class="home">
       <div class="hmain">
         <section class="box o1">${(d.liveNow.length || (d.kickLive || []).length)
@@ -140,8 +139,8 @@ async function pageHome() {
             + (d.liveNow.length ? `<div class="row">${d.liveNow.map(v => card(v, { live: true })).join('')}</div>` : '')
           : head('ما في أحد يبث الحين', 'هذي آخر بثوث كيك اللي خلصت ومحفوظة في الموقع', ['/kick', 'الكل']) + `<div class="row">${d.streams.map(vodCard).join('') || '<div class="empty">ما في بثوث محفوظة للحين</div>'}</div>`}
         </section>
-        <section class="box o5">${head('في مثل هذا اليوم', 'وش صار في ميستري بنفس التاريخ بالسنين اللي فاتت')}${otdHtml(d.onThisDay)}</section>
         <section class="box o3">${head('آخر الأخبار', '', ['/news', 'الكل'])}<div class="nlist">${d.news.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div></section>
+        <section class="box o5">${head('في مثل هذا اليوم', 'وش صار في ميستري بنفس التاريخ بالسنين اللي فاتت')}${otdHtml(d.onThisDay)}</section>
       </div>
       <aside class="hside">
         <section class="box qbox o2">
