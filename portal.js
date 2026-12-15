@@ -260,14 +260,15 @@ module.exports = function portal(ctx) {
     return out;
   }
   function news() {
-    const posts = db.news.map(n => ({ ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null }));
+    const fileOf = n => n.file && db.newsVids?.[n.file]?.status === 'ready' ? { id: n.file, duration: db.newsVids[n.file].duration || 0 } : null;
+    const posts = db.news.map(n => ({ ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null, file: fileOf(n) }));
     return [...posts, ...weeklies(), ...digests()].sort((a, b) => new Date(b.date) - new Date(a.date));
   }
   function newsItem(id) {
     if (id.startsWith('d-')) return digests(60).find(d => d.id === id) || null;
     if (id.startsWith('w-')) return weeklies(12).find(d => d.id === id) || null;
     const n = db.news.find(x => x.id === id);
-    return n ? { ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null } : null;
+    return n ? { ...n, video: n.video && db.videos[n.video] ? pv(db.videos[n.video]) : null, file: n.file && db.newsVids?.[n.file]?.status === 'ready' ? { id: n.file, duration: db.newsVids[n.file].duration || 0 } : null } : null;
   }
 
   // ---------- التحدّي ----------
@@ -666,8 +667,10 @@ module.exports = function portal(ctx) {
       const vid = body.video ? (/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/.exec(body.video) || /^([\w-]{11})$/.exec(body.video) || [])[1] : '';
       if (body.video && !vid) return send(res, 400, { error: 'رابط المقطع غلط' });
       const ex = db.news.find(n => n.id === body.id);
-      if (ex) Object.assign(ex, { title, body: text, video: vid || '' });
-      else db.news.unshift({ id: crypto.randomBytes(5).toString('hex'), title, body: text, video: vid || '', date: new Date().toISOString() });
+      const file = /^n[a-f0-9]{10}$/.test(body.file || '') && db.newsVids?.[body.file]?.status === 'ready' ? body.file : '';
+      if (body.file && !file) return send(res, 400, { error: 'الفيديو للحين ما جهز، انتظر شوي' });
+      if (ex) Object.assign(ex, { title, body: text, video: vid || '', ...(file ? { file } : body.keepFile ? {} : { file: '' }) });
+      else db.news.unshift({ id: crypto.randomBytes(5).toString('hex'), title, body: text, video: vid || '', file, date: new Date().toISOString() });
       return done({ ok: true, news: db.news });
     }
     if (route === 'news-delete') { db.news = db.news.filter(n => n.id !== body.id); return done({ ok: true, news: db.news }); }

@@ -70,6 +70,8 @@
           <input type="hidden" id="nwId">
           <label class="field"><input id="nwTitle" placeholder="عنوان الخبر" required maxlength="140"></label>
           <label class="field"><textarea id="nwBody" rows="5" placeholder="نص الخبر" maxlength="4000"></textarea></label>
+          <div class="nwup"><label class="btn outline sm" style="cursor:pointer">🎬 ارفع فيديو من جوالك<input type="file" id="nwFile" accept="video/*" hidden></label>
+            <div class="nwbar" id="nwBar" hidden><i></i></div><p class="sub" id="nwUpMsg"></p><input type="hidden" id="nwFileId"></div>
           <label class="field"><input id="nwVid" placeholder="رابط مقطع يوتيوب (اختياري)" dir="ltr"></label>
           <button class="btn primary sm" type="submit">نشر الخبر</button>
           <p class="msg" id="nwMsg"></p>

@@ -431,11 +431,41 @@ $('bioForm').onsubmit = async e => {
   e.preventDefault();
   try { await api('bio', { key: $('bioKey').value, text: $('bioText').value }); msg($('bioMsg'), 'انحفظت النبذة', true); loadPortal(); } catch (err) { msg($('bioMsg'), err.message, false); }
 };
+// رفع فيديو الخبر: نقسم الملف أجزاء صغيرة (أقل من ١ ميجا) عشان يمر من حد السيرفر، ونرسلها ورا بعض
+let nwBusy = false;
+$('nwFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 500 * 1024 * 1024) return msg($('nwUpMsg'), 'الفيديو أكبر من ٥٠٠ ميجا', false);
+  const CH = 950 * 1024, total = Math.ceil(f.size / CH), bar = $('nwBar').querySelector('i');
+  nwBusy = true; $('nwBar').hidden = false; $('nwFileId').value = ''; let id = '';
+  try {
+    for (let i = 0; i < total; i++) {
+      let tries = 0;
+      for (;;) {
+        try {
+          const r = await fetch(`/api/admin/news-upload?i=${i}&total=${total}&size=${f.size}${id ? '&id=' + id : ''}`, { method: 'POST', headers: { 'X-MT': '1', 'Content-Type': 'application/octet-stream' }, body: f.slice(i * CH, (i + 1) * CH), credentials: 'same-origin' });
+          const j = await r.json(); if (!r.ok) throw new Error(j.error || 'فشل الرفع'); id = j.id; break;
+        } catch (err) { if (++tries >= 3) throw err; await new Promise(r => setTimeout(r, 1500)); }
+      }
+      bar.style.width = ((i + 1) / total * 100).toFixed(1) + '%';
+      $('nwUpMsg').textContent = `جاري الرفع… ${Math.round((i + 1) / total * 100)}٪`;
+    }
+    $('nwUpMsg').textContent = 'انرفع ✔ جاري تجهيز الفيديو… (لا تسكّر الصفحة)';
+    for (;;) {
+      await new Promise(r => setTimeout(r, 2500));
+      const st = await api('news-vid?id=' + id);
+      if (st.status === 'ready') { $('nwFileId').value = id; $('nwUpMsg').textContent = `✔ الفيديو جاهز (${Math.floor(st.duration / 60)}:${String(st.duration % 60).padStart(2, '0')}). اكتب العنوان والكلام واضغط نشر`; break; }
+      if (st.status === 'failed' || st.status === 'missing') throw new Error('ما قدرنا نجهز الفيديو: ' + (st.error || ''));
+    }
+  } catch (err) { msg($('nwUpMsg'), err.message, false); }
+  finally { nwBusy = false; e.target.value = ''; }
+};
 $('nwForm').onsubmit = async e => {
   e.preventDefault();
   try {
-    await api('news-save', { id: $('nwId').value, title: $('nwTitle').value, body: $('nwBody').value, video: $('nwVid').value.trim() });
-    $('nwForm').reset(); $('nwId').value = ''; msg($('nwMsg'), 'انتشر الخبر', true); loadPortal();
+    if (nwBusy) return msg($('nwMsg'), 'انتظر لين يخلص رفع الفيديو وتجهيزه', false);
+    await api('news-save', { id: $('nwId').value, title: $('nwTitle').value, body: $('nwBody').value, video: $('nwVid').value.trim(), file: $('nwFileId').value, keepFile: !!$('nwId').value && !$('nwFileId').value });
+    $('nwForm').reset(); $('nwId').value = ''; $('nwFileId').value = ''; $('nwBar').hidden = true; $('nwUpMsg').textContent = ''; msg($('nwMsg'), 'انتشر الخبر', true); loadPortal();
   } catch (err) { msg($('nwMsg'), err.message, false); }
 };
 $('qzForm').onsubmit = async e => {

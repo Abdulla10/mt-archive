@@ -105,3 +105,5 @@ textarea,select{width:100%;font:inherit;color:inherit;background:transparent;bor
 .vsl li em s{display:block;height:100%;background:#ff5500;text-decoration:none}
 .vsl li b{font-weight:600}
 
+
+.nwup{display:grid;gap:8px}.nwbar{height:8px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}.nwbar i{display:block;height:100%;width:0;background:#ff5500;transition:width .2s}

@@ -694,6 +694,7 @@ const portal = require('./portal.js')({ db, save, publicVideo, strongIn, cleanTi
 const push = require('./push.js')({ db, save, log });
 const det = require('./detective.js')({ db, save, publicVideo });
 const bf = require('./blackfiles.js')({ db, save, publicVideo, log });
+const nv = require('./newsvid.js')({ db, save, log, DATA_DIR, MEDIA_DIR: path.join(__dirname, 'media') });
 const clips = require('./clips.js')({ db, save, log, DATA_DIR });
 const stats = require('./stats.js')({ db, save });
 // تنبيه المتابعين: كل ١٠ دقايق نشيّك على المقاطع الجديدة، وكل جهاز يجيه تنبيه واحد عن الشخصيات اللي يتابعها
@@ -778,6 +779,7 @@ const server = http.createServer(async (req, res) => {
       const first = /^[\w-]{6,64}$/.test(Q.first || '') ? Q.first : '';
       return send(res, 200, kclips.list(Math.max(0, Math.min(5000, parseInt(Q.offset) || 0)), first), undefined, { 'Cache-Control': first ? 'no-cache' : 'public, max-age=60' });
     }
+    if (p.startsWith('/nvid/') && (req.method === 'GET' || req.method === 'HEAD')) return nv.serve(req, res, p.slice(6), SEC);
     // ---- اللقطات ----
     if (p.startsWith('/clipf/') && (req.method === 'GET' || req.method === 'HEAD')) return clips.serve(req, res, p.slice(7), SEC);
     if (p === '/api/clips' && req.method === 'GET') return send(res, 200, clips.list(Math.max(0, Math.min(2000, +Q.offset || 0))), undefined, { 'Cache-Control': 'public, max-age=30' });
@@ -879,8 +881,12 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!isAdmin(req)) return send(res, 401, { error: 'سجّل دخول' });
       if (req.method !== 'GET' && req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      // رفع فيديو خبر على أجزاء (الجسم ملف، مو JSON)
+      if (p === '/api/admin/news-upload' && req.method === 'POST') return nv.upload(req, res, Q, send);
+      if (p === '/api/admin/news-vid' && req.method === 'GET') return send(res, 200, nv.status(String(Q.id || '')) || { status: 'missing' });
       const body = req.method === 'GET' ? {} : await readBody(req);
       const route = p.slice('/api/admin/'.length);
+      if (route === 'news-delete') { const n = db.news.find(x => x.id === body.id); if (n && n.file) nv.remove(n.file); }
 
       if (route === 'logout') { sessions.delete(cookies(req).mt_admin); return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': 'mt_admin=; Path=/; Max-Age=0' }); }
       if (route === 'status') {

@@ -57,6 +57,7 @@ const ent = e => `<a class="ent ${e.kind === 'fac' ? 'fac' : ''}" href="/wiki/${
 function newsCard(n) {
   const pic = n.auto
     ? `<div class="mosaic">${n.items.slice(0, n.items.length >= 4 ? 4 : 2).map(v => `<img src="${esc(thumbOk(v.thumb))}" alt="" loading="lazy">`).join('')}</div>`
+    : n.file ? `<div class="thumb"><img src="/nvid/${esc(n.file.id)}.jpg" alt="" loading="lazy"><span class="dur">${dur(n.file.duration)}</span><span class="nplay">▶</span></div>`
     : n.video ? `<div class="thumb"><img src="${esc(thumbOk(n.video.thumb))}" alt="" loading="lazy"></div>` : `<div class="thumb" style="display:grid;place-items:center;color:var(--or2)">${I.news}</div>`;
   const text = n.body || (n.items || []).map(v => v.title).join(' · ');
   return `<a class="nitem" href="/news/${esc(n.id)}" data-go>${pic}<div><time>${date(n.date)}</time><h3>${esc(n.title)}</h3><p>${esc(text)}</p></div></a>`;
@@ -317,8 +318,9 @@ async function pageArticle(id) {
     <h1>${esc(n.title)}</h1><time>${date(n.date)}</time>
     ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nالأكثر مشاهدة:' : 'مقاطع ميستري تاون الأكثر مشاهدة في هذا اليوم:'}</p>
       <div class="dlist">${n.items.map((v, i) => `<div class="ditem"><b>${nf.format(i + 1)}</b>${card(v)}</div>`).join('')}</div>`
-      : `${n.body ? `<div class="body">${esc(n.body)}</div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
+      : `${n.file ? `<div class="nvid"><video src="/nvid/${esc(n.file.id)}.mp4" poster="/nvid/${esc(n.file.id)}.jpg" controls playsinline preload="metadata"></video></div>` : ''}${n.body ? `<div class="body">${esc(n.body)}</div>` : ''}${n.file ? `<div class="acts" style="margin-top:14px"><button class="btn" id="nShare">مشاركة الخبر</button></div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
   </article></div>`;
+  const ns = $('nShare'); if (ns) ns.onclick = () => share(n.title, '/news/' + n.id);
 }
 
 // ---------- المواجهات ----------
@@ -1115,8 +1117,8 @@ const routes = [
   [/^\/play$/, 'play', pagePlay, 'العب — البلدة الغامضة'],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
-  [/^\/news$/, 'more', pageNews, 'أخبار ميستري تاون'],
-  [/^\/news\/([\w-]+)$/, 'more', pageArticle],
+  [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
+  [/^\/news\/([\w-]+)$/, 'news', pageArticle],
   [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
