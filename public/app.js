@@ -111,49 +111,38 @@ const fail = e => { view.innerHTML = `<div class="wrap sec"><div class="empty">$
 async function pageHome() {
   const d = await get('home');
   if ($('liveDot')) $('liveDot').hidden = !d.liveNow.length;
-  const doors = [
-    ['/wiki', I.wiki, 'الموسوعة', 'الشخصيات والعصابات وتاريخ المدينة سنة بسنة'],
-    ['/quiz', I.quiz, 'التحدّي', 'أسئلة يومية عن ميستري تاون، وترتيب للاعبين'],
-    ['/live', I.live, 'مباشر', d.liveNow.length ? `${nf.format(d.liveNow.length)} يبثون الحين` : 'منو يبث في ميستري الحين'],
-    ['/news', I.news, 'الأخبار', 'وش صار في المدينة اليوم'],
-  ];
-  const top5 = d.board.today.slice(0, 5);
+  const kl = d.kickLive || [], yl = d.liveNow || [];
+  const [lead, ...rest] = d.news;
+  const pic = n => n.file ? `/nvid/${esc(n.file.id)}.jpg` : n.video ? esc(thumbOk(n.video.thumb)) : '/bg.jpg';
+  const hd = (k, t, link) => `<div class="xh"><div><span>${k}</span><h2>${t}</h2></div>${link ? `<a href="${link[0]}" data-go>${link[1]} ‹</a>` : ''}</div>`;
   view.innerHTML = `
-  <section class="hero"><div class="ph"></div><div class="wrap">
-    <span class="kicker">أرشيف معجبين</span>
-    <h1>كل شي عن <em>ميستري تاون</em></h1>
-    <p>موسوعة، تحدّي، بث مباشر، وأخبار — من مقاطع ميستري بس.</p>
-    <a class="offnote" href="https://mtrp.gg" target="_blank" rel="noopener">موقع غير رسمي · الموقع الرسمي: <b>mtrp.gg</b></a>
-  </div></section>
-  <div class="wrap">
-    <div class="statbar">
-      <div><b>${nf.format(d.stats.clips)}</b><span>مقطع</span></div>
-      <div><b>${nf.format(d.stats.channels)}</b><span>قناة</span></div>
-      <div><b>${nc.format(d.stats.views)}</b><span>مشاهدة</span></div>
+  <section class="xcover">
+    <div class="bg" style="background-image:url(${lead ? pic(lead) : '/bg.jpg'})"></div>
+    <div class="in wrap">
+      ${lead ? `<span class="tag"><i></i>آخر خبر · ${date(lead.date)}</span><h1>${esc(lead.title)}</h1>
+      <a class="go" href="/news/${esc(lead.id)}" data-go>${lead.file ? `<i>▶</i> شاهد الخبر <small>${dur(lead.file.duration)}</small>` : 'اقرأ الخبر'}</a>`
+      : `<h1>كل شي عن <em>ميستري تاون</em></h1>`}
     </div>
-    <div class="home">
-      <div class="hmain">
-        <section class="box o1">${(d.liveNow.length || (d.kickLive || []).length)
-          ? head('<i class="ldot"></i>يبثون الحين', `${nf.format(d.liveNow.length + (d.kickLive || []).length)} يبث في ميستري الحين`, ['/live', 'الكل'])
-            + ((d.kickLive || []).length ? `<div class="hklive">${d.kickLive.map(k => `<button class="hkl" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}"><i class="ldot"></i><b>${esc(k.name)}</b><small>${esc(k.title)}</small><span>${nf.format(k.viewers)} مشاهد · كيك</span></button>`).join('')}</div>` : '')
-            + (d.liveNow.length ? `<div class="row">${d.liveNow.map(v => card(v, { live: true })).join('')}</div>` : '')
-          : head('ما في أحد يبث الحين', 'هذي آخر بثوث كيك اللي خلصت ومحفوظة في الموقع', ['/kick', 'الكل']) + `<div class="row">${d.streams.map(vodCard).join('') || '<div class="empty">ما في بثوث محفوظة للحين</div>'}</div>`}
-        </section>
-        <section class="box o3">${head('آخر الأخبار', '', ['/news', 'الكل'])}<div class="nlist">${d.news.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div></section>
-        <section class="box o5">${head('في مثل هذا اليوم', 'وش صار في ميستري بنفس التاريخ بالسنين اللي فاتت')}${otdHtml(d.onThisDay)}</section>
-      </div>
-      <aside class="hside">
-        <section class="box qbox o2">
-          ${head('تحدّي اليوم', '١٥ سؤال عن ميستري')}
-          ${top5.length ? `<ol class="mini">${top5.map((e, i) => `<li><i>${i + 1}</i>${esc(e.name)}<b>${nf.format(e.score)}</b></li>`).join('')}</ol>` : '<p class="hint">ما أحد لعب اليوم — كن الأول!</p>'}
-          <a class="btn wide" href="/quiz" data-go>العب الحين</a>
-        </section>
-        <section class="box o4">${head('أكثر الأسماء في المقاطع', '', ['/wiki', 'الموسوعة'])}
-          <div class="plist">${d.characters.slice(0, 6).map(c => `<a href="/wiki/${esc(c.id)}" data-go><img src="${esc(thumbOk(c.thumb))}" alt="" loading="lazy"><span><b>${esc(c.name)}</b><small>${nf.format(c.count)} مقطع</small></span></a>`).join('')}</div>
-        </section>
-      </aside>
-    </div>
+  </section>
+  <div class="wrap xv">
+    <div class="xstats xrv"><div><b>${nf.format(d.stats.clips)}</b><span>مقطع</span></div><div><b>${nf.format(d.stats.channels)}</b><span>قناة</span></div><div><b>${nc.format(d.stats.views)}</b><span>مشاهدة</span></div></div>
+    ${kl.length + yl.length ? `<div class="xlive xrv"><b><i class="ldot"></i>يبث الحين</b><div>${kl.map(k => `<button data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">${esc(k.name)}<small>${nf.format(k.viewers)}</small></button>`).join('')}${yl.map(v => { store.set(v.id, v); return `<button data-play="${esc(v.id)}">${esc(v.channelTitle)}</button>`; }).join('')}</div></div>` : ''}
+    ${rest.length ? `<section class="xrv">${hd('الأخبار', 'أخبار سابقة', ['/news', 'كل الأخبار'])}<div class="xlist">${rest.slice(0, 3).map(n => `<a href="/news/${esc(n.id)}" data-go><img src="${pic(n)}" alt="" loading="lazy"><div><b>${esc(n.title)}</b><time>${date(n.date)}</time></div></a>`).join('')}</div></section>` : ''}
+    <section class="xrv">${hd('العب', 'تحدّى نفسك', ['/play', 'الكل'])}
+      <div class="xbento">
+        <a class="big xrv art" href="/blackfiles" data-go style="--art:url(/img/games/blackfiles.jpg)"><em>سري للغاية</em><b>الملفات السوداء</b><small>فك الشفرات واكشف أسرار البلدة</small><i>ادخل ‹</i></a>
+        <a class="xrv art" href="/quiz" data-go style="--art:url(/img/games/quiz.jpg)"><b>التحدّي اليومي</b><small>١٥ سؤال كل يوم</small></a>
+        <a class="xrv art" href="/detective" data-go style="--art:url(/img/games/detective.jpg)"><b>المحققين</b><small>حل القضايا</small></a>
+      </div></section>
   </div>`;
+  reveal();
+}
+// البطاقات تطلع وحدة ورا الثانية لما توصل لها
+function reveal() {
+  const els = view.querySelectorAll('.xrv');
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return els.forEach(e => e.classList.add('rvin'));
+  const io = new IntersectionObserver(es => es.forEach((e, i) => { if (e.isIntersecting) { setTimeout(() => e.target.classList.add('rvin'), i * 90); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(e => io.observe(e));
 }
 
 // ---------- الموسوعة ----------
