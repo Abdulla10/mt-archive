@@ -96,8 +96,22 @@ module.exports = function newsVid({ db, save, log, DATA_DIR, MEDIA_DIR }) {
     const seedFile = path.join(MEDIA_DIR, 'news-seed.json');
     if (fs.existsSync(seedFile)) {
       db.state.newsSeeded ??= [];
+      db.state.newsSeedRev ??= {};
       for (const s of JSON.parse(fs.readFileSync(seedFile, 'utf8'))) {
-        if (db.state.newsSeeded.includes(s.key)) continue;
+        if (db.state.newsSeeded.includes(s.key)) {
+          // نسخة أحدث من نفس الفيديو (مثلاً بدقة أعلى): نبدّل الملف بدون ما نكرر الخبر
+          if (s.rev && db.state.newsSeedRev[s.key] !== s.rev) {
+            const n = db.news.find(x => x.title === s.title && x.file);
+            if (n && db.newsVids[n.file]) {
+              fs.copyFileSync(path.join(MEDIA_DIR, s.video), path.join(DIR, n.file + '.mp4'));
+              if (s.thumb) fs.copyFileSync(path.join(MEDIA_DIR, s.thumb), path.join(DIR, n.file + '.jpg'));
+              db.newsVids[n.file].size = fs.statSync(path.join(DIR, n.file + '.mp4')).size;
+            }
+            db.state.newsSeedRev[s.key] = s.rev;
+          }
+          continue;
+        }
+        db.state.newsSeedRev[s.key] = s.rev || 1;
         const id = 'n' + crypto.randomBytes(5).toString('hex');
         fs.copyFileSync(path.join(MEDIA_DIR, s.video), path.join(DIR, id + '.mp4'));
         if (s.thumb) fs.copyFileSync(path.join(MEDIA_DIR, s.thumb), path.join(DIR, id + '.jpg'));

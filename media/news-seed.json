@@ -15,7 +15,8 @@
     "video": "news/insurance-1.mp4",
     "thumb": "news/insurance-1.jpg",
     "duration": 88,
-    "date": "2026-12-15T16:58:00Z"
+    "date": "2026-12-15T16:58:00Z",
+    "rev": 2
   },
   {
     "key": "justice-qahtani-2026-12-15",
@@ -24,7 +25,8 @@
     "video": "news/justice-1.mp4",
     "thumb": "news/justice-1.jpg",
     "duration": 20,
-    "date": "2026-12-15T18:39:00Z"
+    "date": "2026-12-15T18:39:00Z",
+    "rev": 2
   },
   {
     "key": "affairs-akfa-2026-12-15",
@@ -33,7 +35,8 @@
     "video": "news/affairs-1.mp4",
     "thumb": "news/affairs-1.jpg",
     "duration": 56,
-    "date": "2026-12-15T10:40:00Z"
+    "date": "2026-12-15T10:40:00Z",
+    "rev": 2
   },
   {
     "key": "talon-saif-2026-12-15",
@@ -42,7 +45,8 @@
     "video": "news/talon-1.mp4",
     "thumb": "news/talon-1.jpg",
     "duration": 83,
-    "date": "2026-12-15T14:42:00Z"
+    "date": "2026-12-15T14:42:00Z",
+    "rev": 2
   },
   {
     "key": "anthony-shipment-2026-12-15",
@@ -51,7 +55,8 @@
     "video": "news/anthony-1.mp4",
     "thumb": "news/anthony-1.jpg",
     "duration": 152,
-    "date": "2026-12-15T14:46:00Z"
+    "date": "2026-12-15T14:46:00Z",
+    "rev": 2
   },
   {
     "key": "talon-police-system-2026-12-15",
@@ -60,7 +65,8 @@
     "video": "news/police-system-1.mp4",
     "thumb": "news/police-system-1.jpg",
     "duration": 63,
-    "date": "2026-12-15T15:52:00Z"
+    "date": "2026-12-15T15:52:00Z",
+    "rev": 2
   },
   {
     "key": "iaa-report-2026-12-15",
@@ -69,6 +75,7 @@
     "video": "news/iaa-report-1.mp4",
     "thumb": "news/iaa-report-1.jpg",
     "duration": 102,
-    "date": "2026-12-15T15:54:00Z"
+    "date": "2026-12-15T15:54:00Z",
+    "rev": 2
   }
 ]

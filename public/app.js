@@ -294,7 +294,7 @@ async function pageNews() {
   const list = await get('news');
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">الأخبار</span>
-    ${head('أخبار ميستري تاون', 'أخبار المدينة وملخص كل يوم بالمقاطع الأكثر مشاهدة')}
+    ${head('أخبار ميستري تاون', 'أخبار البلدة بالفيديو، أول بأول')}
     <div class="news">${list.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div>
   </section></div>`;
 }
@@ -546,7 +546,7 @@ async function pageSearch() {
 }
 
 // ---------- ذاكرة البلدة ----------
-const SER_C = ['#ff5500', '#22c55e', '#3b82f6', '#eab308', '#a855f7'];
+const SER_C = ['#0e9f6e', '#e8c77a', '#3b82f6', '#eab308', '#a855f7'];
 async function pageMemory() {
   const qs = new URLSearchParams(location.search), dd = n => new Date(Date.now() + 4 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
   let a = qs.get('a') || dd(90), b = qs.get('b') || dd(0);
@@ -900,15 +900,15 @@ async function pageRadar() {
     const labels = Object.entries(RSEC).map(([t, [a0, sp]]) => { const a = (a0 + sp / 2) * Math.PI / 180; return `<text x="${200 + 196 * Math.cos(a)}" y="${200 + 196 * Math.sin(a)}" class="rl">${RT[t][0]}</text>`; }).join('');
     $('rdr').innerHTML = `<svg viewBox="-12 -12 424 424" class="rsvg">
       <defs><radialGradient id="rbg"><stop offset="0" stop-color="#1b0d05"/><stop offset="1" stop-color="#060403"/></radialGradient>
-      <linearGradient id="rsw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5500" stop-opacity="0"/><stop offset="1" stop-color="#ff5500" stop-opacity=".35"/></linearGradient></defs>
-      <circle cx="200" cy="200" r="190" fill="url(#rbg)" stroke="#ff550055"/>
+      <linearGradient id="rsw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#10b981" stop-opacity="0"/><stop offset="1" stop-color="#10b981" stop-opacity=".35"/></linearGradient></defs>
+      <circle cx="200" cy="200" r="190" fill="url(#rbg)" stroke="#10b98155"/>
       ${[150, 110, 70, 34].map(r => `<circle cx="200" cy="200" r="${r}" class="rr"/>`).join('')}
       <path d="M200 10V390M10 200H390" class="rr"/>
       ${Object.values(RSEC).map(([a0]) => { const a = a0 * Math.PI / 180; return `<path d="M200 200L${200 + 190 * Math.cos(a)} ${200 + 190 * Math.sin(a)}" class="rr d"/>`; }).join('')}
-      <g class="sweep"><path d="M200 200L390 200A190 190 0 0 0 ${200 + 190 * Math.cos(-0.6)} ${200 + 190 * Math.sin(-0.6)}Z" fill="url(#rsw)"/><path d="M200 200L390 200" stroke="#ff7a33" stroke-width="2"/></g>
+      <g class="sweep"><path d="M200 200L390 200A190 190 0 0 0 ${200 + 190 * Math.cos(-0.6)} ${200 + 190 * Math.sin(-0.6)}Z" fill="url(#rsw)"/><path d="M200 200L390 200" stroke="#34d399" stroke-width="2"/></g>
       ${labels}
       ${list.map(i => { const [x, y] = pos(i), r = 4.5 + Math.min(5, Math.log10((i.w || 0) + 10) - 1); return `<g class="rp ${RT[i.type][1]} ${F.sel === i.id ? 'on' : ''}" data-ri="${esc(i.id)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="${(r + 7).toFixed(1)}" class="h"/><circle r="${r.toFixed(1)}" class="c"/></g>`; }).join('')}
-      <circle cx="200" cy="200" r="5" fill="#ff5500"/></svg>`;
+      <circle cx="200" cy="200" r="5" fill="#10b981"/></svg>`;
     $('rdTypes').innerHTML = Object.entries(RT).map(([t, [n, c]]) => `<button class="rchip ${c} ${F.types.has(t) ? 'on' : ''}" data-rt="${t}"><i></i>${n} <b>${nf.format(D.items.filter(i => i.type === t).length)}</b></button>`).join('');
     const ids = [...new Set(D.items.flatMap(i => i.ents))];
     $('rdEnt').innerHTML = '<option value="">كل الشخصيات والعصابات</option>' + ids.map(id => `<option value="${esc(id)}" ${F.ent === id ? 'selected' : ''}>${esc(D.entNames[id] || id)}</option>`).join('');
