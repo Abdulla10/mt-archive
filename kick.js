@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => {}, onStream = () => {} }) {
+module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => {}, onStream = () => {}, extra = () => [] }) {
   const DIR = path.join(DATA_DIR, 'vods');
   fs.mkdirSync(DIR, { recursive: true });
   db.kickVods ??= {};
@@ -176,20 +176,23 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
   const BAD = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i;
   async function pollLive() {
     const items = [];
-    for (const name of db.settings.kick || []) {
+    // قنوات الأرشيف + قنوات القطاعات (بدون تكرار)
+    const main = new Set((db.settings.kick || []).map(n => n.toLowerCase()));
+    const all = [...(db.settings.kick || []).map(n => ({ name: n, slug: n.toLowerCase() })), ...extra().filter(e => !main.has(e.slug))];
+    for (const { name, slug } of [...new Map(all.map(e => [e.slug, e])).values()]) {
       try {
-        const c = await getJSON(`https://kick.com/api/v2/channels/${encodeURIComponent(name.toLowerCase())}`);
+        const c = await getJSON(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`);
         const ls = c.livestream;
         if (ls) onStream(ls.id, ls.session_title);
         if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || ''))
-          items.push({ name, slug: name.toLowerCase(), title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null });
+          items.push({ name, slug, title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null });
       } catch {}
     }
     // تنبيه للي بدأ بث جديد (مو أول فحص بعد تشغيل السيرفر، ومرة وحدة كل ٣ ساعات لكل ستريمر)
     db.kickNotified ??= {};
     const before = new Set((db.kickLive?.items || []).map(x => x.slug));
     if (db.kickLive) for (const k of items) {
-      if (before.has(k.slug) || Date.now() - (db.kickNotified[k.slug] || 0) < 3 * 3600e3) continue;
+      if (!main.has(k.slug) || before.has(k.slug) || Date.now() - (db.kickNotified[k.slug] || 0) < 3 * 3600e3) continue;
       db.kickNotified[k.slug] = Date.now(); onLive(k);
     }
     db.kickLive = { at: new Date().toISOString(), items: items.sort((a, b) => b.viewers - a.viewers) };

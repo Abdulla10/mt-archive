@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases(); loadDet(); loadBF();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -481,6 +481,30 @@ document.addEventListener('click', async e => {
     if (b.dataset.qzd) { await api('quiz-delete', { id: b.dataset.qzd }); toast('انحذف السؤال'); }
     if (b.dataset.nwe) { const n = P.news.find(x => x.id === b.dataset.nwe); $('nwId').value = n.id; $('nwTitle').value = n.title; $('nwBody').value = n.body; $('nwVid').value = n.video || ''; $('nwTitle').focus(); return; }
     loadPortal();
+  } catch (err) { toast(err.message); }
+});
+
+// ---------- مباشر القطاعات ----------
+let SC = [];
+async function loadSectors() {
+  try { SC = await api('sectors'); } catch { return; }
+  $('scList').innerHTML = SC.map((s, i) => `<li><div><b>${esc(s.name)}</b><small>${s.members.length} عضو</small></div><div class="row">
+    ${i ? `<button class="btn ghost sm" data-scu="${s.id}">⬆</button>` : ''}<button class="btn outline sm" data-sce="${s.id}">تعديل</button><button class="btn ghost sm" data-scd="${s.id}">حذف</button></div></li>`).join('') || '<li><small>ما في قطاعات للحين</small></li>';
+}
+$('scForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('sector-save', { id: $('scId').value, name: $('scName').value, desc: $('scDesc').value, members: $('scMem').value });
+    $('scForm').reset(); $('scId').value = ''; msg($('scMsg'), 'انحفظ القطاع ✔', true); loadSectors();
+  } catch (err) { msg($('scMsg'), err.message, false); }
+};
+$('scList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.sce) { const s = SC.find(x => x.id === b.dataset.sce); $('scId').value = s.id; $('scName').value = s.name; $('scDesc').value = s.desc || ''; $('scMem').value = s.text; $('scName').focus(); return; }
+    if (b.dataset.scd) { if (!confirm('تحذف هالقطاع؟')) return; await api('sector-delete', { id: b.dataset.scd }); }
+    if (b.dataset.scu) await api('sector-move', { id: b.dataset.scu, dir: 'up' });
+    loadSectors();
   } catch (err) { toast(err.message); }
 });
 }

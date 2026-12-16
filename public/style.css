@@ -740,3 +740,22 @@ a.ritem{text-decoration:none}
 
 /* الشعار بلون الزمرد */
 .brand img{filter:hue-rotate(110deg) saturate(.85)}
+
+/* مباشر القطاعات */
+.xbell{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.xbell>a{color:var(--or2);font-size:13.5px;font-weight:700}
+.sc-sum{display:grid;grid-template-columns:repeat(3,1fr);border-radius:18px;background:var(--s1);border:1px solid var(--line);margin:6px 0 18px}
+.sc-sum div{display:grid;justify-items:center;padding:14px 4px}.sc-sum div+div{border-inline-start:1px solid var(--line)}
+.sc-sum b{font:800 22px "Alexandria",sans-serif;color:var(--or2)}.sc-sum span{font-size:12px;color:var(--mute)}
+.sc-list{display:grid;gap:14px}
+.sc{border-radius:18px;background:var(--s1);border:1px solid var(--line);overflow:hidden}
+.sc.has{border-color:rgba(14,159,110,.45)}
+.sc header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(90deg,rgba(14,159,110,.12),transparent)}
+.sc h3{font-size:17px}.sc header p{margin:2px 0 0;font-size:12.5px;color:var(--mute)}
+.sc-n{flex:none;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--mute)}.sc.has .sc-n{color:#ff6b6b}
+.sc ul{list-style:none;margin:0;padding:4px 0}
+.sc li{display:flex;align-items:center;gap:8px;padding:0 12px}.sc li+li{border-top:1px solid var(--line)}
+.sm-main{flex:1;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;text-align:start;padding:11px 4px;color:inherit;font:inherit;background:none;border:0;cursor:pointer}
+.sm-main i{grid-row:span 2}.sm-main b{font-size:14.5px}.sm-main small{grid-column:2;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc li.on .sm-main small{color:#ffb4b4}
+.odot{width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block}
+.sm-x{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);color:var(--mute);font-size:15px}

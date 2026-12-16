@@ -66,6 +66,7 @@ function newsCard(n) {
 const SECTIONS = [
   ['watch', '📺 شاهد', 'بثوث ومقاطع ميستري', [
     ['/live', '🔴', 'مباشر', 'منو يبث في ميستري الحين'],
+    ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/kick', '📼', 'البثوث المحفوظة', 'بثوث كيك محفوظة في الموقع'],
     ['/clips', '✂️', 'لقطات الجمهور', 'لقطات قصّها الزوار من البثوث'],
@@ -126,6 +127,7 @@ async function pageHome() {
   </section>
   <div class="wrap xv">
     <div class="xstats xrv"><div><b>${nf.format(d.stats.clips)}</b><span>مقطع</span></div><div><b>${nf.format(d.stats.channels)}</b><span>قناة</span></div><div><b>${nc.format(d.stats.views)}</b><span>مشاهدة</span></div></div>
+    <div class="xbell xrv">${bellHtml()}<a href="/sectors" data-go>🛡️ مباشر القطاعات ‹</a></div>
     ${kl.length + yl.length ? `<div class="xlive xrv"><b><i class="ldot"></i>يبث الحين</b><div>${kl.map(k => `<button data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">${esc(k.name)}<small>${nf.format(k.viewers)}</small></button>`).join('')}${yl.map(v => { store.set(v.id, v); return `<button data-play="${esc(v.id)}">${esc(v.channelTitle)}</button>`; }).join('')}</div></div>` : ''}
     ${rest.length ? `<section class="xrv">${hd('الأخبار', 'أخبار سابقة', ['/news', 'كل الأخبار'])}<div class="xlist">${rest.slice(0, 3).map(n => `<a href="/news/${esc(n.id)}" data-go><img src="${pic(n)}" alt="" loading="lazy"><div><b>${esc(n.title)}</b><time>${date(n.date)}</time></div></a>`).join('')}</div></section>` : ''}
     <section class="xrv">${hd('العب', 'تحدّى نفسك', ['/play', 'الكل'])}
@@ -143,6 +145,27 @@ function reveal() {
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return els.forEach(e => e.classList.add('rvin'));
   const io = new IntersectionObserver(es => es.forEach((e, i) => { if (e.isIntersecting) { setTimeout(() => e.target.classList.add('rvin'), i * 90); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
   els.forEach(e => io.observe(e));
+}
+
+// ---------- مباشر القطاعات ----------
+async function pageSectors() {
+  const d = await get('sectors');
+  const mem = m => `<li class="${m.live ? 'on' : ''}">
+      ${m.live ? `<button class="sm-main" data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">` : `<a class="sm-main" href="https://kick.com/${esc(m.slug)}" target="_blank" rel="noopener">`}
+        <i class="${m.live ? 'ldot' : 'odot'}"></i><b>${esc(m.name)}</b>
+        <small>${m.live ? `${nf.format(m.viewers)} مشاهد · ${esc(m.title)}` : 'غير متصل'}</small>
+      ${m.live ? '</button>' : '</a>'}
+      ${m.x ? `<a class="sm-x" href="https://x.com/${esc(m.x)}" target="_blank" rel="noopener" aria-label="حساب ${esc(m.name)} على إكس">𝕏</a>` : ''}
+    </li>`;
+  view.innerHTML = `<div class="wrap"><section class="sec">
+    <span class="kicker">🛡️ مباشر القطاعات</span>
+    ${head('مين يبث الحين من كل قطاع', 'تتحدث كل ٣ دقايق · اضغط على اللي يبث وتشوف بثه هنا')}
+    ${d.sectors.length ? `<div class="sc-sum"><div><b>${d.live}</b><span>يبثون الحين</span></div><div><b>${d.total}</b><span>ستريمر</span></div><div><b>${d.sectors.length}</b><span>قطاع</span></div></div>
+    <div class="sc-list">${d.sectors.map(s => `<article class="sc ${s.live ? 'has' : ''}">
+      <header><div><h3>${esc(s.name)}</h3>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}</div><span class="sc-n">${s.live ? `<i class="ldot"></i>${s.live} يبث` : 'ما أحد يبث'}</span></header>
+      <ul>${s.members.map(mem).join('')}</ul></article>`).join('')}</div>`
+    : '<div class="empty">القطاعات بتنضاف قريب</div>'}
+  </section></div>`;
 }
 
 // ---------- الموسوعة ----------
@@ -295,6 +318,7 @@ async function pageNews() {
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">الأخبار</span>
     ${head('أخبار ميستري تاون', 'أخبار البلدة بالفيديو، أول بأول')}
+    <div class="bellrow">${bellHtml()}</div>
     <div class="news">${list.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div>
   </section></div>`;
 }
@@ -487,7 +511,7 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 const notifOn = () => { try { return localStorage.getItem('mt_push') === '1' && Notification.permission === 'granted'; } catch { return false; } };
-const bellHtml = () => `<button class="bell ${notifOn() ? 'on' : ''}" data-bell><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg><span>${notifOn() ? 'التنبيه مفعّل ✓' : 'نبّهني لما يبدأ بث ميستري'}</span></button>`;
+const bellHtml = () => `<button class="bell ${notifOn() ? 'on' : ''}" data-bell><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg><span>${notifOn() ? 'التنبيهات مفعّلة ✓' : 'نبّهني بالأخبار العاجلة والبثوث'}</span></button>`;
 function refreshBells() { document.querySelectorAll('[data-bell]').forEach(b => { b.outerHTML = bellHtml(); }); }
 async function toggleBell() {
   if (!pushOK) {
@@ -513,7 +537,7 @@ async function toggleBell() {
     await post('push/sub', sub.toJSON());
     try { localStorage.setItem('mt_push', '1'); } catch {}
     syncFollows();
-    refreshBells(); toast('تمام! بننبهك أول ما يبدأ بث ميستري 🔔');
+    refreshBells(); toast('تمام! بننبهك أول ما ينزل خبر أو يبدأ بث 🔔');
   } catch (e) { sheet(`<h3>ما قدرنا نفعّل التنبيه</h3><p class="hint">${esc(e.message)}</p>`); }
 }
 
@@ -1103,6 +1127,7 @@ const routes = [
   [/^\/wiki\/([cf]\d+)$/, 'wiki', pageEntity],
   [/^\/sections$/, 'more', pageSections, 'كل الأقسام — البلدة الغامضة'],
   [/^\/play$/, 'play', pagePlay, 'العب — البلدة الغامضة'],
+  [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],

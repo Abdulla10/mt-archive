@@ -714,8 +714,23 @@ setInterval(async () => {
     save();
   } catch (e) { console.error('watch', e.message); }
 }, 10 * 60e3);
+// تنبيه «عاجل» لكل خبر جديد ينزل في قسم الأخبار (مرة وحدة لكل خبر، والأخبار القديمة ما تنبّه)
+db.state.newsPushed ??= db.news.map(n => n.id);
+setInterval(async () => {
+  try {
+    const fresh = db.news.filter(n => !db.state.newsPushed.includes(n.id) && Date.now() - new Date(n.date) < 3 * 864e5);
+    for (const n of db.news) if (!db.state.newsPushed.includes(n.id)) db.state.newsPushed.push(n.id);
+    db.state.newsPushed = db.state.newsPushed.slice(-500);
+    if (!fresh.length) return save();
+    fresh.sort((a, b) => new Date(b.date) - new Date(a.date));
+    const one = fresh.length === 1;
+    await push.broadcast({ title: one ? '📰 عاجل من البلدة' : `📰 ${fresh.length} أخبار جديدة من البلدة`, body: fresh[0].title, url: one ? '/news/' + fresh[0].id : '/news', tag: 'news' });
+    log(`تنبيه أخبار: ${fresh.length} خبر`); save();
+  } catch (e) { console.error('news push', e.message); }
+}, 60e3);
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onLive: k => {
+const sec = require('./sectors.js')({ db, save });
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, extra: sec.slugs, onLive: k => {
   push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
 } });
 
@@ -767,6 +782,15 @@ const server = http.createServer(async (req, res) => {
     if (/^\/c\/\w{8}$/.test(p)) {
       const c = clips.get(p.slice(3));
       if (c && c.status === 'ready') return sharePage(req, res, { title: c.title, desc: `لقطة من بث ${c.name} على كيك · الحقوق لصاحب البث`, image: `/clipf/${c.id}.jpg`, path: p });
+    }
+    if (p === '/api/sectors' && req.method === 'GET') return send(res, 200, sec.list(), undefined, { 'Cache-Control': 'public, max-age=30' });
+    if (/^\/news\/[\w-]{3,20}$/.test(p)) {
+      const n = db.news.find(x => x.id === p.slice(6));
+      if (n) {
+        const f = n.file && db.newsVids?.[n.file]?.status === 'ready' ? n.file : '';
+        const yt = !f && n.video && db.videos[n.video] ? db.videos[n.video].thumb : '';
+        return sharePage(req, res, { title: n.title, desc: String(n.body || 'خبر من البلدة الغامضة').replace(/\s+/g, ' ').slice(0, 160), image: f ? `/nvid/${f}-og.jpg` : yt || '/img/og-frame.png', path: p });
+      }
     }
     if (/^\/r\/[\w-]{6,64}$/.test(p)) {
       const k = kclips.get(p.slice(3));
@@ -971,6 +995,7 @@ const server = http.createServer(async (req, res) => {
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       { const r = det.admin(route, body, res, send); if (r !== false) return; }
       { const r = bf.admin(route, body, res, send); if (r !== false) return; }
+      { const r = sec.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -994,7 +1019,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {

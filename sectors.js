@@ -1,0 +1,59 @@
+// مباشر القطاعات: صاحب الموقع يكتب القطاعات ومين في كل قطاع (اسم الشخصية + قناة كيك + حساب إكس)
+// والموقع يوضح مين يبث الحين من كل قطاع
+'use strict';
+const crypto = require('node:crypto');
+
+module.exports = function sectors({ db, save }) {
+  db.sectors ??= [];
+  const slugOk = s => /^[a-z0-9_-]{2,40}$/.test(s);
+  const xOk = s => /^[A-Za-z0-9_]{1,30}$/.test(s);
+
+  // كل قنوات القطاعات (عشان فحص «مين يبث الحين» يشملهم)
+  const slugs = () => [...new Map(db.sectors.flatMap(s => s.members).map(m => [m.slug, { name: m.name, slug: m.slug }])).values()];
+
+  function list() {
+    const lv = Object.fromEntries((db.kickLive?.items || []).map(k => [k.slug, k]));
+    const out = db.sectors.map(s => {
+      const members = s.members.map(m => { const l = lv[m.slug]; return { name: m.name, slug: m.slug, x: m.x || '', live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
+        .sort((a, b) => b.live - a.live || b.viewers - a.viewers);
+      return { id: s.id, name: s.name, desc: s.desc || '', members, live: members.filter(m => m.live).length, viewers: members.reduce((n, m) => n + m.viewers, 0) };
+    });
+    return { at: db.kickLive?.at || null, sectors: out, live: out.reduce((n, s) => n + s.live, 0), total: out.reduce((n, s) => n + s.members.length, 0) };
+  }
+
+  // سطر لكل عضو: اسم الشخصية | قناة كيك | حساب إكس (اختياري)
+  function parse(text) {
+    const members = [], bad = [];
+    for (const raw of String(text || '').split('\n').slice(0, 150)) {
+      const line = raw.trim(); if (!line) continue;
+      const [name, kick, x] = line.split('|').map(t => t.trim());
+      const slug = String(kick || '').replace(/^https?:\/\/(www\.)?kick\.com\//i, '').replace(/\/.*$/, '').toLowerCase();
+      const xh = String(x || '').replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, '');
+      if (!name || name.length > 40 || !slugOk(slug) || (xh && !xOk(xh))) { bad.push(line); continue; }
+      members.push({ name, slug, kick: String(kick).replace(/^https?:\/\/(www\.)?kick\.com\//i, '').replace(/\/.*$/, ''), x: xh });
+    }
+    return { members, bad };
+  }
+
+  function admin(route, body, send, res) {
+    if (route === 'sectors') return send(res, 200, db.sectors.map(s => ({ ...s, text: s.members.map(m => [m.name, m.kick || m.slug, m.x].filter(Boolean).join(' | ')).join('\n') })));
+    if (route === 'sector-save') {
+      const name = String(body.name || '').trim().slice(0, 40), desc = String(body.desc || '').trim().slice(0, 140);
+      if (!name) return send(res, 400, { error: 'اكتب اسم القطاع' });
+      const { members, bad } = parse(body.members);
+      if (bad.length) return send(res, 400, { error: 'هالأسطر فيها غلط: ' + bad.slice(0, 3).join(' ، ') + ' — الطريقة: الاسم | قناة كيك | حساب إكس' });
+      const ex = db.sectors.find(s => s.id === body.id);
+      if (ex) Object.assign(ex, { name, desc, members });
+      else db.sectors.push({ id: crypto.randomBytes(4).toString('hex'), name, desc, members });
+      save(); return send(res, 200, { ok: true });
+    }
+    if (route === 'sector-delete') { db.sectors = db.sectors.filter(s => s.id !== body.id); save(); return send(res, 200, { ok: true }); }
+    if (route === 'sector-move') {
+      const i = db.sectors.findIndex(s => s.id === body.id), j = i + (body.dir === 'up' ? -1 : 1);
+      if (i >= 0 && j >= 0 && j < db.sectors.length) { [db.sectors[i], db.sectors[j]] = [db.sectors[j], db.sectors[i]]; save(); }
+      return send(res, 200, { ok: true });
+    }
+    return false;
+  }
+  return { list, slugs, admin };
+};
