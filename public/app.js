@@ -194,7 +194,8 @@ async function pageDostour() {
     const content = []; let cur = [];
     const fits = () => body.scrollHeight <= body.clientHeight + 1;
     for (const b of blocks) {
-      if (b.chap && cur.length) { content.push(cur); cur = []; body.innerHTML = ''; }
+      // الباب الجديد يبدأ صفحة جديدة بس إذا الباقي من الصفحة قليل، عشان ما تطلع صفحات شبه فاضية
+      if (b.chap && cur.length && body.scrollHeight > body.clientHeight * .55) { content.push(cur); cur = []; body.innerHTML = ''; }
       body.insertAdjacentHTML('beforeend', b.html); cur.push(b);
       if (!fits() && cur.length > 1) {
         body.lastElementChild.remove(); cur.pop();
