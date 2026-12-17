@@ -185,6 +185,8 @@ async function pageDostour() {
     }
   }
   const frame = (body, n, total) => `<div class="pg"><header class="pg-h"><img src="/dostour/emblem.jpg" alt=""><b>وزارة العدل · لوس سانتوس</b><span>دستور العدل</span></header><div class="pg-b">${body}</div><footer class="pg-f"><span>Mystery Town · Department of Justice</span><b>صفحة ${n} من ${total}</b></footer></div>`;
+  const MF = await fetch('/dostour/p/manifest.json?v=2').then(r => r.json()).catch(() => ({ n: 0, w: 380, h: 540, chap: {} }));
+  const IMG = Array.from({ length: MF.n }, (_, i) => `/dostour/p/${String(i + 1).padStart(3, '0')}.jpg?v=${MF.v}`);
   if (!window.St) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = '/vendor/page-flip.js'; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
   let pages = [], idx = 0, chapPage = {}, artPage = {}, pf = null, W = 0, H = 0, wide = false;
   // ترقيم الصفحات حسب مقاس الصفحة
@@ -231,20 +233,24 @@ async function pageDostour() {
   }
   // الكتاب العربي يتقلب من اليسار لليمين: نعكس ترتيب الصفحات ونبدأ من آخرها
   const N = () => pages.length, lib = i => N() - 1 - i;
+  // وضع تجهيز صور الصفحات (للتطوير فقط)
+  if (/[?&]render=1/.test(location.search)) { W = 380; H = 540; wide = false; paginate(); window.__bk = { pages, chapPage, artPage }; return; }
   function build() {
     const nav = document.querySelector('.tabs'), nh = nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
     stage.style.height = Math.max(440, innerHeight - stage.getBoundingClientRect().top - window.scrollY - nh) + 'px';
     const sw = stage.clientWidth, sh = stage.clientHeight - 70; wide = sw >= 900;
-    W = Math.floor(Math.min(wide ? (sw - 60) / 2 : sw - 24, 520, (sh) / 1.42)); H = Math.floor(W * 1.42);
-    paginate();
+    W = Math.floor(Math.min(wide ? (sw - 60) / 2 : sw - 24, 520, sh / (MF.h / MF.w))); H = Math.round(W * MF.h / MF.w);
+    pages = MF.n && !(wide && MF.n % 2) ? IMG.slice() : [...IMG.slice(0, -1), '/dostour/p/blank.jpg', IMG[IMG.length - 1]];
     if (pf) { try { pf.destroy(); } catch {} pf = null; }
-    bk.innerHTML = `<div id="bkFlip">${pages.slice().reverse().map((h, i) => `<div class="page" data-density="${i === 0 || i === pages.length - 1 ? 'hard' : 'soft'}">${h}</div>`).join('')}</div>`;
+    bk.innerHTML = '<div id="bkFlip"></div>';
     bk.style.width = (wide ? W * 2 : W) + 'px'; bk.style.height = H + 'px';
-    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .6, flippingTime: 900, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
-    pf.loadFromHTML(bk.querySelectorAll('.page'));
+    // الصفحات صور (ترسم على canvas): أسرع وأثبت على الآيفون، وما تطلع صفحات فاضية
+    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
+    pf.loadFromImages(pages.slice().reverse());
     pf.on('flip', e => { idx = lib(e.data); bar(); edges(); });
-    pf.on('changeState', e => { if (e.data === 'flipping') rustle(false); });
+    pf.on('changeState', e => { if (e.data === 'user_fold' || e.data === 'flipping') rustle(false); });
     edges();
+    chapPage = MF.chap;
     $('bkTocBox').innerHTML = `<div class="bk-tocp"><h3>الفهرس</h3>${D.chapters.map(c => `<button data-bkgo="${chapPage[c.n]}"><span>${esc(c.name)}</span>${esc(c.title)}<i>ص ${chapPage[c.n]}</i></button>`).join('')}<button class="x" data-bkx>إغلاق</button></div>`;
     bar();
   }
@@ -253,31 +259,52 @@ async function pageDostour() {
     $('bkPrev').disabled = idx === 0; $('bkNext').disabled = idx >= N() - 1;
     history.replaceState(null, '', idx ? '/dostour#p' + (idx + 1) : '/dostour');
   }
-  // صوت تقليب الورق (يتسوى بالمتصفح، بدون ملفات)
-  let ac = null, mute = (() => { try { return localStorage.mt_bk_mute === '1'; } catch { return false; } })();
+  // صوت تقليب الورق: يتجهز من أول لمسة، ويشتغل لحظة ما تبدأ تقلب (بدون تأخير)
+  let ac = null, bufs = [], lastSnd = 0, mute = (() => { try { return localStorage.mt_bk_mute === '1'; } catch { return false; } })();
   const sndBtn = () => { $('bkSnd').textContent = mute ? '🔇' : '🔊'; };
-  function rustle(big) {
-    if (mute) return;
+  function makeBuf(len, seed) {
+    const n = Math.floor(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n, env = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1)), 1.4) * (t < .08 ? t / .08 : 1);
+      const crackle = Math.random() < .02 * seed ? (Math.random() * 2 - 1) * 2.5 : 0;
+      lp = lp * .55 + (Math.random() * 2 - 1) * .45;
+      d[i] = (lp * .9 + crackle) * env * (.6 + .4 * Math.sin(t * 40 * seed));
+    }
+    return buf;
+  }
+  function unlock() {
     try {
-      ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
-      const len = big ? .9 : .5, n = Math.floor(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 1.6) * (0.55 + 0.45 * Math.random()) * (Math.random() < .015 ? 2.2 : 1); }
-      const src = ac.createBufferSource(); src.buffer = buf;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .7; bp.frequency.setValueAtTime(big ? 900 : 1800, ac.currentTime); bp.frequency.linearRampToValueAtTime(big ? 2200 : 4200, ac.currentTime + len);
-      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = big ? 150 : 500;
-      const g = ac.createGain(); g.gain.value = big ? .55 : .32;
-      src.connect(bp).connect(hp).connect(g).connect(ac.destination); src.start();
+      ac ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state !== 'running') ac.resume();
+      if (!bufs.length) bufs = [makeBuf(.42, 1), makeBuf(.5, 1.4), makeBuf(.38, .8), makeBuf(.85, 1.2)];
+      // نشغل صوت صامت عشان الآيفون يسمح بالصوت بعدين
+      const s0 = ac.createBufferSource(); s0.buffer = ac.createBuffer(1, 1, 22050); s0.connect(ac.destination); s0.start(0);
     } catch {}
   }
+  function rustle(big) {
+    if (mute || !ac || !bufs.length) return;
+    const now = performance.now(); if (now - lastSnd < 450) return; lastSnd = now;
+    try {
+      if (ac.state !== 'running') ac.resume();
+      const src = ac.createBufferSource(); src.buffer = big ? bufs[3] : bufs[Math.floor(Math.random() * 3)];
+      src.playbackRate.value = .9 + Math.random() * .25;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .6; bp.frequency.value = big ? 1400 : 2600 + Math.random() * 900;
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = big ? 200 : 600;
+      const g = ac.createGain(); g.gain.value = big ? .9 : .6;
+      src.connect(bp).connect(hp).connect(g).connect(ac.destination); src.start(0);
+    } catch {}
+  }
+  stage.addEventListener('touchstart', unlock, { passive: true }); stage.addEventListener('pointerdown', unlock);
   // سماكة الكتاب: حواف الورق على الجنبين تكبر وتصغر حسب وين وصلت
   function edges() {
     const f = N() > 1 ? idx / (N() - 1) : 0, max = Math.max(6, Math.min(16, W * .035));
     $('bkEdgeR').style.width = (2 + f * max) + 'px'; $('bkEdgeL').style.width = (2 + (1 - f) * max) + 'px';
   }
-  const next = () => pf && pf.flipPrev(), prev = () => pf && pf.flipNext();
+  const next = () => { if (pf && idx < N() - 1) { rustle(false); pf.flipPrev(); } }, prev = () => { if (pf && idx > 0) { rustle(false); pf.flipNext(); } };
   const jump = to => { if (!pf) return; to = Math.max(0, Math.min(N() - 1, to)); pf.flip(lib(to)); };
   $('bkNext').onclick = next; $('bkPrev').onclick = prev;
-  sndBtn(); $('bkSnd').onclick = () => { mute = !mute; try { localStorage.mt_bk_mute = mute ? '1' : '0'; } catch {} sndBtn(); if (!mute) rustle(false); };
+  sndBtn(); $('bkSnd').onclick = () => { mute = !mute; try { localStorage.mt_bk_mute = mute ? '1' : '0'; } catch {} sndBtn(); unlock(); if (!mute) { lastSnd = 0; rustle(false); } };
   $('bkToc').onclick = () => { $('bkTocBox').hidden = false; };
   stage.addEventListener('click', e => {
     const g = e.target.closest('[data-bkgo]'); if (g) { $('bkTocBox').hidden = true; return jump(+g.dataset.bkgo - 1); }
@@ -295,13 +322,13 @@ async function pageDostour() {
   idx = 1; build();
   $('bkWrap').classList.add('hide'); document.querySelector('.bk-bar').classList.add('hide');
   const sc = $('bk3d'); sc.hidden = false;
-  $('b3Front').innerHTML = pages[0]; $('b3First').innerHTML = pages[1];
-  const book = $('bk3dBook'), bw = Math.min(W, 340), bh = Math.round(bw * 1.42);
+  $('b3Front').innerHTML = `<img src="${IMG[0]}" alt="دستور العدل">`; $('b3First').innerHTML = `<img src="${IMG[1]}" alt="">`;
+  const book = $('bk3dBook'), bw = Math.min(W, 340), bh = Math.round(bw * MF.h / MF.w);
   book.style.setProperty('--w', bw + 'px'); book.style.setProperty('--h', bh + 'px');
   requestAnimationFrame(() => sc.classList.add('in'));
   let opened = false;
   const open = () => {
-    if (opened) return; opened = true; rustle(true);
+    if (opened) return; opened = true; unlock(); rustle(true);
     sc.classList.add('open');
     setTimeout(() => { sc.classList.add('done'); $('bkWrap').classList.remove('hide'); document.querySelector('.bk-bar').classList.remove('hide'); }, 1250);
     setTimeout(() => { sc.hidden = true; }, 1700);

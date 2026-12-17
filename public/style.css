@@ -873,3 +873,6 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
 .bk-tocl button{padding:2px;line-height:1.35}.bk-tocl b{font-size:12.5px}.bk-tocl span{font-size:10px;min-width:62px}.bk-tocl i{font-size:12.5px}.bk-toch{font-size:17px;margin:0 0 4px}
 .bk-chap{margin-top:14px}
 .bk3d-scene[hidden]{display:none}
+
+.b3-front img,.b3-first img{width:100%;height:100%;object-fit:cover;display:block}
+#bkFlip canvas{display:block}
