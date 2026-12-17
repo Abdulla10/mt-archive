@@ -330,7 +330,7 @@ async function pageDostour() {
   const N = MF.n, src = i => `/dostour/p/${String(i + 1).padStart(3, '0')}.jpg?v=${MF.v}`;
   view.innerHTML = `<div class="dv">
     <header class="dv-h"><img src="/dostour/emblem.jpg" alt=""><div><b>دستور العدل</b><span>وزارة العدل · لوس سانتوس · ${D.chapters.length} باباً · 85 مادة</span></div><button class="dv-toc" id="dvToc">☰ الفهرس</button></header>
-    <div class="dv-track" id="dvTrack" dir="rtl">${Array.from({ length: N }, (_, i) => `<figure class="dv-pg" data-i="${i}"><img src="${src(i)}" alt="صفحة ${i + 1} من دستور العدل" ${i > 2 ? 'loading="lazy"' : ''} draggable="false"></figure>`).join('')}</div>
+    <div class="dv-track" id="dvTrack" dir="rtl">${Array.from({ length: N }, (_, i) => `<figure class="dv-pg" data-i="${i}"><img ${i < 4 ? `src="${src(i)}"` : `data-src="${src(i)}"`} alt="صفحة ${i + 1} من دستور العدل" draggable="false"></figure>`).join('')}</div>
     <div class="dv-bar">
       <button class="dv-btn" id="dvPrev" aria-label="الصفحة السابقة">›</button>
       <input type="range" id="dvRange" min="1" max="${N}" value="1" dir="rtl" aria-label="رقم الصفحة">
@@ -341,11 +341,18 @@ async function pageDostour() {
   </div>`;
   const tr = $('dvTrack'), pgs = [...tr.children];
   let idx = 0;
-  const go = (i, smooth = true) => { i = Math.max(0, Math.min(N - 1, i)); pgs[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'start', block: 'nearest' }); };
-  const show = i => { idx = i; $('dvNo').textContent = `${i + 1} / ${N}`; $('dvRange').value = i + 1; $('dvPrev').disabled = i === 0; $('dvNext').disabled = i >= N - 1; history.replaceState(null, '', i ? '/dostour#p' + (i + 1) : '/dostour'); };
+  const go = (i, smooth = true) => { i = Math.max(0, Math.min(N - 1, i)); near(i); pgs[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'start', block: 'nearest' }); };
+  // نحمّل الصفحات القريبة من اللي قدامك أول، وبعدين الباقي بالهداوة، عشان ما تطلع صفحة فاضية وأنت تقلب
+  const load = i => { const im = pgs[i] && pgs[i].firstElementChild; if (im && im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } };
+  const near = i => { for (let k = i - 3; k <= i + 4; k++) load(k); };
+  let bg = 4; const more = () => { while (bg < N && !pgs[bg].firstElementChild.dataset.src) bg++; if (bg >= N) return; load(bg); pgs[bg].firstElementChild.addEventListener('load', more, { once: true }); pgs[bg].firstElementChild.addEventListener('error', more, { once: true }); };
+  setTimeout(more, 600);
+  const show = i => { near(i); idx = i; $('dvNo').textContent = `${i + 1} / ${N}`; $('dvRange').value = i + 1; $('dvPrev').disabled = i === 0; $('dvNext').disabled = i >= N - 1; history.replaceState(null, '', i ? '/dostour#p' + (i + 1) : '/dostour'); };
   // نعرف أي صفحة قدامك من اللي يبان أكثر
   const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && e.intersectionRatio > .6) show(+e.target.dataset.i); }, { root: tr, threshold: [.6] });
   pgs.forEach(p => io.observe(p));
+  const io2 = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && near(+e.target.dataset.i)), { root: tr, rootMargin: '0px 200% 0px 200%' });
+  pgs.forEach(p => io2.observe(p));
   $('dvNext').onclick = () => go(idx + 1); $('dvPrev').onclick = () => go(idx - 1);
   $('dvRange').oninput = e => go(+e.target.value - 1, false);
   $('dvToc').onclick = () => { $('dvTocBox').hidden = false; };
@@ -360,7 +367,7 @@ async function pageDostour() {
   });
   const key = e => { if (e.key === 'ArrowLeft') go(idx + 1); if (e.key === 'ArrowRight') go(idx - 1); };
   document.addEventListener('keydown', key);
-  window.bookOff = () => { document.removeEventListener('keydown', key); io.disconnect(); window.bookOff = null; };
+  window.bookOff = () => { document.removeEventListener('keydown', key); io.disconnect(); io2.disconnect(); window.bookOff = null; };
   const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
   requestAnimationFrame(() => go(want > 1 ? want - 1 : 0, false));
 }

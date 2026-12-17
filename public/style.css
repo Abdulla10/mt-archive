@@ -911,3 +911,7 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
 .dv-btn:disabled{opacity:.35}
 .dv-no{flex:none;min-width:58px;text-align:center;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .dv .bk-toc{position:fixed}
+
+.dv-pg{position:relative}
+.dv-pg::before{content:"";position:absolute;inset:auto 0;width:100%;aspect-ratio:380/540;max-height:100%;border-radius:6px;background:#fbf7ee radial-gradient(130% 100% at 50% 50%,#fffdf8,#efe6d1);box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.dv-pg img{position:relative;aspect-ratio:380/540}
