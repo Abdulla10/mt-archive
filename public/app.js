@@ -153,8 +153,13 @@ async function pageDostour() {
   const D = await fetch('/dostour/data.json').then(r => r.json());
   document.body.classList.add('book-on');
   view.innerHTML = `<div class="bk-stage" id="bkStage">
-    <div class="bk" id="bk"></div>
+    <div class="bk3d-scene" id="bk3d" hidden><div class="bk3d" id="bk3dBook">
+      <div class="b3-pages"></div><div class="b3-bottom"></div><div class="b3-first" id="b3First"></div><div class="b3-spine"><span>دستور العدل</span></div><div class="b3-back"></div>
+      <div class="b3-cover"><div class="b3-front" id="b3Front"></div><div class="b3-inside"></div></div>
+    </div><button class="b3-open" id="b3Open">اضغط عشان تفتح الكتاب</button></div>
+    <div class="bk-wrap" id="bkWrap"><i class="bk-edge r" id="bkEdgeR"></i><div class="bk" id="bk"></div><i class="bk-edge l" id="bkEdgeL"></i></div>
     <div class="bk-bar">
+      <button class="bk-btn" id="bkSnd" aria-label="الصوت">🔊</button>
       <button class="bk-btn" id="bkPrev" aria-label="الصفحة السابقة">›</button>
       <button class="bk-btn wide" id="bkToc">☰ الفهرس</button>
       <span class="bk-no" id="bkNo"></span>
@@ -236,7 +241,9 @@ async function pageDostour() {
     bk.style.width = (wide ? W * 2 : W) + 'px'; bk.style.height = H + 'px';
     pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .6, flippingTime: 900, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
     pf.loadFromHTML(bk.querySelectorAll('.page'));
-    pf.on('flip', e => { idx = lib(e.data); bar(); });
+    pf.on('flip', e => { idx = lib(e.data); bar(); edges(); });
+    pf.on('changeState', e => { if (e.data === 'flipping') rustle(false); });
+    edges();
     $('bkTocBox').innerHTML = `<div class="bk-tocp"><h3>الفهرس</h3>${D.chapters.map(c => `<button data-bkgo="${chapPage[c.n]}"><span>${esc(c.name)}</span>${esc(c.title)}<i>ص ${chapPage[c.n]}</i></button>`).join('')}<button class="x" data-bkx>إغلاق</button></div>`;
     bar();
   }
@@ -245,9 +252,31 @@ async function pageDostour() {
     $('bkPrev').disabled = idx === 0; $('bkNext').disabled = idx >= N() - 1;
     history.replaceState(null, '', idx ? '/dostour#p' + (idx + 1) : '/dostour');
   }
+  // صوت تقليب الورق (يتسوى بالمتصفح، بدون ملفات)
+  let ac = null, mute = (() => { try { return localStorage.mt_bk_mute === '1'; } catch { return false; } })();
+  const sndBtn = () => { $('bkSnd').textContent = mute ? '🔇' : '🔊'; };
+  function rustle(big) {
+    if (mute) return;
+    try {
+      ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+      const len = big ? .9 : .5, n = Math.floor(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) { const t = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 1.6) * (0.55 + 0.45 * Math.random()) * (Math.random() < .015 ? 2.2 : 1); }
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .7; bp.frequency.setValueAtTime(big ? 900 : 1800, ac.currentTime); bp.frequency.linearRampToValueAtTime(big ? 2200 : 4200, ac.currentTime + len);
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = big ? 150 : 500;
+      const g = ac.createGain(); g.gain.value = big ? .55 : .32;
+      src.connect(bp).connect(hp).connect(g).connect(ac.destination); src.start();
+    } catch {}
+  }
+  // سماكة الكتاب: حواف الورق على الجنبين تكبر وتصغر حسب وين وصلت
+  function edges() {
+    const f = N() > 1 ? idx / (N() - 1) : 0, max = Math.max(6, Math.min(16, W * .035));
+    $('bkEdgeR').style.width = (2 + f * max) + 'px'; $('bkEdgeL').style.width = (2 + (1 - f) * max) + 'px';
+  }
   const next = () => pf && pf.flipPrev(), prev = () => pf && pf.flipNext();
   const jump = to => { if (!pf) return; to = Math.max(0, Math.min(N() - 1, to)); pf.flip(lib(to)); };
   $('bkNext').onclick = next; $('bkPrev').onclick = prev;
+  sndBtn(); $('bkSnd').onclick = () => { mute = !mute; try { localStorage.mt_bk_mute = mute ? '1' : '0'; } catch {} sndBtn(); if (!mute) rustle(false); };
   $('bkToc').onclick = () => { $('bkTocBox').hidden = false; };
   stage.addEventListener('click', e => {
     const g = e.target.closest('[data-bkgo]'); if (g) { $('bkTocBox').hidden = true; return jump(+g.dataset.bkgo - 1); }
@@ -260,9 +289,24 @@ async function pageDostour() {
   window.bookOff = () => { document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); if (pf) { try { pf.destroy(); } catch {} pf = null; } window.bookOff = null; };
   const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
   idx = want > 1 ? want - 1 : 0;
-  build();
-  // أول ما يدخل: الكتاب ينفتح بروحه
-  if (!want) setTimeout(() => { if (idx === 0 && location.pathname === '/dostour') next(); }, 1200);
+  if (want) return build();
+  // أول ما يدخل: كتاب حقيقي بسماكته على الطاولة، يلف قدامك وينفتح غلافه
+  idx = 1; build();
+  $('bkWrap').classList.add('hide'); document.querySelector('.bk-bar').classList.add('hide');
+  const sc = $('bk3d'); sc.hidden = false;
+  $('b3Front').innerHTML = pages[0]; $('b3First').innerHTML = pages[1];
+  const book = $('bk3dBook'), bw = Math.min(W, 340), bh = Math.round(bw * 1.42);
+  book.style.setProperty('--w', bw + 'px'); book.style.setProperty('--h', bh + 'px');
+  requestAnimationFrame(() => sc.classList.add('in'));
+  let opened = false;
+  const open = () => {
+    if (opened) return; opened = true; rustle(true);
+    sc.classList.add('open');
+    setTimeout(() => { sc.classList.add('done'); $('bkWrap').classList.remove('hide'); document.querySelector('.bk-bar').classList.remove('hide'); }, 1250);
+    setTimeout(() => { sc.hidden = true; }, 1700);
+  };
+  $('b3Open').onclick = open; book.onclick = open;
+  setTimeout(open, 2600);
 }
 
 // ---------- مباشر القطاعات ----------
