@@ -337,7 +337,7 @@ async function pageDostour() {
       <span class="dv-no" id="dvNo">1 / ${N}</span>
       <button class="dv-btn" id="dvNext" aria-label="الصفحة التالية">‹</button>
     </div>
-    <div class="bk-toc" id="dvTocBox" hidden><div class="bk-tocp"><h3>الفهرس</h3>${D.chapters.map(c => `<button data-dvgo="${MF.chap[c.n]}"><span>${esc(c.name)}</span>${esc(c.title)}<i>ص ${MF.chap[c.n]}</i></button>`).join('')}<button class="x" data-dvx>إغلاق</button></div></div>
+    <div class="dv-sheet" id="dvTocBox" hidden><div class="dv-sheet-in" role="dialog" aria-label="الفهرس"><div class="dv-sheet-h"><b>الفهرس</b><button data-dvx aria-label="إغلاق">✕</button></div><div class="dv-sheet-l">${D.chapters.map(c => `<button data-dvgo="${MF.chap[c.n]}"><span>${esc(c.name)}</span><b>${esc(c.title)}</b><i>ص ${MF.chap[c.n]}</i></button>`).join('')}</div></div></div>
   </div>`;
   const tr = $('dvTrack'), pgs = [...tr.children];
   let idx = 0;
@@ -355,19 +355,20 @@ async function pageDostour() {
   pgs.forEach(p => io2.observe(p));
   $('dvNext').onclick = () => go(idx + 1); $('dvPrev').onclick = () => go(idx - 1);
   $('dvRange').oninput = e => go(+e.target.value - 1, false);
-  $('dvToc').onclick = () => { $('dvTocBox').hidden = false; };
+  const tocOpen = v => { $('dvTocBox').hidden = !v; document.documentElement.style.overflow = v ? 'hidden' : ''; };
+  $('dvToc').onclick = () => tocOpen(true);
   view.querySelector('.dv').addEventListener('click', e => {
-    const g = e.target.closest('[data-dvgo]'); if (g) { $('dvTocBox').hidden = true; return go(+g.dataset.dvgo - 1, false); }
-    if (e.target.closest('[data-dvx]') || e.target.id === 'dvTocBox') return void ($('dvTocBox').hidden = true);
+    const g = e.target.closest('[data-dvgo]'); if (g) { tocOpen(false); return go(+g.dataset.dvgo - 1, false); }
+    if (e.target.closest('[data-dvx]') || e.target.id === 'dvTocBox') return tocOpen(false);
     // الضغط على باب في صفحة الفهرس يوديك له
     const fig = e.target.closest('.dv-pg'); if (!fig) return;
     const t = (MF.toc || []).find(x => x.p - 1 === +fig.dataset.i); if (!t) return;
     const r = fig.getBoundingClientRect(), fy = (e.clientY - r.top) / r.height, row = t.rows.find(x => fy >= x.y0 && fy <= x.y1);
     if (row) go(row.go - 1, false);
   });
-  const key = e => { if (e.key === 'ArrowLeft') go(idx + 1); if (e.key === 'ArrowRight') go(idx - 1); };
+  const key = e => { if (e.key === 'Escape') tocOpen(false); if (e.key === 'ArrowLeft') go(idx + 1); if (e.key === 'ArrowRight') go(idx - 1); };
   document.addEventListener('keydown', key);
-  window.bookOff = () => { document.removeEventListener('keydown', key); io.disconnect(); io2.disconnect(); window.bookOff = null; };
+  window.bookOff = () => { document.documentElement.style.overflow = ''; document.removeEventListener('keydown', key); io.disconnect(); io2.disconnect(); window.bookOff = null; };
   const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
   requestAnimationFrame(() => go(want > 1 ? want - 1 : 0, false));
 }
