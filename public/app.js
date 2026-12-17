@@ -159,7 +159,6 @@ async function pageDostour() {
     </div><button class="b3-open" id="b3Open">اضغط عشان تفتح الكتاب</button></div>
     <div class="bk-wrap" id="bkWrap"><i class="bk-edge r" id="bkEdgeR"></i><div class="bk" id="bk"></div><i class="bk-edge l" id="bkEdgeL"></i></div>
     <div class="bk-bar">
-      <button class="bk-btn" id="bkSnd" aria-label="الصوت">🔊</button>
       <button class="bk-btn" id="bkPrev" aria-label="الصفحة السابقة">›</button>
       <button class="bk-btn wide" id="bkToc">☰ الفهرس</button>
       <span class="bk-no" id="bkNo"></span>
@@ -262,43 +261,7 @@ async function pageDostour() {
     $('bkPrev').disabled = idx <= 1; $('bkNext').disabled = idx >= N() - 1;
     history.replaceState(null, '', idx ? '/dostour#p' + (idx + 1) : '/dostour');
   }
-  // صوت تقليب الورق: يتجهز من أول لمسة، ويشتغل لحظة ما تبدأ تقلب (بدون تأخير)
-  let ac = null, bufs = [], lastSnd = 0, mute = (() => { try { return localStorage.mt_bk_mute === '1'; } catch { return false; } })();
-  const sndBtn = () => { $('bkSnd').textContent = mute ? '🔇' : '🔊'; };
-  function makeBuf(len, seed) {
-    const n = Math.floor(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / n, env = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1)), 1.4) * (t < .08 ? t / .08 : 1);
-      const crackle = Math.random() < .02 * seed ? (Math.random() * 2 - 1) * 2.5 : 0;
-      lp = lp * .55 + (Math.random() * 2 - 1) * .45;
-      d[i] = (lp * .9 + crackle) * env * (.6 + .4 * Math.sin(t * 40 * seed));
-    }
-    return buf;
-  }
-  function unlock() {
-    try {
-      ac ??= new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state !== 'running') ac.resume();
-      if (!bufs.length) bufs = [makeBuf(.42, 1), makeBuf(.5, 1.4), makeBuf(.38, .8), makeBuf(.85, 1.2)];
-      // نشغل صوت صامت عشان الآيفون يسمح بالصوت بعدين
-      const s0 = ac.createBufferSource(); s0.buffer = ac.createBuffer(1, 1, 22050); s0.connect(ac.destination); s0.start(0);
-    } catch {}
-  }
-  function rustle(big) {
-    if (mute || !ac || !bufs.length) return;
-    const now = performance.now(); if (now - lastSnd < 450) return; lastSnd = now;
-    try {
-      if (ac.state !== 'running') ac.resume();
-      const src = ac.createBufferSource(); src.buffer = big ? bufs[3] : bufs[Math.floor(Math.random() * 3)];
-      src.playbackRate.value = .9 + Math.random() * .25;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .6; bp.frequency.value = big ? 1400 : 2600 + Math.random() * 900;
-      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = big ? 200 : 600;
-      const g = ac.createGain(); g.gain.value = big ? .9 : .6;
-      src.connect(bp).connect(hp).connect(g).connect(ac.destination); src.start(0);
-    } catch {}
-  }
-  stage.addEventListener('touchstart', unlock, { passive: true }); stage.addEventListener('pointerdown', unlock);
+  const rustle = () => {}, unlock = () => {}; // الصوت انشال بطلب صاحب الموقع
   // سماكة الكتاب: حواف الورق على الجنبين تكبر وتصغر حسب وين وصلت
   function edges() {
     const f = N() > 1 ? idx / (N() - 1) : 0, max = Math.max(6, Math.min(16, W * .035));
@@ -307,7 +270,6 @@ async function pageDostour() {
   const next = () => { if (pf && idx < N() - 1) { rustle(false); pf.flipNext(); } }, prev = () => { if (pf && idx > 1) { rustle(false); pf.flipPrev(); } };
   const jump = to => { if (!pf) return; to = Math.max(0, Math.min(N() - 1, to)); if (to === idx) return; rustle(false); if (Math.abs(to - idx) === 1) return to > idx ? pf.flipNext() : pf.flipPrev(); idx = to; build(); };  // نعيد فتح الكتاب على الصفحة المطلوبة (أثبت من القفز داخل المكتبة)
   $('bkNext').onclick = next; $('bkPrev').onclick = prev;
-  sndBtn(); $('bkSnd').onclick = () => { mute = !mute; try { localStorage.mt_bk_mute = mute ? '1' : '0'; } catch {} sndBtn(); unlock(); if (!mute) { lastSnd = 0; rustle(false); } };
   $('bkToc').onclick = () => { $('bkTocBox').hidden = false; };
   stage.addEventListener('click', e => {
     const g = e.target.closest('[data-bkgo]'); if (g) { $('bkTocBox').hidden = true; return jump(+g.dataset.bkgo - 1); }
