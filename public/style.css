@@ -878,3 +878,13 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
 #bkFlip canvas{display:block}
 
 #bkFlip{transform:scaleX(-1)}
+/* الكتاب يظل ثلاثي الأبعاد وأنت تقرأ: مفتوح على الطاولة بزاوية، بغلاف وسماكة */
+.bk-stage{perspective:1500px;perspective-origin:50% 0%}
+.bk-wrap{transform-style:preserve-3d;transform:rotateX(24deg) scale(.96);transform-origin:50% 100%;transition:opacity .5s,transform .6s}
+.bk-wrap::before{content:"";position:absolute;left:-12px;right:-12px;top:-9px;bottom:-16px;border-radius:6px;transform:translateZ(-8px);
+  background:linear-gradient(90deg,#0a1229,#1a2a55 50%,#0a1229);box-shadow:0 40px 50px rgba(0,0,0,.6),0 0 0 1px rgba(181,141,58,.5) inset}
+.bk-wrap::after{content:"";position:absolute;left:0;right:0;bottom:-11px;height:11px;transform:translateZ(-3px);border-radius:0 0 3px 3px;
+  background:repeating-linear-gradient(180deg,#efe6d1 0 1px,#cbbd9c 1px 2px);box-shadow:0 6px 10px rgba(0,0,0,.4)}
+.bk-wrap.hide{transform:rotateX(24deg) scale(.96)}
+.bk-bar{position:relative;z-index:6;margin-top:14px}
+.bk3d-scene.open .bk3d{transform:rotateX(24deg) rotateY(0) scale(.94)!important}
