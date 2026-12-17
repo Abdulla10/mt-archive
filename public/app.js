@@ -283,7 +283,25 @@ async function pageDostour() {
       if (!onIt) continue;
       const row = t.rows.find(x => fy >= x.y0 && fy <= x.y1); if (row) return jump(row.go - 1);
     }
+    // ضغطة على طرف الصفحة تقلبها: اليسار للجاية، واليمين للي قبل
+    if (fx < .38) next(); else if (fx > .62) prev();
   });
+  // أي سحبة يمين أو يسار تقلب الصفحة، حتى لو بطيئة أو من نص الصفحة
+  let ts = null;
+  bk.addEventListener('touchstart', e => { const t = e.touches[0]; ts = { x: t.clientX, y: t.clientY, i: idx }; }, { passive: true });
+  bk.addEventListener('touchend', e => {
+    if (!ts) return; const t = e.changedTouches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y, was = ts.i; ts = null;
+    let go = 0;
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { // ضغطة: على الطرف تقلب، وعلى الفهرس توديك للباب
+      const r = bk.getBoundingClientRect(), fx = (t.clientX - r.left) / r.width, fy = (t.clientY - r.top) / r.height;
+      for (const tc of MF.toc || []) if (!wide && idx === tc.p - 1) { const row = tc.rows.find(x => fy >= x.y0 && fy <= x.y1); if (row) return jump(row.go - 1); }
+      go = fx < .38 ? 1 : fx > .62 ? -1 : 0;
+    } else if (Math.abs(dx) >= 35 && Math.abs(dx) > Math.abs(dy)) go = dx > 0 ? 1 : -1;
+    if (!go) return;
+    // إذا الكتاب ما قلب بروحه، نقلبه احنا (ننتظر لين تخلص حركته)
+    let tries = 0; const chk = () => { if (!pf || idx !== was) return; if (pf.getState() !== 'read' && tries++ < 20) return setTimeout(chk, 60); go > 0 ? next() : prev(); };
+    setTimeout(chk, 90);
+  }, { passive: true });
   const key = e => { if (e.key === 'ArrowLeft') next(); if (e.key === 'ArrowRight') prev(); };
   let rt, lastW = innerWidth; const rs = () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(build, 250); };
   document.addEventListener('keydown', key); window.addEventListener('resize', rs);
