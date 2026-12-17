@@ -248,8 +248,10 @@ async function pageDostour() {
     // الصفحات صور (ترسم على canvas): أسرع وأثبت على الآيفون، وما تطلع صفحات فاضية
     pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: wide, disableFlipByClick: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
     window.__pfRTL = true; // الكتاب عربي: نعكس الكتاب كامل والصور معكوسة من الأساس، فيرجع الكلام صحيح والتقليب من اليسار لليمين
-    pf.loadFromImages(pages.map(u => u.replace('/dostour/p/', '/dostour/p/m/')));
-    pf.on('flip', e => { idx = lib(e.data); bar(); edges(); });
+    // في الجوال (صفحة وحدة) ظهر الورقة وهي تنقلب يكون ورق سادة مثل الحقيقي، مو نفس الصفحة مقلوبة
+    window.__pfBack = !wide;
+    pf.loadFromImages([...pages.map(u => u.replace('/dostour/p/', '/dostour/p/m/')), ...(wide ? [] : ['/dostour/p/m/back-paper.jpg'])]);
+    pf.on('flip', e => { if (e.data >= N()) { pf.turnToPage(N() - 1); idx = N() - 1; } else idx = lib(e.data); bar(); edges(); });
     pf.on('changeState', e => { if (e.data === 'user_fold' || e.data === 'flipping') rustle(false); });
     edges();
     chapPage = MF.chap;
@@ -305,7 +307,7 @@ async function pageDostour() {
   const key = e => { if (e.key === 'ArrowLeft') next(); if (e.key === 'ArrowRight') prev(); };
   let rt, lastW = innerWidth; const rs = () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(build, 250); };
   document.addEventListener('keydown', key); window.addEventListener('resize', rs);
-  window.bookOff = () => { window.__pfRTL = false; document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); if (pf) { try { pf.destroy(); } catch {} pf = null; } window.bookOff = null; };
+  window.bookOff = () => { window.__pfRTL = false; window.__pfBack = false; document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); if (pf) { try { pf.destroy(); } catch {} pf = null; } window.bookOff = null; };
   const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
   idx = want > 1 ? want - 1 : 1;
   if (want > 1) { window.scrollTo(0, 0); return build(); }
