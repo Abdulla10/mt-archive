@@ -876,3 +876,5 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
 
 .b3-front img,.b3-first img{width:100%;height:100%;object-fit:cover;display:block}
 #bkFlip canvas{display:block}
+
+#bkFlip{transform:scaleX(-1)}

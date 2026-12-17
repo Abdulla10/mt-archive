@@ -185,7 +185,7 @@ async function pageDostour() {
     }
   }
   const frame = (body, n, total) => `<div class="pg"><header class="pg-h"><img src="/dostour/emblem.jpg" alt=""><b>وزارة العدل · لوس سانتوس</b><span>دستور العدل</span></header><div class="pg-b">${body}</div><footer class="pg-f"><span>Mystery Town · Department of Justice</span><b>صفحة ${n} من ${total}</b></footer></div>`;
-  const MF = await fetch('/dostour/p/manifest.json?v=2').then(r => r.json()).catch(() => ({ n: 0, w: 380, h: 540, chap: {} }));
+  const MF = await fetch('/dostour/p/manifest.json?v=3').then(r => r.json()).catch(() => ({ n: 0, w: 380, h: 540, chap: {} }));
   const IMG = Array.from({ length: MF.n }, (_, i) => `/dostour/p/${String(i + 1).padStart(3, '0')}.jpg?v=${MF.v}`);
   if (!window.St) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = '/vendor/page-flip.js'; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
   let pages = [], idx = 0, chapPage = {}, artPage = {}, pf = null, W = 0, H = 0, wide = false;
@@ -197,12 +197,13 @@ async function pageDostour() {
     const fits = () => body.scrollHeight <= body.clientHeight + 1;
     for (const b of blocks) {
       // الباب الجديد يبدأ صفحة جديدة بس إذا الباقي من الصفحة قليل، عشان ما تطلع صفحات شبه فاضية
-      if (b.chap && cur.length && body.scrollHeight > body.clientHeight * .55) { content.push(cur); cur = []; body.innerHTML = ''; }
+      const used = () => { const l = body.lastElementChild; return l ? l.getBoundingClientRect().bottom - body.getBoundingClientRect().top : 0; };
+      if (b.chap && cur.length && used() > body.clientHeight * .55) { content.push(cur); cur = []; body.innerHTML = ''; }
       body.insertAdjacentHTML('beforeend', b.html); cur.push(b);
       if (!fits() && cur.length > 1) {
         body.lastElementChild.remove(); cur.pop();
         const carry = [];
-        while (cur.length > 1 && cur[cur.length - 1].head) { carry.unshift(cur.pop()); body.lastElementChild.remove(); }
+        while (cur.length > 1 && (cur[cur.length - 1].head || cur[cur.length - 1].chap)) { carry.unshift(cur.pop()); body.lastElementChild.remove(); }
         content.push(cur); cur = [...carry, b]; body.innerHTML = cur.map(x => x.html).join('');
       }
     }
@@ -232,7 +233,7 @@ async function pageDostour() {
     if (pages.length < total) pages.splice(pages.length - 1, 0, `<div class="pg blank"></div>`);
   }
   // الكتاب العربي يتقلب من اليسار لليمين: نعكس ترتيب الصفحات ونبدأ من آخرها
-  const N = () => pages.length, lib = i => N() - 1 - i;
+  const N = () => pages.length, lib = i => i;
   // وضع تجهيز صور الصفحات (للتطوير فقط)
   if (/[?&]render=1/.test(location.search)) { W = 380; H = 540; wide = false; paginate(); window.__bk = { pages, chapPage, artPage }; return; }
   function build() {
@@ -245,8 +246,9 @@ async function pageDostour() {
     bk.innerHTML = '<div id="bkFlip"></div>';
     bk.style.width = (wide ? W * 2 : W) + 'px'; bk.style.height = H + 'px';
     // الصفحات صور (ترسم على canvas): أسرع وأثبت على الآيفون، وما تطلع صفحات فاضية
-    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
-    pf.loadFromImages(pages.slice().reverse());
+    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: true, disableFlipByClick: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
+    window.__pfRTL = true; // الكتاب عربي: نعكس الكتاب كامل والصور معكوسة من الأساس، فيرجع الكلام صحيح والتقليب من اليسار لليمين
+    pf.loadFromImages(pages.map(u => u.replace('/dostour/p/', '/dostour/p/m/')));
     pf.on('flip', e => { idx = lib(e.data); bar(); edges(); });
     pf.on('changeState', e => { if (e.data === 'user_fold' || e.data === 'flipping') rustle(false); });
     edges();
@@ -301,8 +303,8 @@ async function pageDostour() {
     const f = N() > 1 ? idx / (N() - 1) : 0, max = Math.max(6, Math.min(16, W * .035));
     $('bkEdgeR').style.width = (2 + f * max) + 'px'; $('bkEdgeL').style.width = (2 + (1 - f) * max) + 'px';
   }
-  const next = () => { if (pf && idx < N() - 1) { rustle(false); pf.flipPrev(); } }, prev = () => { if (pf && idx > 0) { rustle(false); pf.flipNext(); } };
-  const jump = to => { if (!pf) return; to = Math.max(0, Math.min(N() - 1, to)); pf.flip(lib(to)); };
+  const next = () => { if (pf && idx < N() - 1) { rustle(false); pf.flipNext(); } }, prev = () => { if (pf && idx > 0) { rustle(false); pf.flipPrev(); } };
+  const jump = to => { if (!pf) return; to = Math.max(0, Math.min(N() - 1, to)); if (to === idx) return; rustle(false); if (Math.abs(to - idx) === 1) return to > idx ? pf.flipNext() : pf.flipPrev(); idx = to; build(); };  // نعيد فتح الكتاب على الصفحة المطلوبة (أثبت من القفز داخل المكتبة)
   $('bkNext').onclick = next; $('bkPrev').onclick = prev;
   sndBtn(); $('bkSnd').onclick = () => { mute = !mute; try { localStorage.mt_bk_mute = mute ? '1' : '0'; } catch {} sndBtn(); unlock(); if (!mute) { lastSnd = 0; rustle(false); } };
   $('bkToc').onclick = () => { $('bkTocBox').hidden = false; };
@@ -310,11 +312,19 @@ async function pageDostour() {
     const g = e.target.closest('[data-bkgo]'); if (g) { $('bkTocBox').hidden = true; return jump(+g.dataset.bkgo - 1); }
     if (e.target.closest('[data-bkx]') || e.target === $('bkTocBox')) return void ($('bkTocBox').hidden = true);
     if (e.target.closest('[data-bkshare]')) return share('دستور العدل — لوس سانتوس', '/dostour');
+    // الضغط على باب في صفحة الفهرس يوديك له
+    const fl = e.target.closest('#bkFlip'); if (!fl || !MF.toc) return;
+    const r = bk.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    for (const t of MF.toc) {
+      const ti = t.p - 1, onIt = wide ? (Math.abs(idx - ti) <= 1 && (ti % 2 ? fx > .5 : fx < .5)) : idx === ti;
+      if (!onIt) continue;
+      const row = t.rows.find(x => fy >= x.y0 && fy <= x.y1); if (row) return jump(row.go - 1);
+    }
   });
   const key = e => { if (e.key === 'ArrowLeft') next(); if (e.key === 'ArrowRight') prev(); };
   let rt, lastW = innerWidth; const rs = () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(build, 250); };
   document.addEventListener('keydown', key); window.addEventListener('resize', rs);
-  window.bookOff = () => { document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); if (pf) { try { pf.destroy(); } catch {} pf = null; } window.bookOff = null; };
+  window.bookOff = () => { window.__pfRTL = false; document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); if (pf) { try { pf.destroy(); } catch {} pf = null; } window.bookOff = null; };
   const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
   idx = want > 1 ? want - 1 : 0;
   if (want) return build();
