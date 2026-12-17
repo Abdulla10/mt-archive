@@ -149,7 +149,7 @@ function reveal() {
 }
 
 // ---------- دستور العدل (كتاب يتقلب) ----------
-async function pageDostour() {
+async function dostourRender() {
   const D = await fetch('/dostour/data.json').then(r => r.json());
   document.body.classList.add('book-on');
   view.innerHTML = `<div class="bk-stage" id="bkStage">
@@ -320,6 +320,49 @@ async function pageDostour() {
     setTimeout(() => { sc.hidden = true; }, 1700);
   };
   $('b3Open').onclick = open; book.onclick = open;
+}
+
+// دستور العدل: صفحات مرتبة تقلبها بإصبعك يمين ويسار (بدون مكتبات)
+async function pageDostour() {
+  if (/[?&]render=1/.test(location.search)) return dostourRender();
+  document.body.classList.add('book-on');
+  const [D, MF] = await Promise.all([fetch('/dostour/data.json').then(r => r.json()), fetch('/dostour/p/manifest.json?v=3').then(r => r.json())]);
+  const N = MF.n, src = i => `/dostour/p/${String(i + 1).padStart(3, '0')}.jpg?v=${MF.v}`;
+  view.innerHTML = `<div class="dv">
+    <header class="dv-h"><img src="/dostour/emblem.jpg" alt=""><div><b>دستور العدل</b><span>وزارة العدل · لوس سانتوس · ${D.chapters.length} باباً · 85 مادة</span></div><button class="dv-toc" id="dvToc">☰ الفهرس</button></header>
+    <div class="dv-track" id="dvTrack" dir="rtl">${Array.from({ length: N }, (_, i) => `<figure class="dv-pg" data-i="${i}"><img src="${src(i)}" alt="صفحة ${i + 1} من دستور العدل" ${i > 2 ? 'loading="lazy"' : ''} draggable="false"></figure>`).join('')}</div>
+    <div class="dv-bar">
+      <button class="dv-btn" id="dvPrev" aria-label="الصفحة السابقة">›</button>
+      <input type="range" id="dvRange" min="1" max="${N}" value="1" dir="rtl" aria-label="رقم الصفحة">
+      <span class="dv-no" id="dvNo">1 / ${N}</span>
+      <button class="dv-btn" id="dvNext" aria-label="الصفحة التالية">‹</button>
+    </div>
+    <div class="bk-toc" id="dvTocBox" hidden><div class="bk-tocp"><h3>الفهرس</h3>${D.chapters.map(c => `<button data-dvgo="${MF.chap[c.n]}"><span>${esc(c.name)}</span>${esc(c.title)}<i>ص ${MF.chap[c.n]}</i></button>`).join('')}<button class="x" data-dvx>إغلاق</button></div></div>
+  </div>`;
+  const tr = $('dvTrack'), pgs = [...tr.children];
+  let idx = 0;
+  const go = (i, smooth = true) => { i = Math.max(0, Math.min(N - 1, i)); pgs[i].scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'start', block: 'nearest' }); };
+  const show = i => { idx = i; $('dvNo').textContent = `${i + 1} / ${N}`; $('dvRange').value = i + 1; $('dvPrev').disabled = i === 0; $('dvNext').disabled = i >= N - 1; history.replaceState(null, '', i ? '/dostour#p' + (i + 1) : '/dostour'); };
+  // نعرف أي صفحة قدامك من اللي يبان أكثر
+  const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && e.intersectionRatio > .6) show(+e.target.dataset.i); }, { root: tr, threshold: [.6] });
+  pgs.forEach(p => io.observe(p));
+  $('dvNext').onclick = () => go(idx + 1); $('dvPrev').onclick = () => go(idx - 1);
+  $('dvRange').oninput = e => go(+e.target.value - 1, false);
+  $('dvToc').onclick = () => { $('dvTocBox').hidden = false; };
+  view.querySelector('.dv').addEventListener('click', e => {
+    const g = e.target.closest('[data-dvgo]'); if (g) { $('dvTocBox').hidden = true; return go(+g.dataset.dvgo - 1, false); }
+    if (e.target.closest('[data-dvx]') || e.target.id === 'dvTocBox') return void ($('dvTocBox').hidden = true);
+    // الضغط على باب في صفحة الفهرس يوديك له
+    const fig = e.target.closest('.dv-pg'); if (!fig) return;
+    const t = (MF.toc || []).find(x => x.p - 1 === +fig.dataset.i); if (!t) return;
+    const r = fig.getBoundingClientRect(), fy = (e.clientY - r.top) / r.height, row = t.rows.find(x => fy >= x.y0 && fy <= x.y1);
+    if (row) go(row.go - 1, false);
+  });
+  const key = e => { if (e.key === 'ArrowLeft') go(idx + 1); if (e.key === 'ArrowRight') go(idx - 1); };
+  document.addEventListener('keydown', key);
+  window.bookOff = () => { document.removeEventListener('keydown', key); io.disconnect(); window.bookOff = null; };
+  const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
+  requestAnimationFrame(() => go(want > 1 ? want - 1 : 0, false));
 }
 
 // ---------- مباشر القطاعات ----------
