@@ -775,8 +775,8 @@ body.book-on .foot{display:none}
 @keyframes bkIn{from{transform:rotateY(88deg)}to{transform:rotateY(0)}}
 @keyframes bkShade{0%{background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,0))}100%{background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15))}}
 @media(prefers-reduced-motion:reduce){.leaf.flip-out,.leaf.flip-in,.leaf.flip-out::after,.leaf.flip-in::after{animation-duration:.01s}}
-.pg{position:absolute;inset:0;display:flex;flex-direction:column;background:#fbf8f1;color:#1c2333;border-radius:6px 14px 14px 6px;box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.25),0 18px 40px rgba(0,0,0,.45);overflow:hidden;padding:14px 18px 10px}
-.pg::before{content:"";position:absolute;top:0;bottom:0;right:0;width:5px;background:linear-gradient(90deg,rgba(0,0,0,.06),rgba(0,0,0,.18))}
+.pg{position:absolute;inset:0;display:flex;flex-direction:column;color:#1c2333;overflow:hidden;padding:14px 18px 10px;background:#fbf7ee radial-gradient(130% 100% at 50% 50%,rgba(255,255,255,.6),rgba(214,199,160,.28));}
+
 .pg-h{display:flex;align-items:center;gap:8px;font-size:11px;color:#3b4560;padding-bottom:8px;border-bottom:1.5px solid #c9a24a}
 .pg-h img{width:26px;height:26px;border-radius:50%}.pg-h b{font-weight:700}.pg-h span{margin-inline-start:auto;color:#6b7280}
 .pg-b{flex:1;overflow:hidden;padding:12px 2px 4px;font-size:14px;line-height:1.75}
@@ -816,3 +816,15 @@ body.book-on .foot{display:none}
 .bk-tocp .x{display:block;text-align:center;background:none}
 .bk-measure{position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0}
 .bk-toc[hidden]{display:none}
+
+/* الكتاب الواقعي */
+.bk{perspective:none}
+.bk .page{background:#fbf7ee}
+.bk .page.--left .pg:not(.cover){box-shadow:inset -22px 0 28px -20px rgba(60,40,10,.38)}
+.bk .page.--right .pg:not(.cover){box-shadow:inset 22px 0 28px -20px rgba(60,40,10,.38)}
+.bk .page.--simple .pg:not(.cover){box-shadow:inset 22px 0 28px -20px rgba(60,40,10,.3)}
+.pg.blank{background:#f3ecdc}
+.pg.cover{border-radius:0}
+.bk-stage{background:radial-gradient(70% 55% at 50% 45%,rgba(232,199,122,.13),transparent 70%),linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.25))}
+#bkFlip{filter:drop-shadow(0 22px 30px rgba(0,0,0,.55))}
+button.cv-share{border:0;cursor:pointer;font-family:inherit}

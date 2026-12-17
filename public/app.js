@@ -180,33 +180,28 @@ async function pageDostour() {
     }
   }
   const frame = (body, n, total) => `<div class="pg"><header class="pg-h"><img src="/dostour/emblem.jpg" alt=""><b>وزارة العدل · لوس سانتوس</b><span>دستور العدل</span></header><div class="pg-b">${body}</div><footer class="pg-f"><span>Mystery Town · Department of Justice</span><b>صفحة ${n} من ${total}</b></footer></div>`;
-  let pages = [], idx = 0, busy = false, chapPage = {}, artPage = {};
-  function build() {
-    const nav = document.querySelector('.tabs'), nh = nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
-    stage.style.height = Math.max(420, innerHeight - stage.getBoundingClientRect().top - window.scrollY - nh) + 'px';
-    const W = Math.min(stage.clientWidth - 20, 560), H = Math.min(stage.clientHeight - 74, Math.round(W * 1.45));
-    bk.style.width = W + 'px'; bk.style.height = H + 'px';
+  if (!window.St) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = '/vendor/page-flip.js'; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+  let pages = [], idx = 0, chapPage = {}, artPage = {}, pf = null, W = 0, H = 0, wide = false;
+  // ترقيم الصفحات حسب مقاس الصفحة
+  function paginate() {
     const m = $('bkMeasure'); m.style.width = W + 'px'; m.style.height = H + 'px';
     m.innerHTML = frame('', 0, 0); const body = m.querySelector('.pg-b');
     const content = []; let cur = [];
     const fits = () => body.scrollHeight <= body.clientHeight + 1;
-    for (let i = 0; i < blocks.length; i++) {
-      const b = blocks[i];
+    for (const b of blocks) {
       if (b.chap && cur.length) { content.push(cur); cur = []; body.innerHTML = ''; }
       body.insertAdjacentHTML('beforeend', b.html); cur.push(b);
       if (!fits() && cur.length > 1) {
         body.lastElementChild.remove(); cur.pop();
-        // عنوان المادة ما ينترك لحاله آخر الصفحة
         const carry = [];
         while (cur.length > 1 && cur[cur.length - 1].head) { carry.unshift(cur.pop()); body.lastElementChild.remove(); }
         content.push(cur); cur = [...carry, b]; body.innerHTML = cur.map(x => x.html).join('');
       }
     }
     if (cur.length) content.push(cur);
-    // الفهرس ممكن ياخذ صفحة أو أكثر حسب حجم الشاشة
     let tocN = 1, tocPages = [], total = 0;
     for (let tries = 0; tries < 3; tries++) {
-      const first = 2 + tocN; total = content.length + tocN + 2;
+      const first = 2 + tocN; total = content.length + tocN + 2; if (wide && total % 2) total++;
       chapPage = {}; artPage = {};
       content.forEach((pg, i) => pg.forEach(b => { if (b.chap) chapPage[b.ch] ??= i + first; if (b.art) artPage[b.art] ??= i + first; }));
       const rows = D.chapters.map(c => `<li><button data-bkgo="${chapPage[c.n]}"><span>${esc(c.name)}</span><b>${esc(c.title)}</b><i>${chapPage[c.n]}</i></button></li>`);
@@ -219,56 +214,55 @@ async function pageDostour() {
       tocPages.push(rc);
       if (tocPages.length === tocN) break; tocN = tocPages.length;
     }
-    const C = D.cover;
-    const cover = `<div class="pg cover"><div class="cv-in"><img class="cv-emb" src="/dostour/emblem.jpg" alt="شعار وزارة العدل"><small>${esc(C.kicker)}</small><h1>${esc(C.title)}</h1><p>${esc(C.sub)}</p><i class="cv-line"></i><div class="cv-chips">${C.chips.map(x => `<span>${esc(x)}</span>`).join('')}</div><div class="cv-meta">${C.meta.map(x => `<span>${esc(x)}</span>`).join('')}</div><div class="cv-foot"><b>Mystery Town</b><span>البلدة الغامضة</span></div><em>${esc(C.rights)}</em></div><span class="cv-hint">اسحب أو اضغط ‹ عشان تفتح الكتاب</span></div>`;
-    const toc = tocPages.map((rc, i) => frame(`${i ? '' : '<h2 class="bk-toch">الفهرس</h2>'}<ol class="bk-tocl">${rc.join('')}</ol>`, 2 + i, total));
-    const back = `<div class="pg cover back"><div class="cv-in"><img class="cv-emb" src="/dostour/emblem.jpg" alt=""><h1>نهاية الدستور</h1><p>${D.chapters.length} باباً · ${Object.keys(artPage).length} مادة</p><i class="cv-line"></i><div class="cv-meta"><span>${esc(C.meta[1])}</span></div><a class="cv-share" href="#" id="bkShare">شارك الدستور</a><em>${esc(C.rights)}</em></div></div>`;
-    pages = [cover, ...toc, ...content.map((pg, i) => frame(pg.map(b => b.html).join(''), i + 2 + tocN, total)), back];
     m.innerHTML = '';
-    bk.innerHTML = pages.map((h, i) => `<div class="leaf" data-i="${i}">${h}</div>`).join('');
+    const C = D.cover;
+    const cover = `<div class="pg cover"><div class="cv-in"><img class="cv-emb" src="/dostour/emblem.jpg" alt="شعار وزارة العدل"><small>${esc(C.kicker)}</small><h1>${esc(C.title)}</h1><p>${esc(C.sub)}</p><i class="cv-line"></i><div class="cv-chips">${C.chips.map(x => `<span>${esc(x)}</span>`).join('')}</div><div class="cv-meta">${C.meta.map(x => `<span>${esc(x)}</span>`).join('')}</div><div class="cv-foot"><b>Mystery Town</b><span>البلدة الغامضة</span></div><em>${esc(C.rights)}</em></div></div>`;
+    const toc = tocPages.map((rc, i) => frame(`${i ? '' : '<h2 class="bk-toch">الفهرس</h2>'}<ol class="bk-tocl">${rc.join('')}</ol>`, 2 + i, total));
+    const back = `<div class="pg cover back"><div class="cv-in"><img class="cv-emb" src="/dostour/emblem.jpg" alt=""><h1>نهاية الدستور</h1><p>${D.chapters.length} باباً · ${Object.keys(artPage).length} مادة</p><i class="cv-line"></i><div class="cv-meta"><span>${esc(C.meta[1])}</span></div><button class="cv-share" data-bkshare>شارك الدستور</button><em>${esc(C.rights)}</em></div></div>`;
+    pages = [cover, ...toc, ...content.map((pg, i) => frame(pg.map(b => b.html).join(''), i + 2 + tocN, total)), back];
+    // صفحة فاضية داخل الغلاف عشان الكتاب المفتوح (صفحتين) يكون زوجي
+    if (pages.length < total) pages.splice(pages.length - 1, 0, `<div class="pg blank"></div>`);
+  }
+  // الكتاب العربي يتقلب من اليسار لليمين: نعكس ترتيب الصفحات ونبدأ من آخرها
+  const N = () => pages.length, lib = i => N() - 1 - i;
+  function build() {
+    const nav = document.querySelector('.tabs'), nh = nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
+    stage.style.height = Math.max(440, innerHeight - stage.getBoundingClientRect().top - window.scrollY - nh) + 'px';
+    const sw = stage.clientWidth, sh = stage.clientHeight - 70; wide = sw >= 900;
+    W = Math.floor(Math.min(wide ? (sw - 60) / 2 : sw - 24, 520, (sh) / 1.42)); H = Math.floor(W * 1.42);
+    paginate();
+    if (pf) { try { pf.destroy(); } catch {} pf = null; }
+    bk.innerHTML = `<div id="bkFlip">${pages.slice().reverse().map((h, i) => `<div class="page" data-density="${i === 0 || i === pages.length - 1 ? 'hard' : 'soft'}">${h}</div>`).join('')}</div>`;
+    bk.style.width = (wide ? W * 2 : W) + 'px'; bk.style.height = H + 'px';
+    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .6, flippingTime: 900, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
+    pf.loadFromHTML(bk.querySelectorAll('.page'));
+    pf.on('flip', e => { idx = lib(e.data); bar(); });
     $('bkTocBox').innerHTML = `<div class="bk-tocp"><h3>الفهرس</h3>${D.chapters.map(c => `<button data-bkgo="${chapPage[c.n]}"><span>${esc(c.name)}</span>${esc(c.title)}<i>ص ${chapPage[c.n]}</i></button>`).join('')}<button class="x" data-bkx>إغلاق</button></div>`;
-    show(Math.min(idx, pages.length - 1));
+    bar();
   }
-  const leaves = () => bk.querySelectorAll('.leaf');
-  function show(i) {
-    idx = i; leaves().forEach((l, j) => { l.className = 'leaf' + (j === i ? ' cur' : ''); });
-    $('bkNo').textContent = `${i + 1} / ${pages.length}`;
-    $('bkPrev').disabled = i === 0; $('bkNext').disabled = i === pages.length - 1;
-    history.replaceState(null, '', i ? '/dostour#p' + (i + 1) : '/dostour');
+  function bar() {
+    $('bkNo').textContent = `${idx + 1} / ${N()}`;
+    $('bkPrev').disabled = idx === 0; $('bkNext').disabled = idx >= N() - 1;
+    history.replaceState(null, '', idx ? '/dostour#p' + (idx + 1) : '/dostour');
   }
-  // تقليب الصفحة: الصفحة تنقلب من اليسار لليمين مثل الكتاب العربي
-  function turn(to) {
-    if (busy || to < 0 || to >= pages.length || to === idx) return;
-    const L = leaves(), fwd = to > idx, top = fwd ? L[idx] : L[to], under = fwd ? L[to] : L[idx];
-    busy = true; under.className = 'leaf under'; top.className = 'leaf ' + (fwd ? 'flip-out' : 'flip-in');
-    setTimeout(() => { busy = false; show(to); }, 630);
-  }
-  const jump = to => { if (Math.abs(to - idx) <= 1) return turn(to); const L = leaves(); L[to].className = 'leaf under'; turn(to); };
-  $('bkNext').onclick = () => turn(idx + 1); $('bkPrev').onclick = () => turn(idx - 1);
+  const next = () => pf && pf.flipPrev(), prev = () => pf && pf.flipNext();
+  const jump = to => { if (!pf) return; to = Math.max(0, Math.min(N() - 1, to)); pf.flip(lib(to)); };
+  $('bkNext').onclick = next; $('bkPrev').onclick = prev;
   $('bkToc').onclick = () => { $('bkTocBox').hidden = false; };
   stage.addEventListener('click', e => {
     const g = e.target.closest('[data-bkgo]'); if (g) { $('bkTocBox').hidden = true; return jump(+g.dataset.bkgo - 1); }
     if (e.target.closest('[data-bkx]') || e.target === $('bkTocBox')) return void ($('bkTocBox').hidden = true);
-    if (e.target.closest('#bkShare')) { e.preventDefault(); return share('دستور العدل — لوس سانتوس', '/dostour'); }
-    if (!e.target.closest('.leaf') || e.target.closest('button,a')) return;
-    const r = bk.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
-    if (x < .35) turn(idx + 1); else if (x > .65) turn(idx - 1);
+    if (e.target.closest('[data-bkshare]')) return share('دستور العدل — لوس سانتوس', '/dostour');
   });
-  let sx = null, sy = 0;
-  bk.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-  bk.addEventListener('touchend', e => {
-    if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) turn(idx + (dx > 0 ? 1 : -1));
-  });
-  const key = e => { if (e.key === 'ArrowLeft') turn(idx + 1); if (e.key === 'ArrowRight') turn(idx - 1); };
-  let rt; const rs = () => { clearTimeout(rt); rt = setTimeout(build, 200); };
+  const key = e => { if (e.key === 'ArrowLeft') next(); if (e.key === 'ArrowRight') prev(); };
+  let rt, lastW = innerWidth; const rs = () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(build, 250); };
   document.addEventListener('keydown', key); window.addEventListener('resize', rs);
-  window.bookOff = () => { document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); window.bookOff = null; };
+  window.bookOff = () => { document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); if (pf) { try { pf.destroy(); } catch {} pf = null; } window.bookOff = null; };
   const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
   idx = want > 1 ? want - 1 : 0;
   build();
   // أول ما يدخل: الكتاب ينفتح بروحه
-  if (!want) setTimeout(() => { if (idx === 0 && location.pathname === '/dostour') turn(1); }, 1100);
+  if (!want) setTimeout(() => { if (idx === 0 && location.pathname === '/dostour') next(); }, 1200);
 }
 
 // ---------- مباشر القطاعات ----------
