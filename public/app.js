@@ -238,15 +238,16 @@ async function pageDostour() {
   if (/[?&]render=1/.test(location.search)) { W = 380; H = 540; wide = false; paginate(); window.__bk = { pages, chapPage, artPage }; return; }
   function build() {
     const nav = document.querySelector('.tabs'), nh = nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
-    stage.style.height = Math.max(440, innerHeight - stage.getBoundingClientRect().top - window.scrollY - nh) + 'px';
-    const sw = stage.clientWidth, sh = stage.clientHeight - 70; wide = sw >= 900;
+    const vh = window.visualViewport ? visualViewport.height : innerHeight;
+    stage.style.height = Math.max(420, vh - stage.getBoundingClientRect().top - nh - 6) + 'px';
+    const sw = stage.clientWidth, sh = stage.clientHeight - 78; wide = sw >= 900;
     W = Math.floor(Math.min(wide ? (sw - 60) / 2 : sw - 24, 520, sh / (MF.h / MF.w))); H = Math.round(W * MF.h / MF.w);
     pages = MF.n && !(wide && MF.n % 2) ? IMG.slice() : [...IMG.slice(0, -1), '/dostour/p/blank.jpg', IMG[IMG.length - 1]];
     if (pf) { try { pf.destroy(); } catch {} pf = null; }
     bk.innerHTML = '<div id="bkFlip"></div>';
     bk.style.width = (wide ? W * 2 : W) + 'px'; bk.style.height = H + 'px';
     // الصفحات صور (ترسم على canvas): أسرع وأثبت على الآيفون، وما تطلع صفحات فاضية
-    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: true, disableFlipByClick: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
+    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: wide, disableFlipByClick: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
     window.__pfRTL = true; // الكتاب عربي: نعكس الكتاب كامل والصور معكوسة من الأساس، فيرجع الكلام صحيح والتقليب من اليسار لليمين
     pf.loadFromImages(pages.map(u => u.replace('/dostour/p/', '/dostour/p/m/')));
     pf.on('flip', e => { idx = lib(e.data); bar(); edges(); });
@@ -258,7 +259,7 @@ async function pageDostour() {
   }
   function bar() {
     $('bkNo').textContent = `${idx + 1} / ${N()}`;
-    $('bkPrev').disabled = idx === 0; $('bkNext').disabled = idx >= N() - 1;
+    $('bkPrev').disabled = idx <= 1; $('bkNext').disabled = idx >= N() - 1;
     history.replaceState(null, '', idx ? '/dostour#p' + (idx + 1) : '/dostour');
   }
   // صوت تقليب الورق: يتجهز من أول لمسة، ويشتغل لحظة ما تبدأ تقلب (بدون تأخير)
@@ -303,7 +304,7 @@ async function pageDostour() {
     const f = N() > 1 ? idx / (N() - 1) : 0, max = Math.max(6, Math.min(16, W * .035));
     $('bkEdgeR').style.width = (2 + f * max) + 'px'; $('bkEdgeL').style.width = (2 + (1 - f) * max) + 'px';
   }
-  const next = () => { if (pf && idx < N() - 1) { rustle(false); pf.flipNext(); } }, prev = () => { if (pf && idx > 0) { rustle(false); pf.flipPrev(); } };
+  const next = () => { if (pf && idx < N() - 1) { rustle(false); pf.flipNext(); } }, prev = () => { if (pf && idx > 1) { rustle(false); pf.flipPrev(); } };
   const jump = to => { if (!pf) return; to = Math.max(0, Math.min(N() - 1, to)); if (to === idx) return; rustle(false); if (Math.abs(to - idx) === 1) return to > idx ? pf.flipNext() : pf.flipPrev(); idx = to; build(); };  // نعيد فتح الكتاب على الصفحة المطلوبة (أثبت من القفز داخل المكتبة)
   $('bkNext').onclick = next; $('bkPrev').onclick = prev;
   sndBtn(); $('bkSnd').onclick = () => { mute = !mute; try { localStorage.mt_bk_mute = mute ? '1' : '0'; } catch {} sndBtn(); unlock(); if (!mute) { lastSnd = 0; rustle(false); } };
@@ -326,8 +327,8 @@ async function pageDostour() {
   document.addEventListener('keydown', key); window.addEventListener('resize', rs);
   window.bookOff = () => { window.__pfRTL = false; document.removeEventListener('keydown', key); window.removeEventListener('resize', rs); if (pf) { try { pf.destroy(); } catch {} pf = null; } window.bookOff = null; };
   const want = +(location.hash.match(/^#p(\d+)$/) || [])[1];
-  idx = want > 1 ? want - 1 : 0;
-  if (want) return build();
+  idx = want > 1 ? want - 1 : 1;
+  if (want > 1) { window.scrollTo(0, 0); return build(); }
   // أول ما يدخل: كتاب حقيقي بسماكته على الطاولة، يلف قدامك وينفتح غلافه
   idx = 1; build();
   $('bkWrap').classList.add('hide'); document.querySelector('.bk-bar').classList.add('hide');
