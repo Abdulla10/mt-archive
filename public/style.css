@@ -759,3 +759,60 @@ a.ritem{text-decoration:none}
 .sc li.on .sm-main small{color:#ffb4b4}
 .odot{width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block}
 .sm-x{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);color:var(--mute);font-size:15px}
+
+/* دستور العدل: كتاب يتقلب */
+body.book-on .foot{display:none}
+.bk-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:8px 0;overflow:hidden;background:radial-gradient(80% 60% at 50% 40%,rgba(201,162,74,.10),transparent 70%)}
+.bk{position:relative;perspective:2200px;flex:none}
+.leaf{position:absolute;inset:0;display:none;transform-origin:right center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.leaf.cur{display:block;z-index:2}.leaf.under{display:block;z-index:1}
+.leaf.flip-out,.leaf.flip-in{display:block;z-index:3}
+.leaf.flip-out{animation:bkOut .62s cubic-bezier(.45,.05,.35,1) forwards}
+.leaf.flip-in{animation:bkIn .62s cubic-bezier(.45,.05,.35,1) forwards}
+.leaf.flip-out::after,.leaf.flip-in::after{content:"";position:absolute;inset:0;border-radius:6px 14px 14px 6px;pointer-events:none;animation:bkShade .62s ease forwards}
+.leaf.flip-in::after{animation-direction:reverse}
+@keyframes bkOut{from{transform:rotateY(0)}to{transform:rotateY(88deg)}}
+@keyframes bkIn{from{transform:rotateY(88deg)}to{transform:rotateY(0)}}
+@keyframes bkShade{0%{background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,0))}100%{background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15))}}
+@media(prefers-reduced-motion:reduce){.leaf.flip-out,.leaf.flip-in,.leaf.flip-out::after,.leaf.flip-in::after{animation-duration:.01s}}
+.pg{position:absolute;inset:0;display:flex;flex-direction:column;background:#fbf8f1;color:#1c2333;border-radius:6px 14px 14px 6px;box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.25),0 18px 40px rgba(0,0,0,.45);overflow:hidden;padding:14px 18px 10px}
+.pg::before{content:"";position:absolute;top:0;bottom:0;right:0;width:5px;background:linear-gradient(90deg,rgba(0,0,0,.06),rgba(0,0,0,.18))}
+.pg-h{display:flex;align-items:center;gap:8px;font-size:11px;color:#3b4560;padding-bottom:8px;border-bottom:1.5px solid #c9a24a}
+.pg-h img{width:26px;height:26px;border-radius:50%}.pg-h b{font-weight:700}.pg-h span{margin-inline-start:auto;color:#6b7280}
+.pg-b{flex:1;overflow:hidden;padding:12px 2px 4px;font-size:14px;line-height:1.75}
+.pg-b p{margin:0 0 8px;text-align:justify}.pg-b b{color:#13203d}
+.pg-b ul,.pg-b ol{margin:0 0 4px;padding-inline-start:22px}.pg-b li{margin:0 0 3px}.pg-b li::marker{color:#c9a24a;font-weight:800}
+.pg-f{display:flex;justify-content:space-between;font-size:10.5px;color:#6b7280;padding-top:6px;border-top:1px solid #e8e1cf}.pg-f b{color:#13203d}
+.bk-chap{display:flex;align-items:center;gap:14px;margin:4px 0 14px;padding:16px;border-radius:14px;color:#fff;background:linear-gradient(120deg,#101a33,#1c2d57)}
+.bk-chap .num{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:10px;background:#d4a64a;color:#13203d;font:900 22px "Alexandria",sans-serif}
+.bk-chap small{color:#e8c77a;font-weight:700;font-size:12px}.bk-chap h2{font-size:20px;margin:2px 0 4px;line-height:1.4}.bk-chap p{margin:0;font-size:12.5px;line-height:1.7;color:#cdd5ea;text-align:start}
+.bk-art{display:flex;align-items:center;gap:10px;font-size:16px;margin:12px 0 6px;color:#13203d}
+.bk-art span{flex:none;font-size:11.5px;font-weight:800;color:#e8c77a;background:#13203d;padding:4px 10px;border-radius:7px}
+.bk-tbl{width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.5;margin:4px 0 8px}
+.bk-tbl th{background:#13203d;color:#e8c77a;padding:6px;text-align:start}.bk-tbl td{padding:5px 6px;border-bottom:1px solid #e8e1cf}
+.bk-toch{font-size:19px;color:#13203d;margin:0 0 6px}
+.bk-tocl{list-style:none;padding:0;margin:0}.bk-tocl li+li{border-top:1px dashed #ddd3bb}
+.bk-tocl button{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 2px;line-height:1.5;background:none;border:0;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.bk-tocl span{font-size:10.5px;color:#a4802e;font-weight:700;min-width:70px}.bk-tocl b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bk-tocl i{font-style:normal;font-weight:800;color:#13203d}
+.pg.cover{padding:0;background:radial-gradient(120% 80% at 50% 25%,#1d2f5e,#0b1430 70%);color:#fff;border-radius:6px 14px 14px 6px}
+.cv-in{position:absolute;inset:14px;border:1.5px solid rgba(212,166,74,.7);border-radius:4px 10px 10px 4px;outline:1px solid rgba(212,166,74,.35);outline-offset:-8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;gap:6px}
+.cv-emb{width:44%;max-width:200px;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px rgba(212,166,74,.5),0 16px 40px rgba(0,0,0,.5);margin-bottom:10px}
+.cover small{color:#e8c77a;font-weight:700;font-size:12.5px}.cover h1{font:900 clamp(28px,8vw,40px) "Noto Kufi Arabic","Alexandria",sans-serif;margin:2px 0}.cover p{margin:0;color:#cdd5ea;font-size:13.5px}
+.cv-line{width:30%;height:2px;background:#d4a64a;margin:10px 0}
+.cv-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.cv-chips span{font-size:11.5px;font-weight:700;color:#e8c77a;border:1px solid rgba(212,166,74,.6);border-radius:99px;padding:4px 10px}
+.cv-meta{display:grid;gap:2px;margin-top:10px;font-size:11px;color:#aeb8d3}
+.cv-foot{display:grid;margin-top:14px;font-size:12px}.cv-foot span{color:#aeb8d3;font-size:11px}
+.cover em{position:absolute;bottom:6px;font-style:normal;font-size:9.5px;color:rgba(255,255,255,.4)}
+.cv-hint{position:absolute;bottom:-30px;left:0;right:0;text-align:center;font-size:12px;color:var(--mute)}
+.cv-share{margin-top:14px;font-weight:800;font-size:14px;color:#13203d;background:#d4a64a;padding:10px 18px;border-radius:12px}
+.bk-bar{display:flex;align-items:center;gap:8px;flex:none}
+.bk-btn{height:42px;min-width:42px;border-radius:12px;border:1px solid var(--line);background:var(--s1);color:var(--ink);font:700 20px inherit;cursor:pointer;padding:0 12px}
+.bk-btn.wide{font-size:14px}.bk-btn:disabled{opacity:.35}
+.bk-no{min-width:64px;text-align:center;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bk-toc{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.bk-tocp{width:min(560px,100%);max-height:80%;overflow:auto;background:var(--s1);border-radius:20px 20px 0 0;padding:16px;display:grid;gap:6px}
+.bk-tocp h3{margin:0 0 6px}.bk-tocp button{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:8px;text-align:start;padding:10px 12px;border-radius:12px;background:var(--s2);border:1px solid var(--line);color:var(--ink);font:600 14px inherit;cursor:pointer}
+.bk-tocp button span{font-size:11.5px;color:var(--or2)}.bk-tocp button i{font-style:normal;color:var(--mute);font-size:12px}
+.bk-tocp .x{display:block;text-align:center;background:none}
+.bk-measure{position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0}
+.bk-toc[hidden]{display:none}
