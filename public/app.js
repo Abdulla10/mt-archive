@@ -1308,7 +1308,7 @@ const routes = [
   [/^\/wiki\/([cf]\d+)$/, 'wiki', pageEntity],
   [/^\/sections$/, 'more', pageSections, 'كل الأقسام — البلدة الغامضة'],
   [/^\/play$/, 'play', pagePlay, 'العب — البلدة الغامضة'],
-  [/^\/dostour$/, 'more', pageDostour, 'دستور العدل — البلدة الغامضة'],
+  [/^\/dostour$/, 'dostour', pageDostour, 'دستور العدل — البلدة الغامضة'],
   [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
