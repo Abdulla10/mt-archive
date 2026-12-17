@@ -24,3 +24,4 @@ Local patches (البلدة الغامضة): getMousePos supports a mirrored (RT
 stopMove: a page completes its turn once dragged ~40% of the way (like real paper), not only past the spine.
 swipeTimeout raised to 700ms so slower swipes still turn the page.
 Portrait mode: the back of a turning leaf can be a plain paper page (last page in the list, window.__pfBack) instead of a copy of the same page.
+swipeTimeout lowered to 40ms so the page starts following the finger almost immediately (swipes are disabled from the app).

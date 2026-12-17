@@ -848,7 +848,7 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
   transform:rotateX(26deg) rotateY(-34deg) rotateZ(4deg) translateY(30px) scale(.86);opacity:0;transition:transform 1.4s cubic-bezier(.2,.75,.2,1),opacity .6s;cursor:pointer}
 .bk3d-scene.in .bk3d{transform:rotateX(10deg) rotateY(-18deg) rotateZ(0) translateY(0) scale(1);opacity:1}
 .bk3d-scene.open .bk3d{transform:rotateX(0) rotateY(0) scale(1);transition:transform 1.1s cubic-bezier(.3,.6,.2,1)}
-@media(min-width:900px){.bk3d-scene.open .bk3d{transform:rotateX(0) rotateY(0) translateX(calc(var(--w) * .5))}}
+
 .b3-first{inset:3px 2px 3px 0;transform:translateZ(0);overflow:hidden;border-radius:2px}
 .b3-first .pg{box-shadow:inset 22px 0 28px -20px rgba(60,40,10,.38)}
 .bk3d>div{position:absolute;backface-visibility:hidden}
@@ -888,3 +888,8 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
 .bk-wrap.hide{transform:rotateX(24deg) scale(.96)}
 .bk-bar{position:relative;z-index:6;margin-top:14px}
 .bk3d-scene.open .bk3d{transform:rotateX(24deg) rotateY(0) scale(.94)!important}
+
+.bk3d-scene.open.spread .bk3d{transform:rotateX(24deg) translateX(calc(var(--w) * .5)) scale(.96)!important}
+.bk3d-scene.spread.in .bk3d{transform:rotateX(10deg) rotateY(-18deg) scale(var(--zoom,1))}
+.bk3d-scene.spread.open.in .bk3d{transform:rotateX(24deg) translateX(calc(var(--w) * .5)) scale(.96)!important}
+.b3-open{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:3}

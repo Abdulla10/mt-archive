@@ -239,14 +239,15 @@ async function pageDostour() {
     const nav = document.querySelector('.tabs'), nh = nav && getComputedStyle(nav).position === 'fixed' ? nav.offsetHeight : 0;
     const vh = window.visualViewport ? visualViewport.height : innerHeight;
     stage.style.height = Math.max(420, vh - stage.getBoundingClientRect().top - nh - 6) + 'px';
-    const sw = stage.clientWidth, sh = stage.clientHeight - 78; wide = sw >= 900;
-    W = Math.floor(Math.min(wide ? (sw - 60) / 2 : sw - 24, 520, sh / (MF.h / MF.w))); H = Math.round(W * MF.h / MF.w);
+    // الكتاب دايماً مفتوح على صفحتين (يمين ويسار) مثل الكتاب الحقيقي، حتى بالجوال
+    const sw = stage.clientWidth, sh = stage.clientHeight - 78; wide = true;
+    W = Math.floor(Math.min((sw - (sw < 600 ? 28 : 60)) / 2, 520, sh / (MF.h / MF.w))); H = Math.round(W * MF.h / MF.w);
     pages = MF.n && !(wide && MF.n % 2) ? IMG.slice() : [...IMG.slice(0, -1), '/dostour/p/blank.jpg', IMG[IMG.length - 1]];
     if (pf) { try { pf.destroy(); } catch {} pf = null; }
     bk.innerHTML = '<div id="bkFlip"></div>';
     bk.style.width = (wide ? W * 2 : W) + 'px'; bk.style.height = H + 'px';
     // الصفحات صور (ترسم على canvas): أسرع وأثبت على الآيفون، وما تطلع صفحات فاضية
-    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: wide, disableFlipByClick: true, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
+    pf = new St.PageFlip($('bkFlip'), { width: W, height: H, size: 'fixed', showCover: wide, disableFlipByClick: true, swipeDistance: 99999, usePortrait: !wide, drawShadow: true, maxShadowOpacity: .7, flippingTime: 850, mobileScrollSupport: false, startPage: lib(Math.min(idx, N() - 1)), autoSize: false, showPageCorners: true });
     window.__pfRTL = true; // الكتاب عربي: نعكس الكتاب كامل والصور معكوسة من الأساس، فيرجع الكلام صحيح والتقليب من اليسار لليمين
     // في الجوال (صفحة وحدة) ظهر الورقة وهي تنقلب يكون ورق سادة مثل الحقيقي، مو نفس الصفحة مقلوبة
     window.__pfBack = !wide;
@@ -285,24 +286,15 @@ async function pageDostour() {
       if (!onIt) continue;
       const row = t.rows.find(x => fy >= x.y0 && fy <= x.y1); if (row) return jump(row.go - 1);
     }
-    // ضغطة على طرف الصفحة تقلبها: اليسار للجاية، واليمين للي قبل
-    if (fx < .38) next(); else if (fx > .62) prev();
   });
-  // أي سحبة يمين أو يسار تقلب الصفحة، حتى لو بطيئة أو من نص الصفحة
+  // ضغطة على باب في الفهرس (بالجوال) توديك له. التقليب نفسه بإصبعك: الصفحة تمشي مع إصبعك
   let ts = null;
-  bk.addEventListener('touchstart', e => { const t = e.touches[0]; ts = { x: t.clientX, y: t.clientY, i: idx }; }, { passive: true });
+  bk.addEventListener('touchstart', e => { const t = e.touches[0]; ts = { x: t.clientX, y: t.clientY }; }, { passive: true });
   bk.addEventListener('touchend', e => {
-    if (!ts) return; const t = e.changedTouches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y, was = ts.i; ts = null;
-    let go = 0;
-    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { // ضغطة: على الطرف تقلب، وعلى الفهرس توديك للباب
-      const r = bk.getBoundingClientRect(), fx = (t.clientX - r.left) / r.width, fy = (t.clientY - r.top) / r.height;
-      for (const tc of MF.toc || []) if (!wide && idx === tc.p - 1) { const row = tc.rows.find(x => fy >= x.y0 && fy <= x.y1); if (row) return jump(row.go - 1); }
-      go = fx < .38 ? 1 : fx > .62 ? -1 : 0;
-    } else if (Math.abs(dx) >= 35 && Math.abs(dx) > Math.abs(dy)) go = dx > 0 ? 1 : -1;
-    if (!go) return;
-    // إذا الكتاب ما قلب بروحه، نقلبه احنا (ننتظر لين تخلص حركته)
-    let tries = 0; const chk = () => { if (!pf || idx !== was) return; if (pf.getState() !== 'read' && tries++ < 20) return setTimeout(chk, 60); go > 0 ? next() : prev(); };
-    setTimeout(chk, 90);
+    if (!ts) return; const t = e.changedTouches[0], dx = t.clientX - ts.x, dy = t.clientY - ts.y; ts = null;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) return;
+    const r = bk.getBoundingClientRect(), fx = (t.clientX - r.left) / r.width, fy = (t.clientY - r.top) / r.height;
+    for (const tc of MF.toc || []) { const ti = tc.p - 1; if (Math.abs(idx - ti) <= 1 && (ti % 2 ? fx > .5 : fx < .5)) { const row = tc.rows.find(x => fy >= x.y0 && fy <= x.y1); if (row) return jump(row.go - 1); } }
   }, { passive: true });
   const key = e => { if (e.key === 'ArrowLeft') next(); if (e.key === 'ArrowRight') prev(); };
   let rt, lastW = innerWidth; const rs = () => { if (Math.abs(innerWidth - lastW) < 40) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(build, 250); };
@@ -316,8 +308,9 @@ async function pageDostour() {
   $('bkWrap').classList.add('hide'); document.querySelector('.bk-bar').classList.add('hide');
   const sc = $('bk3d'); sc.hidden = false;
   $('b3Front').innerHTML = `<img src="${IMG[0]}" alt="دستور العدل">`; $('b3First').innerHTML = `<img src="${IMG[1]}" alt="">`;
-  const book = $('bk3dBook'), bw = Math.min(W, 340), bh = Math.round(bw * MF.h / MF.w);
+  const book = $('bk3dBook'), bw = W, bh = H; sc.classList.add('spread');
   book.style.setProperty('--w', bw + 'px'); book.style.setProperty('--h', bh + 'px');
+  book.style.setProperty('--zoom', Math.max(1, Math.min(1.6, stage.clientHeight * .62 / bh, stage.clientWidth * .7 / bw)).toFixed(2));
   requestAnimationFrame(() => sc.classList.add('in'));
   let opened = false;
   const open = () => {
@@ -327,7 +320,6 @@ async function pageDostour() {
     setTimeout(() => { sc.hidden = true; }, 1700);
   };
   $('b3Open').onclick = open; book.onclick = open;
-  setTimeout(open, 2600);
 }
 
 // ---------- مباشر القطاعات ----------
