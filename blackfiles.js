@@ -74,8 +74,8 @@ module.exports = function blackfiles({ db, save, publicVideo, log }) {
     });
     // أدلة مخفية في صفحات الموقع (لعبة)
     for (const [code, title, text, pts, where] of [
-      ['ECHO-19', 'إشارة الرادار', 'التقطت إشارة ضعيفة من رادار البلدة.', 10, 'رادار البلدة'],
-      ['DUSK-07', 'مفتاح الأرشيف', 'لقيت مفتاح قديم مخبّى في ذاكرة البلدة.', 10, 'ذاكرة البلدة'],
+      ['ECHO-19', 'إشارة القطاعات', 'التقطت إشارة ضعيفة من مباشر القطاعات.', 10, 'مباشر القطاعات'],
+      ['DUSK-07', 'مفتاح الأرشيف', 'لقيت مفتاح قديم مخبّى في آخر دستور العدل.', 10, 'دستور العدل'],
       ['RAVEN-33', 'ختم المحققين', 'ختم غريب على ملفات المحققين.', 10, 'لعبة المحققين'],
       ['NIGHT-52', 'ورقة ممزقة', 'قطعة ورق فيها رقم، مرمية في آخر صفحة الملفات السوداء.', 10, 'الملفات السوداء'],
       ['ORBIT-88', 'تردد مجهول', 'تردد غريب في صفحة البحث.', 10, 'البحث'],
@@ -84,6 +84,13 @@ module.exports = function blackfiles({ db, save, publicVideo, log }) {
     db.bf.missions.push({ id: 'm' + crypto.randomBytes(3).toString('hex'), title: 'مهمة الأسبوع: افتح ملفين', type: 'files', target: 2, reward: 20, startsAt: new Date().toISOString(), endsAt: end, active: true });
     db.bf.missions.push({ id: 'm' + crypto.randomBytes(3).toString('hex'), title: 'مهمة الأسبوع: لاقي ٣ أدلة مخفية', type: 'evidence', target: 3, reward: 20, startsAt: new Date().toISOString(), endsAt: end, active: true });
     db.state.bfSeed = 1; save();
+  }
+
+  // نقل دليلين من أقسام انشالت (رادار البلدة وذاكرة البلدة) لأقسام موجودة
+  if (db.bf?.evidence && !db.state.bfClueMove1) {
+    const mv = { 'ECHO-19': ['إشارة القطاعات', 'التقطت إشارة ضعيفة من مباشر القطاعات.', 'مباشر القطاعات'], 'DUSK-07': ['مفتاح الأرشيف', 'لقيت مفتاح قديم مخبّى في آخر دستور العدل.', 'دستور العدل'] };
+    for (const e of db.bf.evidence) if (mv[e.code]) [e.title, e.text, e.where] = mv[e.code];
+    db.state.bfClueMove1 = 1; save();
   }
 
   // ---------- قواعد الفتح ----------

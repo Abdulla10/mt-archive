@@ -70,7 +70,6 @@ const SECTIONS = [
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/kick', '📼', 'البثوث المحفوظة', 'بثوث كيك محفوظة في الموقع'],
     ['/clips', '✂️', 'لقطات الجمهور', 'لقطات قصّها الزوار من البثوث'],
-    ['/multi', '📺', 'شاشة متعددة', 'أكثر من بث في شاشة وحدة'],
   ]],
   ['discover', '📚 اكتشف', 'كل شي عن البلدة', [
     ['/wiki', '👤', 'الموسوعة', 'الشخصيات والعصابات'],
@@ -78,11 +77,6 @@ const SECTIONS = [
     ['/news', '📰', 'الأخبار', 'وش صار في المدينة'],
     ['/dostour', '⚖️', 'دستور العدل', 'الدستور كامل، تقلّبه مثل الكتاب'],
     ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
-    ['/radar', '📡', 'رادار البلدة', 'كل الجديد في شاشة وحدة'],
-    ['/watch', '⭐', 'متابعاتي', 'الشخصيات اللي تتابعها'],
-    ['/memory', '🧠', 'ذاكرة البلدة', 'قارن البلدة بين تاريخين'],
-    ['/timeline', '🕰️', 'الخط الزمني', 'تاريخ ميستري سنة بسنة'],
-    ['/versus', '⚔️', 'المواجهات', 'قارن بين شخصيتين'],
   ]],
   ['play', '🎮 العب', 'ألعاب وألغاز ميستري', [
     ['/quiz', '🏆', 'التحدّي اليومي', '١٥ سؤال كل يوم وترتيب'],
@@ -596,7 +590,7 @@ async function pageLive() {
   const [d, kick] = await Promise.all([get('live'), get('kick').catch(() => [])]);
   if ($('liveDot')) $('liveDot').hidden = !d.now.length;
   view.innerHTML = `<div class="wrap">
-    <div class="bellrow">${bellHtml()}<a class="btn ghost mbtn" href="/multi" data-go>📺 شاشة متعددة</a></div>
+    <div class="bellrow">${bellHtml()}</div>
     <section class="sec">${head('يبثون الحين في ميستري تاون', d.at ? 'آخر تحديث ' + ago(d.at) + ' — يتحدث كل ساعة' : '')}
       ${d.now.length ? `<div class="livehero">${d.now.map(v => card(v, { live: true })).join('')}</div>`
         : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
@@ -1091,7 +1085,7 @@ async function toggleFollow(b) {
   document.querySelectorAll(`[data-follow="${CSS.escape(id)}"]`).forEach(x => { x.classList.toggle('on', on); x.textContent = on ? '⭐ تتابعه' : '☆ تابع'; });
   if (!on) { syncFollows(); return toast('شلناه من متابعاتك'); }
   if (notifOn()) { await syncFollows(); return toast(`تمام! بننبهك أول ما ينزل مقطع عن ${name} 🎭`); }
-  sheet(`<h3>⭐ صرت تتابع ${esc(name)}</h3><p class="hint">تلقاه في صفحة «متابعاتي». تبي يجيك تنبيه على جوالك أول ما ينزل مقطع جديد عنه؟</p>
+  sheet(`<h3>⭐ صرت تتابع ${esc(name)}</h3><p class="hint">تبي يجيك تنبيه على جوالك أول ما ينزل مقطع جديد عنه؟</p>
     <button class="btn wide" id="fwBell" style="margin-top:10px">🔔 فعّل التنبيه</button>`);
   $('fwBell').onclick = async () => { $('sheet').hidden = true; await toggleBell(); await syncFollows(); };
 }
@@ -1461,7 +1455,7 @@ async function render() {
   hit({ p, ref: firstHit ? document.referrer : '' }); firstHit = false;
   try { await r[2](...(p.match(r[0]) || []).slice(1)); } catch (e) { fail(e); }
   // رموز أدلة مخفية للعبة الملفات السوداء
-  const CLUE = { '/radar': 'ECHO-19', '/memory': 'DUSK-07', '/detective': 'RAVEN-33', '/blackfiles': 'NIGHT-52', '/search': 'ORBIT-88' }[p];
+  const CLUE = { '/sectors': 'ECHO-19', '/dostour': 'DUSK-07', '/detective': 'RAVEN-33', '/blackfiles': 'NIGHT-52', '/search': 'ORBIT-88' }[p];
   if (CLUE && view.firstElementChild) view.insertAdjacentHTML('beforeend', `<p class="hidclue" dir="ltr">⌁ ${CLUE}</p>`);
 }
 // زر الدعم (يطلع إذا صاحب الموقع حط رابط Ko-fi في اللوحة)
