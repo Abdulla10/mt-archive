@@ -937,3 +937,6 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
   .tabs a[aria-current] svg{color:var(--or2)}
   .tabs a[aria-current]::before{content:"";position:absolute;top:-4px;inset-inline:28%;height:3px;border-radius:0 0 3px 3px;background:var(--or2)}
 }
+
+/* رتبة العضو جنب اسمه في مباشر القطاعات */
+.sm-rk{display:inline-block;margin-inline-start:7px;padding:1px 8px;border-radius:99px;font:600 10.5px/1.6 inherit;font-style:normal;color:var(--or2);background:rgba(232,199,122,.1);border:1px solid rgba(232,199,122,.22);vertical-align:2px}

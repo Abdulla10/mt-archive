@@ -378,7 +378,7 @@ async function pageSectors() {
   const d = await get('sectors');
   const mem = m => `<li class="${m.live ? 'on' : ''}">
       ${m.live ? `<button class="sm-main" data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">` : `<a class="sm-main" href="https://kick.com/${esc(m.slug)}" target="_blank" rel="noopener">`}
-        <i class="${m.live ? 'ldot' : 'odot'}"></i><b>${esc(m.name)}</b>
+        <i class="${m.live ? 'ldot' : 'odot'}"></i><b>${esc(m.name)}${m.rank ? `<em class="sm-rk">${esc(m.rank)}</em>` : ''}</b>
         <small>${m.live ? `${nf.format(m.viewers)} مشاهد · ${esc(m.title)}` : 'غير متصل'}</small>
       ${m.live ? '</button>' : '</a>'}
       ${m.x ? `<a class="sm-x" href="https://x.com/${esc(m.x)}" target="_blank" rel="noopener" aria-label="حساب ${esc(m.name)} على إكس">𝕏</a>` : ''}

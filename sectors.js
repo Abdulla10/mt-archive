@@ -14,8 +14,9 @@ module.exports = function sectors({ db, save }) {
   function list() {
     const lv = Object.fromEntries((db.kickLive?.items || []).map(k => [k.slug, k]));
     const out = db.sectors.map(s => {
-      const members = s.members.map(m => { const l = lv[m.slug]; return { name: m.name, slug: m.slug, x: m.x || '', live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
-        .sort((a, b) => b.live - a.live || b.viewers - a.viewers);
+      // اللي يبثون أول (الأكثر مشاهدين)، والباقي بنفس ترتيب الرتب المكتوب
+      const members = s.members.map((m, i) => { const l = lv[m.slug]; return { i, name: m.name, slug: m.slug, x: m.x || '', rank: m.rank || '', live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
+        .sort((a, b) => b.live - a.live || (a.live ? b.viewers - a.viewers : a.i - b.i));
       return { id: s.id, name: s.name, desc: s.desc || '', members, live: members.filter(m => m.live).length, viewers: members.reduce((n, m) => n + m.viewers, 0) };
     });
     return { at: db.kickLive?.at || null, sectors: out, live: out.reduce((n, s) => n + s.live, 0), total: out.reduce((n, s) => n + s.members.length, 0) };
@@ -26,17 +27,17 @@ module.exports = function sectors({ db, save }) {
     const members = [], bad = [];
     for (const raw of String(text || '').split('\n').slice(0, 150)) {
       const line = raw.trim(); if (!line) continue;
-      const [name, kick, x] = line.split('|').map(t => t.trim());
+      const [name, kick, x, rank] = line.split('|').map(t => t.trim());
       const slug = String(kick || '').replace(/^https?:\/\/(www\.)?kick\.com\//i, '').replace(/\/.*$/, '').toLowerCase();
       const xh = String(x || '').replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, '');
       if (!name || name.length > 40 || !slugOk(slug) || (xh && !xOk(xh))) { bad.push(line); continue; }
-      members.push({ name, slug, kick: String(kick).replace(/^https?:\/\/(www\.)?kick\.com\//i, '').replace(/\/.*$/, ''), x: xh });
+      members.push({ name, slug, kick: String(kick).replace(/^https?:\/\/(www\.)?kick\.com\//i, '').replace(/\/.*$/, ''), x: xh, rank: String(rank || '').slice(0, 40) });
     }
     return { members, bad };
   }
 
   function admin(route, body, send, res) {
-    if (route === 'sectors') return send(res, 200, db.sectors.map(s => ({ ...s, text: s.members.map(m => [m.name, m.kick || m.slug, m.x].filter(Boolean).join(' | ')).join('\n') })));
+    if (route === 'sectors') return send(res, 200, db.sectors.map(s => ({ ...s, text: s.members.map(m => (m.rank ? [m.name, m.kick || m.slug, m.x || '', m.rank] : [m.name, m.kick || m.slug, m.x].filter(Boolean)).join(' | ')).join('\n') })));
     if (route === 'sector-save') {
       const name = String(body.name || '').trim().slice(0, 40), desc = String(body.desc || '').trim().slice(0, 140);
       if (!name) return send(res, 400, { error: 'اكتب اسم القطاع' });
