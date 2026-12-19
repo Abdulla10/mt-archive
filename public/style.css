@@ -955,3 +955,54 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
 .pp-links a{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--s2);font-size:13px;color:var(--ink)}
 .plink{color:var(--or2);text-decoration:underline;text-decoration-color:rgba(232,199,122,.4);text-underline-offset:4px}
 .pp .news{margin-bottom:26px}
+
+/* ===== تطوير الشكل: ديسمبر ٢٠٢٦ ===== */
+/* دخول الصفحة */
+main.pgin>*{animation:pgin .55s cubic-bezier(.2,.7,.2,1) both}
+@keyframes pgin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* اسم الموقع بلمعة ذهب */
+.bname b{background:linear-gradient(100deg,#f2fbf7 0%,#f2fbf7 40%,#ffe7a8 50%,#f2fbf7 60%,#f2fbf7 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bshine 6s ease-in-out infinite}
+@keyframes bshine{0%,55%{background-position:100% 0}100%{background-position:-60% 0}}
+/* فيديو الخبر في خلفية الرئيسية */
+.xcover .bgv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:0;transition:opacity 1.2s ease}
+.xcover .bgv.on{opacity:1}
+.xcover::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(120% 80% at 50% 120%,rgba(232,199,122,.16),transparent 60%);pointer-events:none}
+/* الصور الشخصية */
+.pav{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:linear-gradient(135deg,#1d3a2f,#0b1f18);color:var(--or2);font:800 18px "Alexandria",sans-serif}
+/* يبثون الحين */
+.xh span .ldot{width:7px;height:7px}.xh span:has(.ldot)::before{display:none}
+.xon{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px));padding:4px max(4vw,16px) 6px;scroll-snap-type:x mandatory}
+.xon::-webkit-scrollbar{display:none}
+.xon-c{flex:none;scroll-snap-align:start;width:118px;display:grid;justify-items:center;gap:4px;padding:14px 8px 12px;border-radius:20px;background:linear-gradient(180deg,rgba(229,72,77,.10),var(--s1) 60%);border:1px solid rgba(229,72,77,.28);text-align:center;transition:transform .2s}
+.xon-c:active{transform:scale(.96)}
+.xon-r{position:relative;width:62px;height:62px;border-radius:50%;padding:3px;background:conic-gradient(#e5484d,#ffb4b4,#e5484d);margin-bottom:4px;animation:ring 2.4s linear infinite}
+.xon-r .pav{border:2px solid var(--bg);font-size:20px}
+@keyframes ring{to{filter:hue-rotate(0)}}
+.xon-r::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid rgba(229,72,77,.5);animation:ping 1.8s cubic-bezier(0,0,.2,1) infinite}
+@keyframes ping{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+.xon-c b{font-size:13.5px;line-height:1.35;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xon-c em{font-style:normal;font-size:10.5px;color:var(--or2);padding:1px 8px;border-radius:99px;background:rgba(232,199,122,.1);border:1px solid rgba(232,199,122,.22);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xon-c em.o{color:var(--mute);background:none;border-color:var(--line)}
+.xon-c small{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#ffb4b4}.xon-c small .ldot{width:6px;height:6px}
+/* القطاعات في الرئيسية */
+.xsec{display:grid;gap:12px;padding:16px;border-radius:22px;background:radial-gradient(110% 90% at 100% 0%,rgba(232,199,122,.10),transparent 55%),linear-gradient(160deg,var(--s2),var(--s1));border:1px solid rgba(232,199,122,.22);position:relative;overflow:hidden}
+.xsec::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,231,168,.10) 50%,transparent 60%);transform:translateX(120%);animation:xshine 5s ease-in-out 1s infinite;pointer-events:none}
+.xsec-t b{display:block;font:800 19px "Noto Kufi Arabic","Alexandria",sans-serif;color:#fff3d6}
+.xsec-t small{font-size:12.5px;color:var(--mute)}.xsec-t .lv{color:#ff8f94;font-weight:700}
+.xsec-av{display:flex;direction:rtl}
+.xsec-av .pav{width:40px;height:40px;border:2px solid var(--s1);margin-inline-start:-10px;font-size:14px;flex:none}
+.xsec-av .pav:first-child{margin-inline-start:0}
+.xsec-av .pav.on{border-color:#e5484d;box-shadow:0 0 0 2px rgba(229,72,77,.35)}
+.xsec-av .more{background:var(--s3);color:var(--ink);font-size:12px}
+.xsec-top{display:flex;flex-wrap:wrap;gap:6px}
+.xsec-top span{font-size:12.5px;padding:5px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+.xsec-top em{font-style:normal;color:var(--or2);margin-inline-end:6px;font-size:11px}
+/* الأخبار السابقة مع زر تشغيل */
+.xl-i{position:relative;display:block}.xl-i i{position:absolute;inset:0;margin:auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.3)}
+.xlist a{transition:transform .2s,border-color .2s}.xlist a:active{transform:scale(.98);border-color:rgba(232,199,122,.35)}
+/* الصور في القطاعات وصفحة الشخصية */
+.sm-av{grid-row:span 2;width:40px;height:40px;border-radius:50%;padding:2px;background:var(--line)}
+.sm-av.on{background:conic-gradient(#e5484d,#ffb4b4,#e5484d)}
+.sm-av .pav{border:2px solid var(--s1);font-size:15px}
+.pp-av{overflow:hidden;padding:0}.pp-av img{width:100%;height:100%;object-fit:cover}
+.pp-av.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px #e5484d}

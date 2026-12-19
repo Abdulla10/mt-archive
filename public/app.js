@@ -104,16 +104,23 @@ const loading = () => { view.innerHTML = '<div class="wrap sec"><div class="skel
 const fail = e => { view.innerHTML = `<div class="wrap sec"><div class="empty">${esc(e.message)}</div></div>`; };
 
 // ---------- الرئيسية ----------
+// صورة الستريمر من كيك، وإذا ما في صورة نحط أول حرف من اسمه
+const avMk = (m, cls = '') => m.pic ? `<img class="pav ${cls}" src="${esc(m.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="pav ${cls}">${esc((m.name || '?').trim().charAt(0))}</span>`;
 async function pageHome() {
-  const d = await get('home');
+  const [d, sec] = await Promise.all([get('home'), get('sectors').catch(() => ({ sectors: [] }))]);
   if ($('liveDot')) $('liveDot').hidden = !d.liveNow.length;
-  const kl = d.kickLive || [], yl = d.liveNow || [];
+  const yl = d.liveNow || [];
+  // اللي يبثون الحين: من القطاعات (مع الرتبة والصورة) + باقي ستريمرز ميستري
+  const secLive = sec.sectors.flatMap(s => s.members.filter(m => m.live).map(m => ({ ...m, sector: s.name })));
+  const seen = new Set(secLive.map(m => m.slug));
+  const live = [...secLive, ...(d.kickLive || []).filter(k => !seen.has(k.slug))].sort((x, y) => y.viewers - x.viewers);
   const [lead, ...rest] = d.news;
   const pic = n => n.file ? `/nvid/${esc(n.file.id)}.jpg` : n.video ? esc(thumbOk(n.video.thumb)) : '/bg.jpg';
   const hd = (k, t, link) => `<div class="xh"><div><span>${k}</span><h2>${t}</h2></div>${link ? `<a href="${link[0]}" data-go>${link[1]} ‹</a>` : ''}</div>`;
   view.innerHTML = `
   <section class="xcover">
     <div class="bg" style="background-image:url(${lead ? pic(lead) : '/bg.jpg'})"></div>
+    ${lead && lead.file ? `<video class="bgv" src="/nvid/${esc(lead.file.id)}.mp4#t=0,14" poster="${pic(lead)}" muted playsinline autoplay preload="auto" aria-hidden="true"></video>` : ''}
     <div class="in wrap">
       ${lead ? `<span class="tag"><i></i>آخر خبر · ${date(lead.date)}</span><h1>${esc(lead.title)}</h1>
       <a class="go" href="/news/${esc(lead.id)}" data-go>${lead.file ? `<i>▶</i> شاهد الخبر <small>${dur(lead.file.duration)}</small>` : 'اقرأ الخبر'}</a>`
@@ -121,10 +128,19 @@ async function pageHome() {
     </div>
   </section>
   <div class="wrap xv">
-    <div class="xstats xrv"><div><b>${nf.format(d.stats.clips)}</b><span>مقطع</span></div><div><b>${nf.format(d.stats.channels)}</b><span>قناة</span></div><div><b>${nc.format(d.stats.views)}</b><span>مشاهدة</span></div></div>
-    <div class="xbell xrv">${bellHtml()}<a href="/sectors" data-go>🛡️ مباشر القطاعات ‹</a></div>
-    ${kl.length + yl.length ? `<div class="xlive xrv"><b><i class="ldot"></i>يبث الحين</b><div>${kl.map(k => `<button data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}">${esc(k.name)}<small>${nf.format(k.viewers)}</small></button>`).join('')}${yl.map(v => { store.set(v.id, v); return `<button data-play="${esc(v.id)}">${esc(v.channelTitle)}</button>`; }).join('')}</div></div>` : ''}
-    ${rest.length ? `<section class="xrv">${hd('الأخبار', 'أخبار سابقة', ['/news', 'كل الأخبار'])}<div class="xlist">${rest.slice(0, 3).map(n => `<a href="/news/${esc(n.id)}" data-go><img src="${pic(n)}" alt="" loading="lazy"><div><b>${esc(n.title)}</b><time>${date(n.date)}</time></div></a>`).join('')}</div></section>` : ''}
+    <div class="xstats xrv"><div><b data-count="${d.stats.clips}">0</b><span>مقطع</span></div><div><b data-count="${d.stats.channels}">0</b><span>قناة</span></div><div><b data-count="${d.stats.views}" data-compact>0</b><span>مشاهدة</span></div></div>
+    ${live.length || yl.length ? `<section class="xrv">${hd('<i class="ldot"></i> مباشر', 'يبثون الحين', ['/live', 'الكل'])}
+      <div class="xon">${live.map(m => `<button class="xon-c" data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">
+        <span class="xon-r">${avMk(m)}</span><b>${esc(m.name)}</b>${m.rank ? `<em>${esc(m.rank)}</em>` : '<em class="o">ميستري تاون</em>'}<small><i class="ldot"></i>${nf.format(m.viewers)}</small></button>`).join('')}
+        ${yl.map(v => { store.set(v.id, v); return `<button class="xon-c" data-play="${esc(v.id)}"><span class="xon-r"><span class="pav">▶</span></span><b>${esc(v.channelTitle)}</b><em class="o">يوتيوب</em></button>`; }).join('')}</div></section>`
+    : `<div class="xbell xrv">${bellHtml()}</div>`}
+    ${sec.sectors.length ? `<section class="xrv">${hd('القطاعات', 'رجال البلدة', ['/sectors', 'كل القطاعات'])}
+      ${sec.sectors.map(s => `<a class="xsec" href="/sectors" data-go>
+        <div class="xsec-t"><b>${esc(s.name)}</b><small>${nf.format(s.members.length)} عضو${s.live ? ` · <span class="lv">${nf.format(s.live)} يبث الحين</span>` : ''}</small></div>
+        <div class="xsec-av">${s.members.slice(0, 6).map(m => avMk(m, m.live ? 'on' : '')).join('')}${s.members.length > 6 ? `<span class="pav more">+${s.members.length - 6}</span>` : ''}</div>
+        ${s.members[0] && s.members[0].rank ? `<div class="xsec-top">${s.members.filter(m => /مدير|نائب/.test(m.rank)).slice(0, 2).map(m => `<span><em>${esc(m.rank)}</em>${esc(m.name)}</span>`).join('')}</div>` : ''}
+      </a>`).join('')}</section>` : ''}
+    ${rest.length ? `<section class="xrv">${hd('الأخبار', 'أخبار سابقة', ['/news', 'كل الأخبار'])}<div class="xlist">${rest.slice(0, 4).map(n => `<a href="/news/${esc(n.id)}" data-go><span class="xl-i"><img src="${pic(n)}" alt="" loading="lazy">${n.file ? `<i>▶</i>` : ''}</span><div><b>${esc(n.title)}</b><time>${date(n.date)}</time></div></a>`).join('')}</div></section>` : ''}
     <section class="xrv">${hd('العب', 'تحدّى نفسك', ['/play', 'الكل'])}
       <div class="xbento">
         <a class="big xrv art" href="/blackfiles" data-go style="--art:url(/img/games/blackfiles.jpg)"><em>سري للغاية</em><b>الملفات السوداء</b><small>فك الشفرات واكشف أسرار البلدة</small><i>ادخل ‹</i></a>
@@ -132,7 +148,24 @@ async function pageHome() {
         <a class="xrv art" href="/detective" data-go style="--art:url(/img/games/detective.jpg)"><b>المحققين</b><small>حل القضايا</small></a>
       </div></section>
   </div>`;
-  reveal();
+  // فيديو الخبر يشتغل في الخلفية: أول ١٤ ثانية وبعدين يعيد
+  const bv = view.querySelector('.bgv');
+  if (bv) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) bv.remove();
+    else {
+      bv.addEventListener('playing', () => bv.classList.add('on'), { once: true });
+      bv.addEventListener('timeupdate', () => { if (bv.currentTime > 14) bv.currentTime = 0; });
+      bv.play().catch(() => {});
+    }
+  }
+  reveal(); countUp();
+}
+// الأرقام تعد من صفر لين توصل للرقم الحقيقي
+function countUp() {
+  const els = view.querySelectorAll('[data-count]'); const t0 = performance.now(), D = 1400;
+  const fmt = (el, v) => el.textContent = el.hasAttribute('data-compact') ? nc.format(v) : nf.format(Math.round(v));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return els.forEach(el => fmt(el, +el.dataset.count));
+  (function f(t) { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 4); els.forEach(el => fmt(el, +el.dataset.count * e)); if (k < 1) requestAnimationFrame(f); })(t0);
 }
 // البطاقات تطلع وحدة ورا الثانية لما توصل لها
 function reveal() {
@@ -372,7 +405,7 @@ async function pageSectors() {
   const d = await get('sectors');
   const mem = m => `<li class="${m.live ? 'on' : ''}">
       <a class="sm-main" href="/p/${esc(m.slug)}" data-go>
-        <i class="${m.live ? 'ldot' : 'odot'}"></i><b>${esc(m.name)}${m.rank ? `<em class="sm-rk">${esc(m.rank)}</em>` : ''}</b>
+        <span class="sm-av ${m.live ? 'on' : ''}">${avMk(m)}</span><b>${esc(m.name)}${m.rank ? `<em class="sm-rk">${esc(m.rank)}</em>` : ''}</b>
         <small>${m.live ? `${nf.format(m.viewers)} مشاهد · ${esc(m.title)}` : 'غير متصل'}</small>
       </a>
       ${m.x ? `<a class="sm-x" href="https://x.com/${esc(m.x)}" target="_blank" rel="noopener" aria-label="حساب ${esc(m.name)} على إكس">𝕏</a>` : ''}
@@ -438,7 +471,7 @@ async function pagePerson(slug) {
   view.innerHTML = `<div class="wrap"><section class="sec pp fade">
     <a class="back" href="/sectors" data-go>${I.back} مباشر القطاعات</a>
     <header class="pp-h">
-      <div class="pp-av">${esc(p.name.trim().charAt(0))}</div>
+      <div class="pp-av ${live.live ? 'on' : ''}">${live.pic ? `<img src="${esc(live.pic)}" alt="" referrerpolicy="no-referrer">` : esc(p.name.trim().charAt(0))}</div>
       <div class="pp-id"><h1>${esc(p.name)}</h1>
         <div class="pp-tags">${p.rank ? `<span class="sm-rk">${esc(p.rank)}</span>` : ''}<span class="pp-sec">${esc(p.sector)}</span></div></div>
     </header>
@@ -1454,6 +1487,8 @@ async function render() {
   loading();
   hit({ p, ref: firstHit ? document.referrer : '' }); firstHit = false;
   try { await r[2](...(p.match(r[0]) || []).slice(1)); } catch (e) { fail(e); }
+  // دخول ناعم للصفحة
+  view.classList.remove('pgin'); void view.offsetWidth; view.classList.add('pgin');
   // رموز أدلة مخفية للعبة الملفات السوداء
   const CLUE = { '/sectors': 'ECHO-19', '/dostour': 'DUSK-07', '/detective': 'RAVEN-33', '/blackfiles': 'NIGHT-52', '/search': 'ORBIT-88' }[p];
   if (CLUE && view.firstElementChild) view.insertAdjacentHTML('beforeend', `<p class="hidclue" dir="ltr">⌁ ${CLUE}</p>`);

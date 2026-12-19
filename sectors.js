@@ -15,7 +15,7 @@ module.exports = function sectors({ db, save }) {
     const lv = Object.fromEntries((db.kickLive?.items || []).map(k => [k.slug, k]));
     const out = db.sectors.map(s => {
       // اللي يبثون أول (الأكثر مشاهدين)، والباقي بنفس ترتيب الرتب المكتوب
-      const members = s.members.map((m, i) => { const l = lv[m.slug]; return { i, name: m.name, slug: m.slug, x: m.x || '', rank: m.rank || '', live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
+      const members = s.members.map((m, i) => { const l = lv[m.slug]; return { i, name: m.name, slug: m.slug, x: m.x || '', rank: m.rank || '', pic: db.kickPics?.[m.slug] || '', live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
         .sort((a, b) => b.live - a.live || (a.live ? b.viewers - a.viewers : a.i - b.i));
       return { id: s.id, name: s.name, desc: s.desc || '', members, live: members.filter(m => m.live).length, viewers: members.reduce((n, m) => n + m.viewers, 0) };
     });

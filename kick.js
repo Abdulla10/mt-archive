@@ -183,6 +183,9 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
       try {
         const c = await getJSON(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`);
         const ls = c.livestream;
+        // صورة حساب الستريمر في كيك (تطلع في صفحته وفي القطاعات)
+        const pic = c.user?.profile_pic;
+        if (typeof pic === 'string' && /^https:\/\/files\.kick\.com\//.test(pic)) (db.kickPics ??= {})[slug] = pic;
         if (ls) onStream(ls.id, ls.session_title);
         if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || ''))
           items.push({ name, slug, title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null });
