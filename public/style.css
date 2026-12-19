@@ -940,3 +940,18 @@ button.cv-share{border:0;cursor:pointer;font-family:inherit}
 
 /* رتبة العضو جنب اسمه في مباشر القطاعات */
 .sm-rk{display:inline-block;margin-inline-start:7px;padding:1px 8px;border-radius:99px;font:600 10.5px/1.6 inherit;font-style:normal;color:var(--or2);background:rgba(232,199,122,.1);border:1px solid rgba(232,199,122,.22);vertical-align:2px}
+
+/* صفحة الشخصية */
+.pp-h{display:flex;align-items:center;gap:14px;margin:10px 0 14px}
+.pp-av{flex:none;width:64px;height:64px;border-radius:20px;display:grid;place-items:center;font:800 28px inherit;color:#04100c;background:linear-gradient(135deg,var(--or2),#b8913f);box-shadow:0 8px 24px rgba(232,199,122,.18)}
+.pp-id h1{margin:0 0 6px;font-size:24px;line-height:1.3}
+.pp-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pp-tags .sm-rk{margin:0;vertical-align:0}
+.pp-sec{font-size:12px;color:var(--mute);padding:2px 9px;border-radius:99px;border:1px solid var(--line)}
+.pp-live{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:16px;background:var(--s1);border:1px solid var(--line);margin-bottom:10px}
+.pp-live.on{border-color:rgba(239,68,68,.45);background:linear-gradient(135deg,rgba(239,68,68,.12),var(--s1))}
+.pp-live b{display:flex;align-items:center;gap:7px;font-size:15px}.pp-live small{display:block;margin-top:4px;color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pp-live .btn{flex:none}
+.pp-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.pp-links a{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--s2);font-size:13px;color:var(--ink)}
+.plink{color:var(--or2);text-decoration:underline;text-decoration-color:rgba(232,199,122,.4);text-underline-offset:4px}
+.pp .news{margin-bottom:26px}

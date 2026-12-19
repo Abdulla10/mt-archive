@@ -377,20 +377,90 @@ async function pageDostour() {
 async function pageSectors() {
   const d = await get('sectors');
   const mem = m => `<li class="${m.live ? 'on' : ''}">
-      ${m.live ? `<button class="sm-main" data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">` : `<a class="sm-main" href="https://kick.com/${esc(m.slug)}" target="_blank" rel="noopener">`}
+      <a class="sm-main" href="/p/${esc(m.slug)}" data-go>
         <i class="${m.live ? 'ldot' : 'odot'}"></i><b>${esc(m.name)}${m.rank ? `<em class="sm-rk">${esc(m.rank)}</em>` : ''}</b>
         <small>${m.live ? `${nf.format(m.viewers)} مشاهد · ${esc(m.title)}` : 'غير متصل'}</small>
-      ${m.live ? '</button>' : '</a>'}
+      </a>
       ${m.x ? `<a class="sm-x" href="https://x.com/${esc(m.x)}" target="_blank" rel="noopener" aria-label="حساب ${esc(m.name)} على إكس">𝕏</a>` : ''}
     </li>`;
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">🛡️ مباشر القطاعات</span>
-    ${head('مين يبث الحين من كل قطاع', 'تتحدث كل ٣ دقايق · اضغط على اللي يبث وتشوف بثه هنا')}
+    ${head('مين يبث الحين من كل قطاع', 'تتحدث كل ٣ دقايق · اضغط على أي اسم وتشوف صفحته وبثه')}
     ${d.sectors.length ? `<div class="sc-sum"><div><b>${d.live}</b><span>يبثون الحين</span></div><div><b>${d.total}</b><span>ستريمر</span></div><div><b>${d.sectors.length}</b><span>قطاع</span></div></div>
     <div class="sc-list">${d.sectors.map(s => `<article class="sc ${s.live ? 'has' : ''}">
       <header><div><h3>${esc(s.name)}</h3>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}</div><span class="sc-n">${s.live ? `<i class="ldot"></i>${s.live} يبث` : 'ما أحد يبث'}</span></header>
       <ul>${s.members.map(mem).join('')}</ul></article>`).join('')}</div>`
     : '<div class="empty">القطاعات بتنضاف قريب</div>'}
+  </section></div>`;
+}
+
+// ---------- صفحة الشخصية (من أعضاء القطاعات) ----------
+// توحيد الحروف بدون ما يتغير طول النص: أ/إ/آ←ا ، ة←ه ، ى←ي
+const normAr = t => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
+const isLetter = c => !!c && /[\u0621-\u064Aa-z0-9]/i.test(c);
+let PEOPLE = null;
+// أسماء ثانية مؤكدة: من عناوين بثوثهم في كيك (majah92 يكتب «IAA | ابو عكفة»)
+const ALIAS = { majah92: ['أبو عكفة'] };
+async function people() {
+  if (PEOPLE) return PEOPLE;
+  const d = await get('sectors'); const out = [];
+  for (const s of d.sectors) for (const m of s.members) {
+    const main = m.name.replace(/\(.*?\)/g, '').trim(), alias = (m.name.match(/\((.*?)\)/) || [])[1] || '';
+    // بس الأسماء اللي فيها كلمتين أو أكثر، عشان ما نربط كلمة عادية بالغلط
+    const base = [main, alias, ...(ALIAS[m.slug] || [])].map(k => k.trim()).filter(k => k.split(/\s+/).length >= 2);
+    const keys = [...new Set(base.flatMap(k => [k, k.replace(/^عبد\s+/, 'عبد')]))]; // «عبد الصمد» و«عبدالصمد»
+    out.push({ ...m, sector: s.name, keys });
+  }
+  return (PEOPLE = out);
+}
+// يدوّر على أسماء الأعضاء داخل نص ويرجع مواقعها
+function findPeople(text, ppl) {
+  const n = normAr(text), hits = [];
+  const all = ppl.flatMap(p => p.keys.map(k => ({ p, k: normAr(k) }))).sort((a, b) => b.k.length - a.k.length);
+  for (const { p, k } of all) {
+    let i = 0;
+    while ((i = n.indexOf(k, i)) >= 0) {
+      const e = i + k.length;
+      if (!isLetter(n[i - 1]) && !isLetter(n[e]) && !hits.some(h => i < h.e && e > h.i)) hits.push({ i, e, p });
+      i = e;
+    }
+  }
+  return hits.sort((a, b) => a.i - b.i);
+}
+// يحوّل النص لـ HTML والأسماء تصير روابط لصفحاتهم
+function linkPeople(text, ppl) {
+  const hits = findPeople(text, ppl); let out = '', at = 0;
+  for (const h of hits) { out += esc(text.slice(at, h.i)) + `<a class="plink" href="/p/${esc(h.p.slug)}" data-go>${esc(text.slice(h.i, h.e))}</a>`; at = h.e; }
+  return out + esc(text.slice(at));
+}
+async function pagePerson(slug) {
+  const [ppl, sec, news, vods] = await Promise.all([people(), get('sectors'), get('news'), get('kickvods').catch(() => [])]);
+  const p = ppl.find(m => m.slug === slug);
+  if (!p) { view.innerHTML = `<div class="wrap sec"><div class="empty">ما لقينا هالشخصية</div></div>`; return; }
+  const live = sec.sectors.flatMap(s => s.members).find(m => m.slug === slug) || {};
+  document.title = p.name + ' — البلدة الغامضة';
+  const myNews = p.keys.length ? news.filter(n => findPeople(n.title + ' ' + (n.body || ''), [p]).length) : [];
+  const myVods = vods.filter(v => v.slug === slug).slice(0, 12);
+  view.innerHTML = `<div class="wrap"><section class="sec pp fade">
+    <a class="back" href="/sectors" data-go>${I.back} مباشر القطاعات</a>
+    <header class="pp-h">
+      <div class="pp-av">${esc(p.name.trim().charAt(0))}</div>
+      <div class="pp-id"><h1>${esc(p.name)}</h1>
+        <div class="pp-tags">${p.rank ? `<span class="sm-rk">${esc(p.rank)}</span>` : ''}<span class="pp-sec">${esc(p.sector)}</span></div></div>
+    </header>
+    <div class="pp-live ${live.live ? 'on' : ''}">
+      ${live.live ? `<div><b><i class="ldot"></i> يبث الحين</b><small>${nf.format(live.viewers)} مشاهد · ${esc(live.title)}</small></div>
+        <button class="btn" data-kick="${esc(slug)}" data-kname="${esc(p.name)}">▶ شاهد البث</button>`
+      : `<div><b><i class="odot"></i> غير متصل الحين</b><small>إذا بدأ يبث يطلع هنا</small></div>`}
+    </div>
+    <div class="pp-links">
+      <a href="https://kick.com/${esc(slug)}" target="_blank" rel="noopener">قناته في كيك</a>
+      ${p.x ? `<a href="https://x.com/${esc(p.x)}" target="_blank" rel="noopener">حسابه في إكس 𝕏</a>` : ''}
+    </div>
+    ${head('أخبار ذكرته', myNews.length ? nf.format(myNews.length) + ' خبر' : '')}
+    ${myNews.length ? `<div class="news">${myNews.map(newsCard).join('')}</div>` : '<div class="empty">ما في أخبار ذكرته للحين</div>'}
+    ${head('بثوثه المحفوظة في الموقع')}
+    ${myVods.length ? `<div class="grid">${myVods.map(vodCard).join('')}</div>` : '<div class="empty">ما في بثوث محفوظة له للحين</div>'}
   </section></div>`;
 }
 
@@ -549,14 +619,14 @@ async function pageNews() {
   </section></div>`;
 }
 async function pageArticle(id) {
-  const n = await get('news/' + id);
+  const [n, ppl] = await Promise.all([get('news/' + id), people().catch(() => [])]);
   document.title = n.title + ' — البلدة الغامضة';
   view.innerHTML = `<div class="wrap"><article class="article fade">
     <a class="back" href="/news" data-go>${I.back} الأخبار</a>
-    <h1>${esc(n.title)}</h1><time>${date(n.date)}</time>
+    <h1>${linkPeople(n.title, ppl)}</h1><time>${date(n.date)}</time>
     ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nالأكثر مشاهدة:' : 'مقاطع ميستري تاون الأكثر مشاهدة في هذا اليوم:'}</p>
       <div class="dlist">${n.items.map((v, i) => `<div class="ditem"><b>${nf.format(i + 1)}</b>${card(v)}</div>`).join('')}</div>`
-      : `${n.file ? `<div class="nvid"><video src="/nvid/${esc(n.file.id)}.mp4" poster="/nvid/${esc(n.file.id)}.jpg" controls playsinline preload="metadata"></video></div>` : ''}${n.body ? `<div class="body">${esc(n.body)}</div>` : ''}${n.file ? `<div class="acts" style="margin-top:14px"><button class="btn" id="nShare">مشاركة الخبر</button></div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
+      : `${n.file ? `<div class="nvid"><video src="/nvid/${esc(n.file.id)}.mp4" poster="/nvid/${esc(n.file.id)}.jpg" controls playsinline preload="metadata"></video></div>` : ''}${n.body ? `<div class="body">${linkPeople(n.body, ppl)}</div>` : ''}${n.file ? `<div class="acts" style="margin-top:14px"><button class="btn" id="nShare">مشاركة الخبر</button></div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
   </article></div>`;
   const ns = $('nShare'); if (ns) ns.onclick = () => share(n.title, '/news/' + n.id);
 }
@@ -1355,6 +1425,7 @@ const routes = [
   [/^\/play$/, 'play', pagePlay, 'العب — البلدة الغامضة'],
   [/^\/dostour$/, 'dostour', pageDostour, 'دستور العدل — البلدة الغامضة'],
   [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
+  [/^\/p\/([a-z0-9_-]{2,40})$/, 'more', pagePerson],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
