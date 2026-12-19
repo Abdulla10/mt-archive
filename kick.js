@@ -188,15 +188,16 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
         if (typeof pic === 'string' && /^https:\/\/files\.kick\.com\//.test(pic)) (db.kickPics ??= {})[slug] = pic;
         if (ls) onStream(ls.id, ls.session_title);
         if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || ''))
-          items.push({ name, slug, title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null });
+          items.push({ name, slug, title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null,
+            thumb: /^https:\/\/images\.kick\.com\//.test(ls.thumbnail?.url || '') ? ls.thumbnail.url : '' });
       } catch {}
     }
     // تنبيه للي بدأ بث جديد (مو أول فحص بعد تشغيل السيرفر، ومرة وحدة كل ٣ ساعات لكل ستريمر)
     db.kickNotified ??= {};
     const before = new Set((db.kickLive?.items || []).map(x => x.slug));
     if (db.kickLive) for (const k of items) {
-      if (!main.has(k.slug) || before.has(k.slug) || Date.now() - (db.kickNotified[k.slug] || 0) < 3 * 3600e3) continue;
-      db.kickNotified[k.slug] = Date.now(); onLive(k);
+      if (before.has(k.slug) || Date.now() - (db.kickNotified[k.slug] || 0) < 3 * 3600e3) continue;
+      db.kickNotified[k.slug] = Date.now(); onLive(k, main.has(k.slug)); // main = قنوات الأرشيف (تنبيه للكل)
     }
     db.kickLive = { at: new Date().toISOString(), items: items.sort((a, b) => b.viewers - a.viewers) };
     save();

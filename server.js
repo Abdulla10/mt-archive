@@ -668,7 +668,7 @@ function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://files.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
 };
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
   const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
@@ -730,8 +730,10 @@ setInterval(async () => {
 }, 60e3);
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const sec = require('./sectors.js')({ db, save });
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, extra: sec.slugs, onLive: k => {
-  push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, extra: sec.slugs, onLive: (k, main) => {
+  // قنوات الأرشيف: تنبيه لكل الأجهزة. أعضاء القطاعات: بس للي ضغط «نبّهني لما يبث» في صفحته
+  if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
+  else { const m = sec.slugs().find(x => x.slug === k.slug); push.sendWhere(s => (s.live || []).includes(k.slug), { title: `🔴 ${m ? m.name : k.name} بدأ يبث الحين`, body: k.title, url: '/p/' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }); }
 } });
 
 // صفحة المشاركة: نحط صورة المقطع وعنوانه في الرابط عشان يطلع حلو في واتساب وإكس
@@ -762,10 +764,11 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- الإشعارات ----
     if (p === '/api/push/key' && req.method === 'GET') return send(res, 200, { key: push.publicKey });
-    if ((p === '/api/push/sub' || p === '/api/push/unsub' || p === '/api/push/follows') && req.method === 'POST') {
+    if ((p === '/api/push/sub' || p === '/api/push/unsub' || p === '/api/push/follows' || p === '/api/push/live') && req.method === 'POST') {
       if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
       const b = await readBody(req);
       if (p === '/api/push/unsub') { push.unsubscribe(String(b.endpoint || '')); return send(res, 200, { ok: true }); }
+      if (p === '/api/push/live') return push.setLive(String(b.endpoint || ''), b.live) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'فعّل التنبيه أول' });
       if (p === '/api/push/follows') return push.setFollows(String(b.endpoint || ''), b.follows) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'فعّل التنبيه أول' });
       return push.subscribe(b) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'ما قدرنا نفعّل التنبيه' });
     }
@@ -782,6 +785,12 @@ const server = http.createServer(async (req, res) => {
     if (/^\/c\/\w{8}$/.test(p)) {
       const c = clips.get(p.slice(3));
       if (c && c.status === 'ready') return sharePage(req, res, { title: c.title, desc: `لقطة من بث ${c.name} على كيك · الحقوق لصاحب البث`, image: `/clipf/${c.id}.jpg`, path: p });
+    }
+    // صفحة شخصية: صورة مشاركة فيها اسمه ورتبته (مرسومة مسبقاً في public/og/p)
+    if (/^\/p\/[a-z0-9_-]{2,40}$/.test(p)) {
+      const slug = p.slice(3), m = sec.slugs().find(x => x.slug === slug);
+      if (m) { const ogf = path.join(PUB, 'og', 'p', slug + '.jpg'); const row = sec.list().sectors.flatMap(s => s.members.map(x => ({ ...x, sector: s.name }))).find(x => x.slug === slug) || {};
+        return sharePage(req, res, { title: m.name + (row.rank ? ' — ' + row.rank : ''), desc: `${row.sector || 'ميستري تاون'} · صفحته في البلدة الغامضة: بثوثه وأخباره، وتنبيه لما يبث`, image: fs.existsSync(ogf) ? `/og/p/${slug}.jpg` : '/img/og-frame.png', path: p }); }
     }
     if (p === '/dostour') return sharePage(req, res, { title: 'دستور العدل — وزارة العدل · لوس سانتوس', desc: 'الدستور كامل: 13 باباً و85 مادة. اقرأه وقلّب صفحاته مثل الكتاب في البلدة الغامضة.', image: '/dostour/og.jpg', path: p });
     if (p === '/api/sectors' && req.method === 'GET') return send(res, 200, sec.list(), undefined, { 'Cache-Control': 'public, max-age=30' });

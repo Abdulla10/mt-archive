@@ -87,6 +87,25 @@ module.exports = function push({ db, save, log }) {
     s.follows = [...new Set((ids || []).map(String).filter(id => /^[cf]\d{1,5}$/.test(id)))].slice(0, 60);
     save(); return true;
   }
+  // «نبّهني لما يبث»: كل جهاز يحفظ قنوات كيك اللي يبي ينبهه لما تبدأ بث
+  function setLive(endpoint, slugs) {
+    const s = db.push.subs.find(x => x.endpoint === endpoint); if (!s) return false;
+    s.live = [...new Set((slugs || []).map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9_-]{2,40}$/.test(x)))].slice(0, 80);
+    save(); return true;
+  }
+  async function sendWhere(pick, data) {
+    let ok = 0, gone = 0;
+    const subs = db.push.subs.filter(pick);
+    for (let i = 0; i < subs.length; i += 20) {
+      await Promise.all(subs.slice(i, i + 20).map(async s => {
+        try { const st = await sendOne(s, data);
+          if (st === 404 || st === 410) { db.push.subs = db.push.subs.filter(x => x.endpoint !== s.endpoint); gone++; } else if (st < 300) ok++; } catch {}
+      }));
+    }
+    if (gone) save();
+    if (ok) log(`تنبيه: «${data.title}» وصل ${ok} جهاز`);
+    return ok;
+  }
   async function sendEach(fn) {
     let ok = 0, gone = 0;
     const subs = db.push.subs.filter(s => (s.follows || []).length);
@@ -100,5 +119,5 @@ module.exports = function push({ db, save, log }) {
     if (gone) save();
     return ok;
   }
-  return { publicKey, subscribe, unsubscribe, broadcast, setFollows, sendEach, count: () => db.push.subs.length, followers: () => db.push.subs.filter(s => (s.follows || []).length).length };
+  return { publicKey, subscribe, unsubscribe, broadcast, setFollows, setLive, sendWhere, sendEach, count: () => db.push.subs.length, followers: () => db.push.subs.filter(s => (s.follows || []).length).length };
 };

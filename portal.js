@@ -598,7 +598,7 @@ module.exports = function portal(ctx) {
       }
       if (p === '/api/kick') {
         const lv = Object.fromEntries((db.kickLive?.items || []).map(k => [k.slug, k]));
-        return send(res, 200, db.settings.kick.map(n => { const slug = n.toLowerCase(), l = lv[slug]; return { name: n, slug, live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0 }; })
+        return send(res, 200, db.settings.kick.map(n => { const slug = n.toLowerCase(), l = lv[slug]; return { name: n, slug, live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0, thumb: l ? l.thumb || '' : '', pic: db.kickPics?.[slug] || '' }; })
           .sort((a, b) => b.live - a.live || b.viewers - a.viewers), undefined, { 'Cache-Control': 'public, max-age=60' });
       }
       if (p === '/api/cases') return ok(cached('cases', 60e3, casesList));

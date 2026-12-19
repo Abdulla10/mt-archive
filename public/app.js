@@ -57,7 +57,7 @@ const ent = e => `<a class="ent ${e.kind === 'fac' ? 'fac' : ''}" href="/wiki/${
 function newsCard(n) {
   const pic = n.auto
     ? `<div class="mosaic">${n.items.slice(0, n.items.length >= 4 ? 4 : 2).map(v => `<img src="${esc(thumbOk(v.thumb))}" alt="" loading="lazy">`).join('')}</div>`
-    : n.file ? `<div class="thumb"><img src="/nvid/${esc(n.file.id)}.jpg" alt="" loading="lazy"><span class="dur">${dur(n.file.duration)}</span><span class="nplay">▶</span></div>`
+    : n.file ? `<div class="thumb"><img src="/nvid/${esc(n.file.id)}-s.jpg" alt="" loading="lazy"><span class="dur">${dur(n.file.duration)}</span><span class="nplay">▶</span></div>`
     : n.video ? `<div class="thumb"><img src="${esc(thumbOk(n.video.thumb))}" alt="" loading="lazy"></div>` : `<div class="thumb" style="display:grid;place-items:center;color:var(--or2)">${I.news}</div>`;
   const text = n.body || (n.items || []).map(v => v.title).join(' · ');
   return `<a class="nitem" href="/news/${esc(n.id)}" data-go>${pic}<div><time>${date(n.date)}</time><h3>${esc(n.title)}</h3><p>${esc(text)}</p></div></a>`;
@@ -94,8 +94,15 @@ async function pageSections() {
   if (location.hash) { const el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
 }
 async function pagePlay() {
-  const play = SECTIONS.find(x => x[0] === 'play');
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎮 العب</span>${head('العب واجمع نقاط', 'اختار لعبتك')}${secCards(play[3], true)}</section></div>`;
+  const G = [
+    ['/blackfiles', 'blackfiles', 'الملفات السوداء', 'فك الشفرات، لاقي الأدلة المخفية في الموقع، وافتح أسرار البلدة ملف ورا ملف', 'سري للغاية', 'ادخل الأرشيف'],
+    ['/quiz', 'quiz', 'التحدّي اليومي', '١٥ سؤال جديد كل يوم عن ميستري تاون، ونافس على الترتيب', 'كل يوم', 'ابدأ التحدي'],
+    ['/detective', 'detective', 'لعبة المحققين', 'حل القضايا، اجمع النقاط، وترقّى في رتب المحققين', 'تحقيق', 'ابدأ التحقيق'],
+  ];
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎮 العب</span>${head('العب واجمع نقاط', 'ثلاث ألعاب من قلب البلدة')}
+    <div class="gm">${G.map(([h, img, t, d, tag, go], i) => `<a class="gmc xrv ${i ? '' : 'big'}" href="${h}" data-go style="--art:url(/img/games/${img}.jpg)">
+      <em>${tag}</em><div><b>${t}</b><p>${d}</p><span>${go} ‹</span></div></a>`).join('')}</div></section></div>`;
+  reveal();
 }
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
 const trendHtml = rows => rows.length ? `<div class="trend">${rows.map((r, i) => `<a href="/wiki/${esc(r.id)}" data-go><b>${nf.format(i + 1)}. ${esc(r.name)}</b><span class="tn">${nf.format(r.cur)}</span>${arrow(r.delta)}</a>`).join('')}</div>` : '<p class="hint">ما في حركة هالأسبوع للحين</p>';
@@ -140,7 +147,7 @@ async function pageHome() {
         <div class="xsec-av">${s.members.slice(0, 6).map(m => avMk(m, m.live ? 'on' : '')).join('')}${s.members.length > 6 ? `<span class="pav more">+${s.members.length - 6}</span>` : ''}</div>
         ${s.members[0] && s.members[0].rank ? `<div class="xsec-top">${s.members.filter(m => /مدير|نائب/.test(m.rank)).slice(0, 2).map(m => `<span><em>${esc(m.rank)}</em>${esc(m.name)}</span>`).join('')}</div>` : ''}
       </a>`).join('')}</section>` : ''}
-    ${rest.length ? `<section class="xrv">${hd('الأخبار', 'أخبار سابقة', ['/news', 'كل الأخبار'])}<div class="xlist">${rest.slice(0, 4).map(n => `<a href="/news/${esc(n.id)}" data-go><span class="xl-i"><img src="${pic(n)}" alt="" loading="lazy">${n.file ? `<i>▶</i>` : ''}</span><div><b>${esc(n.title)}</b><time>${date(n.date)}</time></div></a>`).join('')}</div></section>` : ''}
+    ${rest.length ? `<section class="xrv">${hd('الأخبار', 'أخبار سابقة', ['/news', 'كل الأخبار'])}<div class="xlist">${rest.slice(0, 4).map(n => `<a href="/news/${esc(n.id)}" data-go><span class="xl-i"><img src="${n.file ? `/nvid/${esc(n.file.id)}-s.jpg` : pic(n)}" alt="" loading="lazy">${n.file ? `<i>▶</i>` : ''}</span><div><b>${esc(n.title)}</b><time>${date(n.date)}</time></div></a>`).join('')}</div></section>` : ''}
     <section class="xrv">${hd('العب', 'تحدّى نفسك', ['/play', 'الكل'])}
       <div class="xbento">
         <a class="big xrv art" href="/blackfiles" data-go style="--art:url(/img/games/blackfiles.jpg)"><em>سري للغاية</em><b>الملفات السوداء</b><small>فك الشفرات واكشف أسرار البلدة</small><i>ادخل ‹</i></a>
@@ -486,6 +493,7 @@ async function pagePerson(slug) {
         <button class="btn" data-kick="${esc(slug)}" data-kname="${esc(p.name)}">▶ شاهد البث</button>`
       : `<div><b><i class="odot"></i> غير متصل الحين</b><small>إذا بدأ يبث يطلع هنا</small></div>`}
     </div>
+    ${liveBtn(slug, p.name)}
     <div class="pp-links">
       <a href="https://kick.com/${esc(slug)}" target="_blank" rel="noopener">قناته في كيك</a>
       ${p.x ? `<a href="https://x.com/${esc(p.x)}" target="_blank" rel="noopener">حسابه في إكس 𝕏</a>` : ''}
@@ -626,18 +634,33 @@ async function runQuiz(mode) {
 
 // ---------- مباشر ----------
 async function pageLive() {
-  const [d, kick] = await Promise.all([get('live'), get('kick').catch(() => [])]);
+  const [d, kick, sec] = await Promise.all([get('live'), get('kick').catch(() => []), get('sectors').catch(() => ({ sectors: [] }))]);
   if ($('liveDot')) $('liveDot').hidden = !d.now.length;
+  // كل اللي يبثون الحين على كيك: أعضاء القطاعات (مع الرتبة) + ستريمرز الأرشيف، بدون تكرار
+  const sm = Object.fromEntries(sec.sectors.flatMap(s => s.members.map(m => [m.slug, { ...m, sector: s.name }])));
+  const all = new Map();
+  for (const m of Object.values(sm)) if (m.live) all.set(m.slug, m);
+  for (const k of kick) if (k.live && !all.has(k.slug)) all.set(k.slug, k);
+  const live = [...all.values()].sort((a, b) => b.viewers - a.viewers);
+  const viewers = live.reduce((n, m) => n + m.viewers, 0);
+  const off = kick.filter(k => !k.live);
+  const lcard = m => `<button class="lc" data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">
+      <span class="lc-t">${m.thumb ? `<img src="${esc(m.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="lc-ph">${avMk(m)}</span>`}
+        <span class="lc-b"><i class="ldot"></i>مباشر</span><span class="lc-v">👁 ${nf.format(m.viewers)}</span>${m.thumb ? '<span class="lc-p">▶</span>' : ''}</span>
+      <span class="lc-i"><span class="lc-av">${avMk(m)}</span><span><b>${esc(m.name)}</b>${m.rank ? `<em>${esc(m.rank)}</em>` : ''}<small>${esc(m.title)}</small></span></span></button>`;
   view.innerHTML = `<div class="wrap">
-    <div class="bellrow">${bellHtml()}</div>
-    <section class="sec">${head('يبثون الحين في ميستري تاون', d.at ? 'آخر تحديث ' + ago(d.at) + ' — يتحدث كل ساعة' : '')}
-      ${d.now.length ? `<div class="livehero">${d.now.map(v => card(v, { live: true })).join('')}</div>`
-        : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو شوف آخر البثوث تحت.</div></div>`}
+    <section class="sec">
+      <span class="kicker"><i class="ldot"></i> مباشر</span>
+      ${head('يبثون الحين في ميستري تاون', 'يتحدث كل ٣ دقايق · اضغط على أي بث وتشوفه هنا')}
+      <div class="sc-sum"><div><b data-count="${live.length + d.now.length}">0</b><span>يبثون الحين</span></div><div><b data-count="${viewers}">0</b><span>مشاهد</span></div><div><b data-count="${kick.length + Object.keys(sm).length}">0</b><span>ستريمر نتابعهم</span></div></div>
+      ${live.length || d.now.length ? `<div class="lgrid">${live.map(lcard).join('')}${d.now.map(v => card(v, { live: true })).join('')}</div>`
+        : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو فعّل التنبيه ونخبرك.</div></div>`}
+      <div class="bellrow">${bellHtml()}</div>
     </section>
-    ${kick.length ? `<section class="sec">${head('ستريمرز ميستري على كيك', 'شاهد بثهم داخل الموقع', ['/kick', 'أرشيف كيك'])}<div class="kgrid">${kick.map(kickCard).join('')}</div></section>` : ''}
+    ${off.length ? `<section class="sec">${head('ستريمرز ميستري', 'غير متصلين الحين · اضغط وشوف قناته')}<div class="st-g">${off.map(k => `<button class="st" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}"><span class="st-av">${avMk(k)}</span><b>${esc(k.name)}</b></button>`).join('')}</div></section>` : ''}
     <section class="sec">${head('آخر البثوث اللي خلصت', 'بثوث ستريمرز ميستري على كيك، محفوظة كاملة في الموقع', ['/kick', 'كل البثوث المحفوظة'])}<div class="grid">${d.streams.map(vodCard).join('') || '<div class="empty">ما في بثوث محفوظة للحين</div>'}</div></section>
-
   </div>`;
+  countUp();
   const qk = new URLSearchParams(location.search).get('kick'); if (qk) playKick(qk, qk);
 }
 
@@ -653,7 +676,7 @@ async function pageNews() {
       <img src="${pic(f)}" alt="">${f.file ? `<video src="/nvid/${esc(f.file.id)}.mp4#t=0,10" muted playsinline autoplay preload="auto" aria-hidden="true"></video>` : ''}
       <div class="nfe-in"><span class="nfe-tag"><i class="ldot"></i>آخر خبر · ${date(f.date)}</span><h2>${esc(f.title)}</h2>${f.file ? `<span class="nfe-go">▶ شاهد <small>${dur(f.file.duration)}</small></span>` : ''}</div></a>` : '<div class="empty">ما في أخبار للحين</div>'}
     <div class="bellrow">${bellHtml()}</div>
-    <div class="ngr">${rest.map(n => `<a class="ngc xrv" href="/news/${esc(n.id)}" data-go><span class="ngc-i"><img src="${pic(n)}" alt="" loading="lazy">${n.file ? `<i>▶</i><small>${dur(n.file.duration)}</small>` : ''}</span><b>${esc(n.title)}</b><time>${date(n.date)}</time></a>`).join('')}</div>
+    <div class="ngr">${rest.map(n => `<a class="ngc xrv" href="/news/${esc(n.id)}" data-go><span class="ngc-i"><img src="${n.file ? `/nvid/${esc(n.file.id)}-s.jpg` : pic(n)}" alt="" loading="lazy">${n.file ? `<i>▶</i><small>${dur(n.file.duration)}</small>` : ''}</span><b>${esc(n.title)}</b><time>${date(n.date)}</time></a>`).join('')}</div>
   </section></div>`;
   const v = view.querySelector('.nfe video');
   if (v) { if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) v.remove(); else { v.addEventListener('playing', () => v.classList.add('on'), { once: true }); v.addEventListener('timeupdate', () => { if (v.currentTime > 10) v.currentTime = 0; }); v.play().catch(() => {}); } }
@@ -873,7 +896,7 @@ async function toggleBell() {
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
     await post('push/sub', sub.toJSON());
     try { localStorage.setItem('mt_push', '1'); } catch {}
-    syncFollows();
+    syncFollows(); syncLive();
     refreshBells(); toast('تمام! بننبهك أول ما ينزل خبر أو يبدأ بث 🔔');
   } catch (e) { sheet(`<h3>ما قدرنا نفعّل التنبيه</h3><p class="hint">${esc(e.message)}</p>`); }
 }
@@ -881,19 +904,23 @@ async function toggleBell() {
 // ---------- البحث في الأرشيف ----------
 async function pageSearch() {
   const q0 = new URLSearchParams(location.search).get('q') || '';
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🔍 البحث</span>${head('ابحث في أرشيف ميستري', 'اسم شخصية، عصابة، مكان، أو أي كلمة. يدوّر في المقاطع والبثوث المحفوظة والكلبات والقضايا والأخبار')}
-    <form class="sbox" id="sForm"><input id="sQ" type="search" placeholder="مثلاً: عبدالصمد، مداهمة، فليكا…" value="${esc(q0)}" maxlength="80" autocomplete="off"><button class="btn">بحث</button></form>
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🔍 البحث</span>${head('ابحث في البلدة', 'اسم شخص، رتبة، قطاع، مادة في الدستور، أو أي كلمة. يدوّر في الأشخاص والدستور والأخبار والمقاطع والبثوث والقضايا')}
+    <form class="sbox" id="sForm"><input id="sQ" type="search" placeholder="مثلاً: سعيد عكفة، مذكرة، IAA…" value="${esc(q0)}" maxlength="80" autocomplete="off"><button class="btn">بحث</button></form>
     <div id="sRes"></div></section></div>`;
   let t = null;
   async function run(q) {
     q = q.trim(); history.replaceState(null, '', q ? '/search?q=' + encodeURIComponent(q) : '/search');
     const box = $('sRes'); if (q.length < 2) { box.innerHTML = '<p class="hint">اكتب حرفين أو أكثر</p>'; return; }
     box.innerHTML = '<div class="cbar"><i></i></div>';
-    let r; try { r = await get('search?q=' + encodeURIComponent(q)); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    let r, ppl = [], arts = [];
+    try { [r, ppl, arts] = await Promise.all([get('search?q=' + encodeURIComponent(q)), searchPeople(q), searchDostour(q)]); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
     if ($('sQ').value.trim() !== q) return;
-    if (!r.total) { box.innerHTML = `<div class="empty">ما لقينا شي عن «${esc(q)}». جرّب كلمة ثانية أو اسم أقصر</div>`; return; }
+    const total = r.total + ppl.length + arts.length;
+    if (!total) { box.innerHTML = `<div class="empty">ما لقينا شي عن «${esc(q)}». جرّب كلمة ثانية أو اسم أقصر</div>`; return; }
     const sec = (t, body, n) => `<h3 class="sh3">${t} <small>${nf.format(n)}</small></h3>${body}`;
-    box.innerHTML = `<p class="hint">لقينا ${nf.format(r.total)} نتيجة</p>
+    box.innerHTML = `<p class="hint">لقينا ${nf.format(total)} نتيجة</p>
+      ${ppl.length ? sec('🛡️ الأشخاص', `<div class="st-g">${ppl.map(m => `<a class="st ${m.live ? 'on' : ''}" href="/p/${esc(m.slug)}" data-go><span class="st-av">${avMk(m)}${m.live ? '<i class="st-lv">مباشر</i>' : ''}</span><b>${esc(m.name)}</b>${m.rank ? `<small class="srk">${esc(m.rank)}</small>` : ''}</a>`).join('')}</div>`, ppl.length) : ''}
+      ${arts.length ? sec('⚖️ دستور العدل', `<div class="rdr-list">${arts.slice(0, 8).map(a => `<a class="ritem" href="/dostour#p${a.page}" data-go><span><b>المادة ${nf.format(a.n)}: ${esc(a.t)}</b><small>${esc(a.chap)} · ${esc(a.snip)}</small></span></a>`).join('')}</div>${arts.length > 8 ? `<p class="hint">و${nf.format(arts.length - 8)} مادة ثانية، اكتب كلمة أدق</p>` : ''}`, arts.length) : ''}
       ${r.ents.length ? sec('👤 الشخصيات والعصابات', `<div class="chips">${r.ents.map(e => `<a class="chip" href="/wiki/${esc(e.id)}" data-go>${esc(e.name)} · ${nf.format(e.count)} مقطع</a>`).join('')}</div>`, r.ents.length) : ''}
       ${r.cases.length ? sec('🗂️ القضايا', `<div class="rdr-list">${r.cases.map(c => `<a class="ritem" href="/cases/${esc(c.id)}" data-go><span><b>${esc(c.title)}</b><small>قضية ${esc(c.status)} · ${date(c.date)}</small></span></a>`).join('')}</div>`, r.cases.length) : ''}
       ${r.news.length ? sec('📰 الأخبار', `<div class="rdr-list">${r.news.map(n => `<a class="ritem" href="/news/${esc(n.id)}" data-go><span><b>${esc(n.title)}</b><small>${date(n.date)}</small></span></a>`).join('')}</div>`, r.news.length) : ''}
@@ -904,6 +931,28 @@ async function pageSearch() {
   $('sForm').onsubmit = e => { e.preventDefault(); run($('sQ').value); };
   $('sQ').oninput = () => { clearTimeout(t); t = setTimeout(() => run($('sQ').value), 450); };
   if (q0) run(q0); else $('sQ').focus();
+}
+
+// البحث في أعضاء القطاعات (الاسم، الاسم الثاني، قناة كيك، الرتبة، القطاع)
+async function searchPeople(q) {
+  const n = normAr(q).trim(); if (n.length < 2) return [];
+  const [ppl, d] = await Promise.all([people(), get('sectors')]);
+  const lv = Object.fromEntries(d.sectors.flatMap(s => s.members).map(m => [m.slug, m]));
+  return ppl.filter(m => [m.name, ...m.keys, m.slug, m.rank, m.sector].some(t => normAr(t).includes(n))).map(m => ({ ...m, ...lv[m.slug] })).slice(0, 24);
+}
+// البحث في مواد دستور العدل
+let DOST = null;
+async function searchDostour(q) {
+  const n = normAr(q).trim(); if (n.length < 2) return [];
+  if (!DOST) {
+    const [D, MF] = await Promise.all([fetch('/dostour/data.json').then(r => r.json()), fetch('/dostour/p/manifest.json?v=3').then(r => r.json()).catch(() => ({ chap: {} }))]);
+    const flat = b => b.map(x => typeof x === 'string' ? x : [...(x.ul || []), ...(x.ol || [])].join(' ')).join(' ').replace(/\*\*/g, '');
+    DOST = D.chapters.flatMap(c => c.arts.map(a => ({ n: a.n, t: a.t, chap: c.name + ' — ' + c.title, page: MF.chap[c.n] || 1, text: flat(a.b) })));
+  }
+  return DOST.filter(a => normAr(a.t + ' ' + a.text).includes(n)).map(a => {
+    const i = normAr(a.text).indexOf(n), st = Math.max(0, i - 40);
+    return { ...a, snip: i < 0 ? a.text.slice(0, 90) + '…' : (st ? '…' : '') + a.text.slice(st, i + n.length + 60) + '…' };
+  });
 }
 
 // ---------- ذاكرة البلدة ----------
@@ -1124,6 +1173,24 @@ async function syncFollows() {
   if (!notifOn()) return;
   try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await post('push/follows', { endpoint: sub.endpoint, follows: follows().map(f => f.id) }); } catch {}
 }
+// «نبّهني لما يبث»: قنوات كيك محفوظة في الجهاز وتنرسل للسيرفر
+const liveF = () => { try { return JSON.parse(localStorage.getItem('mt_livef') || '[]'); } catch { return []; } };
+async function syncLive() {
+  if (!notifOn()) return;
+  try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await post('push/live', { endpoint: sub.endpoint, live: liveF() }); } catch {}
+}
+const liveBtn = (slug, name) => { const on = liveF().includes(slug); return `<button class="pp-bell ${on ? 'on' : ''}" data-livef="${esc(slug)}" data-lname="${esc(name)}">🔔 ${on ? 'بننبهك لما يبث ✓' : 'نبّهني لما يبث'}</button>`; };
+async function toggleLiveF(b) {
+  const slug = b.dataset.livef, name = b.dataset.lname; let f = liveF();
+  const on = !f.includes(slug);
+  if (on && !notifOn()) { await toggleBell(); if (!notifOn()) return; }
+  f = on ? [...f, slug] : f.filter(x => x !== slug);
+  try { localStorage.setItem('mt_livef', JSON.stringify(f.slice(-80))); } catch {}
+  b.outerHTML = liveBtn(slug, name);
+  await syncLive(); await syncFollows();
+  toast(on ? `تمام! أول ما يبدأ ${name} يبث يجيك تنبيه 🔴` : `وقّفنا تنبيهات ${name}`);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-livef]'); if (b) { e.preventDefault(); toggleLiveF(b); } });
 async function toggleFollow(b) {
   const id = b.dataset.follow, name = b.dataset.fname; let f = follows();
   const on = !f.some(x => x.id === id);
@@ -1205,8 +1272,9 @@ const caseCard = c => `<a class="case" href="/cases/${esc(c.id)}" data-go>
   <div class="cpeople">${c.people.slice(0, 4).map(e => `<span>${esc(e.name)}</span>`).join('')}</div></div></a>`;
 async function pageCases() {
   const list = await get('cases');
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🗂️ ملفات القضايا</span>${head('ملفات القضايا الغامضة', 'جرائم وقضايا وأحداث صارت في ميستري تاون، كل قضية مع أدلتها ومقاطعها والشخصيات اللي ظهرت فيها')}
-    ${list.length ? `<div class="cases">${list.map(caseCard).join('')}</div>` : '<div class="empty">للحين ما في قضايا موثّقة. أول ما تنضاف قضية بتطلع هني</div>'}</section></div>`;
+  view.innerHTML = `<div class="wrap"><section class="sec cz"><span class="kicker">🗂️ ملفات القضايا</span>${head('ملفات القضايا الغامضة', 'جرائم وقضايا وأحداث صارت في ميستري تاون، كل قضية مع أدلتها ومقاطعها والشخصيات اللي ظهرت فيها')}
+    ${list.length ? `<div class="cz-n"><b data-count="${list.length}">0</b><span>ملف مفتوح في الأرشيف</span></div><div class="cases">${list.map(caseCard).join('')}</div>` : '<div class="empty">للحين ما في قضايا موثّقة. أول ما تنضاف قضية بتطلع هني</div>'}</section></div>`;
+  view.querySelectorAll('.case').forEach(e => e.classList.add('xrv')); reveal(); countUp();
 }
 async function pageCase(id) {
   const c = await get('cases/' + id);

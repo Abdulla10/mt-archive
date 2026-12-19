@@ -73,7 +73,7 @@ module.exports = function newsVid({ db, save, log, DATA_DIR, MEDIA_DIR }) {
   }
   const status = id => { const m = ok(id) && db.newsVids[id]; return m ? { id, status: m.status, duration: m.duration || 0, error: m.error || '' } : null; };
   const pub = id => { const m = ok(id) && db.newsVids[id]; return m && m.status === 'ready' ? { id, duration: m.duration } : null; };
-  function remove(id) { if (!ok(id)) return; fs.rmSync(path.join(DIR, id + '-og.jpg'), { force: true }); for (const e of ['mp4', 'jpg']) fs.rmSync(path.join(DIR, id + '.' + e), { force: true }); delete db.newsVids[id]; }
+  function remove(id) { if (!ok(id)) return; fs.rmSync(path.join(DIR, id + '-og.jpg'), { force: true }); fs.rmSync(path.join(DIR, id + '-s.jpg'), { force: true }); for (const e of ['mp4', 'jpg']) fs.rmSync(path.join(DIR, id + '.' + e), { force: true }); delete db.newsVids[id]; }
   // صورة المشاركة (إكس وواتساب): لقطة من الفيديو داخل إطار البلدة الغامضة، تنسوى مرة وحدة
   const FRAME = path.join(__dirname, 'public', 'img', 'og-frame.png');
   const ogBusy = new Map();
@@ -85,7 +85,21 @@ module.exports = function newsVid({ db, save, log, DATA_DIR, MEDIA_DIR }) {
       .then(() => out, () => null).finally(() => ogBusy.delete(id)));
     return ogBusy.get(id);
   }
+  // صورة صغيرة (640) للقوائم، أخف بوايد على الجوال
+  const smBusy = new Map();
+  function small(id) {
+    const out = path.join(DIR, id + '-s.jpg'), src = path.join(DIR, id + '.jpg');
+    if (fs.existsSync(out)) return Promise.resolve(out);
+    if (!fs.existsSync(src)) return Promise.resolve(null);
+    if (!smBusy.has(id)) smBusy.set(id, run(['-i', src, '-vf', 'scale=640:-2', '-q:v', '5', out], 30e3).then(() => out, () => null).finally(() => smBusy.delete(id)));
+    return smBusy.get(id);
+  }
   async function serve(req, res, name, SEC) {
+    const sm1 = /^(n[a-f0-9]{10})-s\.jpg$/.exec(name);
+    if (sm1 && db.newsVids[sm1[1]]?.status === 'ready') {
+      const f = await small(sm1[1]); if (!f) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { ...SEC, 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=604800' }); return fs.createReadStream(f).pipe(res);
+    }
     const og1 = /^(n[a-f0-9]{10})-og\.jpg$/.exec(name);
     if (og1 && db.newsVids[og1[1]]?.status === 'ready') {
       const f = await og(og1[1]); if (!f) { res.writeHead(404); return res.end(); }
@@ -121,7 +135,7 @@ module.exports = function newsVid({ db, save, log, DATA_DIR, MEDIA_DIR }) {
             if (n && db.newsVids[n.file]) {
               fs.copyFileSync(path.join(MEDIA_DIR, s.video), path.join(DIR, n.file + '.mp4'));
               if (s.thumb) fs.copyFileSync(path.join(MEDIA_DIR, s.thumb), path.join(DIR, n.file + '.jpg'));
-              fs.rmSync(path.join(DIR, n.file + '-og.jpg'), { force: true });
+              fs.rmSync(path.join(DIR, n.file + '-og.jpg'), { force: true }); fs.rmSync(path.join(DIR, n.file + '-s.jpg'), { force: true });
               db.newsVids[n.file].size = fs.statSync(path.join(DIR, n.file + '.mp4')).size;
             }
             db.state.newsSeedRev[s.key] = s.rev;
