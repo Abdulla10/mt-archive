@@ -100,7 +100,7 @@ async function pagePlay() {
 const arrow = d => d > 0 ? `<i class="up">▲ ${nf.format(d)}</i>` : d < 0 ? `<i class="down">▼ ${nf.format(-d)}</i>` : '<i class="same">—</i>';
 const trendHtml = rows => rows.length ? `<div class="trend">${rows.map((r, i) => `<a href="/wiki/${esc(r.id)}" data-go><b>${nf.format(i + 1)}. ${esc(r.name)}</b><span class="tn">${nf.format(r.cur)}</span>${arrow(r.delta)}</a>`).join('')}</div>` : '<p class="hint">ما في حركة هالأسبوع للحين</p>';
 const otdHtml = d => d.length ? `<div class="otd">${d.map(y => `<div><h3>قبل ${nf.format(y.ago)} ${y.ago === 1 ? 'سنة' : y.ago === 2 ? 'سنتين' : 'سنين'} (${y.year})</h3><div class="row">${y.items.map(v => card(v)).join('')}</div></div>`).join('')}</div>` : '<p class="hint">ما لقينا شي في هالتاريخ بالسنين اللي فاتت</p>';
-const loading = () => { view.innerHTML = '<div class="wrap sec"><div class="skel"></div></div>'; };
+const loading = () => { view.innerHTML = '<div class="wrap sec sk-w"><div class="skel sk-t"></div><div class="skel sk-h"></div><div class="sk-r"><div class="skel"></div><div class="skel"></div></div><div class="skel sk-l"></div><div class="skel sk-l"></div></div>'; };
 const fail = e => { view.innerHTML = `<div class="wrap sec"><div class="empty">${esc(e.message)}</div></div>`; };
 
 // ---------- الرئيسية ----------
@@ -403,22 +403,26 @@ async function pageDostour() {
 // ---------- مباشر القطاعات ----------
 async function pageSectors() {
   const d = await get('sectors');
-  const mem = m => `<li class="${m.live ? 'on' : ''}">
-      <a class="sm-main" href="/p/${esc(m.slug)}" data-go>
-        <span class="sm-av ${m.live ? 'on' : ''}">${avMk(m)}</span><b>${esc(m.name)}${m.rank ? `<em class="sm-rk">${esc(m.rank)}</em>` : ''}</b>
-        <small>${m.live ? `${nf.format(m.viewers)} مشاهد · ${esc(m.title)}` : 'غير متصل'}</small>
-      </a>
-      ${m.x ? `<a class="sm-x" href="https://x.com/${esc(m.x)}" target="_blank" rel="noopener" aria-label="حساب ${esc(m.name)} على إكس">𝕏</a>` : ''}
-    </li>`;
+  // كرت لكل عضو: صورة واسم، واللي يبث عليه إطار أحمر
+  const tile = m => `<a class="st ${m.live ? 'on' : ''}" href="/p/${esc(m.slug)}" data-go>
+      <span class="st-av">${avMk(m)}${m.live ? '<i class="st-lv">مباشر</i>' : ''}</span><b>${esc(m.name)}</b>
+      ${m.live ? `<small class="lv"><i class="ldot"></i>${nf.format(m.viewers)}</small>` : ''}</a>`;
+  // نجمع الأعضاء حسب الرتبة، بنفس الترتيب المكتوب (من الأعلى للأقل)
+  const groups = ms => { const g = []; for (const m of [...ms].sort((x, y) => x.i - y.i)) { const k = m.rank || 'الأعضاء'; let e = g.find(x => x.k === k); if (!e) g.push(e = { k, ms: [] }); e.ms.push(m); } return g; };
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">🛡️ مباشر القطاعات</span>
-    ${head('مين يبث الحين من كل قطاع', 'تتحدث كل ٣ دقايق · اضغط على أي اسم وتشوف صفحته وبثه')}
-    ${d.sectors.length ? `<div class="sc-sum"><div><b>${d.live}</b><span>يبثون الحين</span></div><div><b>${d.total}</b><span>ستريمر</span></div><div><b>${d.sectors.length}</b><span>قطاع</span></div></div>
-    <div class="sc-list">${d.sectors.map(s => `<article class="sc ${s.live ? 'has' : ''}">
-      <header><div><h3>${esc(s.name)}</h3>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}</div><span class="sc-n">${s.live ? `<i class="ldot"></i>${s.live} يبث` : 'ما أحد يبث'}</span></header>
-      <ul>${s.members.map(mem).join('')}</ul></article>`).join('')}</div>`
+    ${head('رجال البلدة', 'تتحدث كل ٣ دقايق · اضغط على أي اسم وتشوف صفحته وبثه')}
+    ${d.sectors.length ? `<div class="sc-sum"><div><b data-count="${d.live}">0</b><span>يبثون الحين</span></div><div><b data-count="${d.total}">0</b><span>ستريمر</span></div><div><b data-count="${d.sectors.length}">0</b><span>قطاع</span></div></div>
+    ${d.sectors.map(s => {
+      const lv = s.members.filter(m => m.live);
+      return `<article class="scx">
+        <header class="scx-h"><div><h2>${esc(s.name)}</h2>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}</div><span class="sc-n">${s.live ? `<i class="ldot"></i>${nf.format(s.live)} يبث` : 'ما أحد يبث'}</span></header>
+        ${lv.length ? `<div class="xon">${lv.map(m => `<a class="xon-c" href="/p/${esc(m.slug)}" data-go><span class="xon-r">${avMk(m)}</span><b>${esc(m.name)}</b>${m.rank ? `<em>${esc(m.rank)}</em>` : ''}<small><i class="ldot"></i>${nf.format(m.viewers)}</small></a>`).join('')}</div>` : ''}
+        ${groups(s.members).map(g => `<div class="rk"><h3><span>${esc(g.k)}</span><i>${nf.format(g.ms.length)}</i></h3><div class="st-g">${g.ms.map(tile).join('')}</div></div>`).join('')}
+      </article>`; }).join('')}`
     : '<div class="empty">القطاعات بتنضاف قريب</div>'}
   </section></div>`;
+  countUp();
 }
 
 // ---------- صفحة الشخصية (من أعضاء القطاعات) ----------
@@ -470,11 +474,13 @@ async function pagePerson(slug) {
   const myVods = vods.filter(v => v.slug === slug).slice(0, 12);
   view.innerHTML = `<div class="wrap"><section class="sec pp fade">
     <a class="back" href="/sectors" data-go>${I.back} مباشر القطاعات</a>
+    <div class="pp-cover" aria-hidden="true"></div>
     <header class="pp-h">
       <div class="pp-av ${live.live ? 'on' : ''}">${live.pic ? `<img src="${esc(live.pic)}" alt="" referrerpolicy="no-referrer">` : esc(p.name.trim().charAt(0))}</div>
       <div class="pp-id"><h1>${esc(p.name)}</h1>
         <div class="pp-tags">${p.rank ? `<span class="sm-rk">${esc(p.rank)}</span>` : ''}<span class="pp-sec">${esc(p.sector)}</span></div></div>
     </header>
+    <div class="pp-st"><div><b>${nf.format(myNews.length)}</b><span>خبر</span></div><div><b>${nf.format(myVods.length)}</b><span>بث محفوظ</span></div><div><b>${live.live ? nf.format(live.viewers) : '—'}</b><span>${live.live ? 'مشاهد الحين' : 'غير متصل'}</span></div></div>
     <div class="pp-live ${live.live ? 'on' : ''}">
       ${live.live ? `<div><b><i class="ldot"></i> يبث الحين</b><small>${nf.format(live.viewers)} مشاهد · ${esc(live.title)}</small></div>
         <button class="btn" data-kick="${esc(slug)}" data-kname="${esc(p.name)}">▶ شاهد البث</button>`
@@ -638,12 +644,20 @@ async function pageLive() {
 // ---------- الأخبار ----------
 async function pageNews() {
   const list = await get('news');
+  const [f, ...rest] = list;
+  const pic = n => n.file ? `/nvid/${esc(n.file.id)}.jpg` : n.video ? esc(thumbOk(n.video.thumb)) : '/bg.jpg';
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">الأخبار</span>
     ${head('أخبار ميستري تاون', 'أخبار البلدة بالفيديو، أول بأول')}
+    ${f ? `<a class="nfe" href="/news/${esc(f.id)}" data-go>
+      <img src="${pic(f)}" alt="">${f.file ? `<video src="/nvid/${esc(f.file.id)}.mp4#t=0,10" muted playsinline autoplay preload="auto" aria-hidden="true"></video>` : ''}
+      <div class="nfe-in"><span class="nfe-tag"><i class="ldot"></i>آخر خبر · ${date(f.date)}</span><h2>${esc(f.title)}</h2>${f.file ? `<span class="nfe-go">▶ شاهد <small>${dur(f.file.duration)}</small></span>` : ''}</div></a>` : '<div class="empty">ما في أخبار للحين</div>'}
     <div class="bellrow">${bellHtml()}</div>
-    <div class="news">${list.map(newsCard).join('') || '<div class="empty">ما في أخبار للحين</div>'}</div>
+    <div class="ngr">${rest.map(n => `<a class="ngc xrv" href="/news/${esc(n.id)}" data-go><span class="ngc-i"><img src="${pic(n)}" alt="" loading="lazy">${n.file ? `<i>▶</i><small>${dur(n.file.duration)}</small>` : ''}</span><b>${esc(n.title)}</b><time>${date(n.date)}</time></a>`).join('')}</div>
   </section></div>`;
+  const v = view.querySelector('.nfe video');
+  if (v) { if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) v.remove(); else { v.addEventListener('playing', () => v.classList.add('on'), { once: true }); v.addEventListener('timeupdate', () => { if (v.currentTime > 10) v.currentTime = 0; }); v.play().catch(() => {}); } }
+  reveal();
 }
 async function pageArticle(id) {
   const [n, ppl] = await Promise.all([get('news/' + id), people().catch(() => [])]);
