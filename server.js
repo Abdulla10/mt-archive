@@ -63,6 +63,8 @@ db.settings.gtaSeeded ??= [];
 // ما نعتمد على قنوات الستريمرز بدون اسم ميستري في العنوان (طلب صاحب الموقع: حقيقي ١٠٠٪ بس)
 db.settings.gtaHandles = []; db.settings.gtaChannels = [];
 if (db.settings.kick) db.settings.kick = db.settings.kick.filter(n => n.toLowerCase() !== 'iabdullahh');
+// طلب صاحب الموقع (٢٠ ديسمبر): إضافة Fatima لقائمة ستريمرز كيك، مرة وحدة
+if (db.settings.kick && !db.state.kickAddFatima) { if (!db.settings.kick.some(n => n.toLowerCase() === 'fatima')) db.settings.kick.push('Fatima'); db.state.kickAddFatima = 1; }
 db.settings.channels = (db.settings.channels || []).filter(c => !c.gta);
 if (!db.state.forefill) db.state.backfillDone = false; // نبدأ نجمع من ٢٠١٩ للأمام
 db.likes ??= {};

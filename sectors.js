@@ -60,15 +60,19 @@ module.exports = function sectors({ db, save }) {
   try {
     const f = require('node:path').join(__dirname, 'media', 'sectors-seed.json');
     const seed = JSON.parse(require('node:fs').readFileSync(f, 'utf8'));
-    if (seed.rev && db.state.sectorSeedRev !== seed.rev) {
-      for (const s of seed.sectors) {
-        const { members, bad } = parse(s.members); if (bad.length) console.error('sector seed bad', bad);
-        const ex = db.sectors.find(x => x.name === s.name);
-        if (ex) Object.assign(ex, { desc: s.desc || '', members });
-        else db.sectors.push({ id: crypto.randomBytes(4).toString('hex'), name: s.name, desc: s.desc || '', members });
-      }
-      db.state.sectorSeedRev = seed.rev; save();
+    // كل قطاع له رقم نسخة لحاله: نحدّث بس القطاع اللي تغيّرت نسخته (ما نلمس تعديلات لوحة التحكم على الباقي)
+    const revs = db.state.sectorSeedRevs ??= {};
+    if (db.state.sectorSeedRev && !Object.keys(revs).length) for (const s of seed.sectors) if (!s.rev) revs[s.name] = db.state.sectorSeedRev;
+    let changed = false;
+    for (const s of seed.sectors) {
+      const r = s.rev || seed.rev; if (!r || revs[s.name] === r) continue;
+      const { members, bad } = parse(s.members); if (bad.length) console.error('sector seed bad', bad);
+      const ex = db.sectors.find(x => x.name === s.name);
+      if (ex) Object.assign(ex, { desc: s.desc || '', members });
+      else db.sectors.push({ id: crypto.randomBytes(4).toString('hex'), name: s.name, desc: s.desc || '', members });
+      revs[s.name] = r; changed = true;
     }
+    if (changed) save();
   } catch (e) { if (e.code !== 'ENOENT') console.error('sector seed', e.message); }
   return { list, slugs, admin };
 };
