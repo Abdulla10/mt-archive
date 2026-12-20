@@ -758,6 +758,17 @@ function sharePage(req, res, info) {
   return send(res, 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
 }
 
+// ---- عناوين Cloudflare الرسمية (cloudflare.com/ips) ----
+const CF4 = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22']
+  .map(c => { const [a, b] = c.split('/'); return [a.split('.').reduce((n, x) => n * 256 + +x, 0), 2 ** (32 - +b)]; });
+const CF6 = ['2400:cb00:', '2606:4700:', '2803:f800:', '2405:b500:', '2405:8100:', '2a06:98c', '2a06:98d', '2a06:98e', '2a06:98f', '2c0f:f248:'];
+function isCF(ip) {
+  ip = String(ip).replace(/^::ffff:/, '').toLowerCase();
+  if (ip.includes(':')) return CF6.some(p => ip.startsWith(p));
+  const n = ip.split('.').reduce((n, x) => n * 256 + +x, 0);
+  return CF4.some(([a, size]) => n >= a && n < a + size);
+}
+
 // ---- سجل الحماية: أحداث مشبوهة تطلع في لوحة التحكم ----
 db.secLog ??= [];
 const secNote = new Map(); // ما نكرر نفس التنبيه لنفس الجهاز أكثر من مرة كل ١٠ دقايق
@@ -783,7 +794,9 @@ const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
     // عنوان الزائر الحقيقي: آخر عنوان في السلسلة (يضيفه nginx نفسه، الزائر ما يقدر يزوّره)
-    const ip = (req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress || '').trim();
+    let ip = (req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress || '').trim();
+    // إذا الطلب جاي من Cloudflare، الزائر الحقيقي في CF-Connecting-IP (ما نصدقه إلا إذا الطلب فعلاً من Cloudflare)
+    if (req.headers['cf-connecting-ip'] && isCF(ip)) ip = String(req.headers['cf-connecting-ip']).trim().slice(0, 45);
     if (p.startsWith('/api/') && !p.startsWith('/api/admin/news-upload') && flooded(ip)) return send(res, 429, { error: 'طلبات كثيرة، استنى دقيقة وجرّب' });
 
     if (p === '/api/hit' && req.method === 'POST') {
