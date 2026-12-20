@@ -670,6 +670,10 @@ function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
+  // حماية إضافية: الاتصال الآمن دايماً، وما في صلاحيات كاميرا/مايك/موقع، وعزل النافذة
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), interest-cohort=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups', 'X-Permitted-Cross-Domain-Policies': 'none', 'X-DNS-Prefetch-Control': 'off',
   'Content-Security-Policy': "default-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
 };
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -754,11 +758,33 @@ function sharePage(req, res, info) {
   return send(res, 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
 }
 
+// ---- سجل الحماية: أحداث مشبوهة تطلع في لوحة التحكم ----
+db.secLog ??= [];
+const secNote = new Map(); // ما نكرر نفس التنبيه لنفس الجهاز أكثر من مرة كل ١٠ دقايق
+function secLog(type, ip, detail = '') {
+  const k = type + '|' + ip, last = secNote.get(k) || 0;
+  if (Date.now() - last < 10 * 60e3) return; secNote.set(k, Date.now());
+  db.secLog.unshift({ t: new Date().toISOString(), type, ip: String(ip).slice(0, 45), detail: String(detail).slice(0, 120) });
+  db.secLog.length = Math.min(db.secLog.length, 300); save();
+}
+// ---- حماية من الإغراق: حد لطلبات /api من نفس الجهاز ----
+const flood = new Map(), FLOOD_MAX = 600, FLOOD_WIN = 60e3, FLOOD_BLOCK = 60e3;
+setInterval(() => { const now = Date.now(); for (const [k, v] of flood) if (now - v.t > FLOOD_WIN && v.until < now) flood.delete(k); for (const [k, v] of secNote) if (now - v > 3600e3) secNote.delete(k); }, 5 * 60e3).unref();
+function flooded(ip) {
+  const now = Date.now(); let f = flood.get(ip);
+  if (!f || now - f.t > FLOOD_WIN) { f = { t: now, n: 0, until: f?.until || 0 }; flood.set(ip, f); }
+  if (f.until > now) return true;
+  if (++f.n > FLOOD_MAX) { f.until = now + FLOOD_BLOCK; secLog('flood', ip, `${f.n} طلب في دقيقة`); return true; }
+  return false;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    // عنوان الزائر الحقيقي: آخر عنوان في السلسلة (يضيفه nginx نفسه، الزائر ما يقدر يزوّره)
+    const ip = (req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress || '').trim();
+    if (p.startsWith('/api/') && !p.startsWith('/api/admin/news-upload') && flooded(ip)) return send(res, 429, { error: 'طلبات كثيرة، استنى دقيقة وجرّب' });
 
     if (p === '/api/hit' && req.method === 'POST') {
       if (req.headers['x-mt'] === '1') { try { stats.hit(req, ip, await readBody(req)); } catch {} }
@@ -903,13 +929,14 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith(ADMIN_PATH + '/assets/')) return serveFile(res, ADM, p.slice((ADMIN_PATH + '/assets/').length));
     if (p === '/api/admin/login' && req.method === 'POST') {
       const f = fails.get(ip);
-      if (f && f.until > Date.now()) return send(res, 429, { error: 'محاولات كثيرة، جرّب بعد ربع ساعة' });
+      if (f && f.until > Date.now()) { secLog('admin-locked-try', ip, 'يحاول وهو مقفول'); return send(res, 429, { error: 'محاولات كثيرة، جرّب بعد ربع ساعة' }); }
       const { password } = await readBody(req);
       if (!ADMIN_PASSWORD || !safeEq(password || '', ADMIN_PASSWORD)) {
         const n = (f?.n || 0) + 1; fails.set(ip, { n, until: n >= 5 ? Date.now() + 15 * 60e3 : 0 });
+        if (n >= 5) secLog('admin-lock', ip, 'انقفل ربع ساعة بعد ٥ محاولات غلط'); else if (n >= 2) secLog('admin-fail', ip, `كلمة سر غلط (${n})`);
         return send(res, 401, { error: 'كلمة السر غلط' });
       }
-      fails.delete(ip);
+      fails.delete(ip); secLog('admin-login', ip, 'دخول ناجح للوحة التحكم');
       const t = crypto.randomBytes(32).toString('hex'); sessions.set(t, Date.now() + 7 * 864e5);
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `mt_admin=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${secure}` });
@@ -1018,6 +1045,8 @@ const server = http.createServer(async (req, res) => {
         db.settings.supportUrl = u; save(); return send(res, 200, { ok: true, url: u });
       }
       if (route === 'stats') return send(res, 200, stats.report());
+      if (route === 'security') return send(res, 200, { log: db.secLog.slice(0, 100) });
+      if (route === 'security-clear') { db.secLog = []; save(); return send(res, 200, { ok: true }); }
       if (route === 'kclip-status') return send(res, 200, kclips.status());
       if (route === 'kclip-run' && req.method === 'POST') { kclips.tick(); return send(res, 200, { ok: true }); }
       if (route === 'kclip-remove' && req.method === 'POST') return send(res, kclips.remove(String(body.id || '')) ? 200 : 404, { ok: true });
@@ -1036,7 +1065,8 @@ const server = http.createServer(async (req, res) => {
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {
     console.error(e);
-    send(res, 500, { error: e.message || 'صار خطأ' });
+    // رسايلنا العربية تطلع للمستخدم، أما أخطاء النظام (مسارات ملفات وتفاصيل داخلية) ما تبين لأحد
+    const m = String(e.message || ''); send(res, 500, { error: /[\u0600-\u06FF]/.test(m) ? m : 'صار خطأ، جرّب مرة ثانية' });
   }
 });
 

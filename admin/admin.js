@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -508,3 +508,14 @@ $('scList').addEventListener('click', async e => {
   } catch (err) { toast(err.message); }
 });
 }
+
+// ---- سجل الحماية ----
+const SECT = { 'flood': ['🌊', 'طلبات كثيرة (محاولة إغراق)', '#f59e0b'], 'admin-fail': ['🔑', 'كلمة سر غلط للوحة', '#f59e0b'], 'admin-lock': ['🔒', 'انقفل بعد محاولات غلط', '#ef4444'], 'admin-locked-try': ['⛔', 'يحاول وهو مقفول', '#ef4444'], 'admin-login': ['✅', 'دخول ناجح للوحة', '#10b981'] };
+async function loadSec() {
+  let r; try { r = await api('security'); } catch { return; }
+  const box = document.getElementById('secLog'); if (!box) return;
+  box.innerHTML = r.log.length ? r.log.map(e => { const t = SECT[e.type] || ['•', e.type, '#999'];
+    return `<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(127,127,127,.15)"><span>${t[0]}</span><div style="flex:1"><b style="color:${t[2]}">${esc(t[1])}</b><div style="font-size:12.5px;opacity:.75">${esc(e.detail)} · <span dir="ltr">${esc(e.ip)}</span> · ${new Date(e.t).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}</div></div></div>`; }).join('')
+    : '<p class="sub">ما في شي مشبوه للحين 👍</p>';
+}
+document.getElementById('secClear')?.addEventListener('click', async () => { if (!confirm('تمسح سجل الحماية كله؟')) return; await api('security-clear', {}); loadSec(); });
