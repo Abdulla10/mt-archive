@@ -189,7 +189,8 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
         if (ls) onStream(ls.id, ls.session_title);
         if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || ''))
           items.push({ name, slug, title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null,
-            thumb: /^https:\/\/images\.kick\.com\//.test(ls.thumbnail?.url || '') ? ls.thumbnail.url : '' });
+            // صورة البث: من كيك نفسه (الرابط يتغير، فنقبل الشكلين ونرجع لرابط القناة)
+            thumb: /^https:\/\/(images|web)\.kick\.com\//.test(ls.thumbnail?.url || ls.thumbnail?.src || '') ? (ls.thumbnail.url || ls.thumbnail.src) : (c.id ? `https://web.kick.com/api/v1/channels/${+c.id}/thumbnail.jpeg?height=360` : '') });
       } catch {}
     }
     // تنبيه للي بدأ بث جديد (مو أول فحص بعد تشغيل السيرفر، ومرة وحدة كل ٣ ساعات لكل ستريمر)
