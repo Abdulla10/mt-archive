@@ -739,7 +739,6 @@ const sec = require('./sectors.js')({ db, save });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
 const soc = require('./social.js')({ db, save });
-const gz = require('./gazette.js')({ db, save, log, puzzle: pz, moments: () => hl.moments(), sectors: () => sec.list() });
 const ch = require('./channel.js')({ db, save, log, DATA_DIR, FONTS: path.join(__dirname, 'media', 'fonts'), puzzle: pz });
 // سجل البثوث: كل بث ميستري بدأ (عشان «جديد من آخر زيارة»)
 db.streamLog ??= {};
@@ -762,7 +761,7 @@ function sinceInfo(t) {
     streams: streams.slice(0, 5), streamsTotal: streams.reduce((s, x) => s + x.n, 0), streamers: streams.length };
 }
 let hlPb = {};
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); gz.sample(items); }, extra: sec.slugs, onLive: (k, main) => {
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); }, extra: sec.slugs, onLive: (k, main) => {
   // قنوات الأرشيف: تنبيه لكل الأجهزة. أعضاء القطاعات: بس للي ضغط «نبّهني لما يبث» في صفحته
   if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
   else { const m = sec.slugs().find(x => x.slug === k.slug); push.sendWhere(s => (s.live || []).includes(k.slug), { title: `🔴 ${m ? m.name : k.name} بدأ يبث الحين`, body: k.title, url: '/p/' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }); }
@@ -914,12 +913,6 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/mvid/') && (req.method === 'GET' || req.method === 'HEAD')) return hl.serveMoment(req, res, p.slice(6), SEC);
     if (p === '/api/moments' && req.method === 'GET') return send(res, 200, { items: hl.moments() }, undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/moment\/mg-[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const m = hl.moment(p.slice(12)); return m ? send(res, 200, m, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'اللحظة مو موجودة' }); }
-    // ---- جريدة البلدة ----
-    if (p === '/api/gazette' && req.method === 'GET') {
-      const d = /^\d{4}-\d{2}-\d{2}$/.test(Q.d || '') ? Q.d : '';
-      const g = gz.get(d) || (!d ? gz.draft() : null);
-      return send(res, 200, { issue: g, issues: gz.issues().slice(0, 60) }, undefined, { 'Cache-Control': 'public, max-age=120' });
-    }
     // ---- التفاعلات ----
     if (p === '/api/reacts' && req.method === 'GET') return send(res, 200, soc.counts(String(Q.k || '').split(',')), undefined, { 'Cache-Control': 'no-cache' });
     if (p === '/api/react' && req.method === 'POST') {
@@ -1176,7 +1169,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|moments|m|gazette)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|moments|m)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {
