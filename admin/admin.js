@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); trInit(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -694,5 +694,85 @@ $('dtRun').onclick = async () => { try { const r = await api('ev-run'); toast(r.
 document.addEventListener('click', async e => {
   const s = e.target.closest('[data-evs]'); if (s) { try { await api('ev-set', { id: s.dataset.evs, status: s.dataset.st }); loadEv(); } catch (err) { toast(err.message); } return; }
   const n = e.target.closest('[data-evn]'); if (n) { $('nwId').value = ''; $('nwTitle').value = ''; $('nwTitle').placeholder = 'عنوان الخبر عن: ' + n.dataset.evt; $('nwTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('nwTitle').focus(), 400); api('ev-set', { id: n.dataset.evn, status: 'approved' }).then(loadEv).catch(() => {}); }
+});
+
+// ---- حقيقة أم إشاعة + الوثائقيات ----
+let TR = null, DC = null;
+const selVals = el => [...el.selectedOptions].map(o => o.value);
+const setSel = (el, ks) => { const S = new Set(ks || []); [...el.options].forEach(o => { o.selected = S.has(o.value); }); };
+const clipText = a => (a || []).map(c => c.id.startsWith('k:') ? location.origin + '/r/' + c.id.slice(2) : 'https://youtu.be/' + c.id).join('\n');
+async function trInit() {
+  if (!AR) { try { AR = await api('ar-universe'); } catch { return; } }
+  const who = AR.items.map(u => `<option value="${esc(u.key)}">${esc(u.name)}${u.sector ? ' · ' + esc(u.sector) : ''}</option>`).join('');
+  ['fcEnts', 'dcEnts', 'chEnts'].forEach(i => { $(i).innerHTML = who; });
+  await fcLoad(); await dcLoad();
+  $('fcSt').innerHTML = opts(TR.types, 'checking'); $('dcCat').innerHTML = opts(DC.cats, 'event');
+}
+document.querySelector('.trtabs').onclick = e => {
+  const b = e.target.closest('[data-tt]'); if (!b) return;
+  document.querySelectorAll('.trtabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-tp]').forEach(x => x.hidden = x.dataset.tp !== b.dataset.tt);
+};
+async function clipCheck(ta, box) {
+  if (!$(ta).value.trim()) { $(box).innerHTML = ''; return; }
+  try { const r = await api('tr-clip', { q: $(ta).value }); $(box).innerHTML = r.items.length ? r.items.map(c => c.missing ? `<span class="bad">✗ ${esc(c.id)}: مو موجود في أرشيف الموقع (ما راح ينحفظ)</span>` : `<span>✓ ${esc(c.title)} <span class="smp">${esc(c.ch)}</span></span>`).join('') : '<span class="bad">ما لقينا روابط صحيحة</span>'; } catch (err) { toast(err.message); }
+}
+$('fcCkB').onclick = () => clipCheck('fcClips', 'fcCk'); $('chCkB').onclick = () => clipCheck('chClips', 'chCk');
+// --- الأخبار
+async function fcLoad() {
+  TR = await api('tr-claims');
+  $('trReqN').textContent = TR.reqs.length ? '· ' + TR.reqs.length : '';
+  $('trReqs').innerHTML = TR.reqs.length ? `<p class="sub" style="font-weight:700">📥 طلبات وبلاغات الزوار (${TR.reqs.length})</p>` + TR.reqs.map(q => `<div class="trreq"><b>${q.kind === 'report' ? '🚩 بلاغ معلومة غلط' : '🔎 طلب تحقق'}</b><span>${esc(q.text)}</span>${q.link ? `<a class="smp" href="${esc(q.link)}" target="_blank" rel="noopener nofollow" dir="ltr">${esc(q.link)}</a>` : ''}${q.target ? `<a class="smp" href="${esc(q.target)}" target="_blank">الصفحة: ${esc(q.target)}</a>` : ''}<span class="smp">${new Date(q.at).toLocaleString('ar-AE')}</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${q.kind === 'check' ? `<button class="btn primary sm" type="button" data-rqc="${esc(q.id)}">ابدأ التحقق منه</button>` : ''}<button class="btn outline sm" type="button" data-rqd="${esc(q.id)}" data-st="done">تمت المراجعة</button><button class="btn outline sm" type="button" data-rqd="${esc(q.id)}" data-st="dismissed">تجاهل</button></div></div>`).join('') : '';
+  $('fcList').innerHTML = TR.items.map(c => `<li><span>${c.published ? '🟢' : '⚪️'} <b>${esc(c.label)}</b> · ${esc(c.title)}<span class="smp">${c.sources.length} مصدر · ${c.clips.length} مقطع · ${new Date(c.checkedAt).toLocaleDateString('ar-AE')}</span></span><span style="display:flex;gap:4px"><button class="mini" data-fce="${esc(c.id)}">تعديل</button><button class="mini" data-fcd="${esc(c.id)}">حذف</button></span></li>`).join('') || '<li><span class="sub">ما في أخبار للحين</span></li>';
+}
+function fcFill(c = {}) {
+  $('fcId').value = c.id || ''; $('fcReq').value = c.fromReq || ''; $('fcTitle').value = c.title || ''; $('fcClaim').value = c.claim || ''; $('fcSt').value = c.status || 'checking';
+  $('fcReason').value = c.reason || ''; $('fcSrc').value = srcText(c.sources); $('fcClips').value = clipText(c.clips); setSel($('fcEnts'), c.ents); $('fcPub').checked = !!c.published; $('fcCk').innerHTML = '';
+}
+$('fcNew').onclick = () => fcFill();
+$('fcF').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('tr-claim-save', { id: $('fcId').value, fromReq: $('fcReq').value, title: $('fcTitle').value, claim: $('fcClaim').value, status: $('fcSt').value, reason: $('fcReason').value, sources: $('fcSrc').value, clips: $('fcClips').value, ents: selVals($('fcEnts')), published: $('fcPub').checked }); toast('انحفظ ✓'); fcFill(); fcLoad(); } catch (err) { toast(err.message); }
+};
+// --- الوثائقيات
+async function dcLoad(keep) {
+  DC = await api('tr-docs');
+  const cur = keep ?? $('dcWhich').value;
+  $('dcWhich').innerHTML = '<option value="">➕ وثائقي جديد</option>' + DC.items.map(d => `<option value="${esc(d.id)}">${d.published ? '🟢' : '⚪️'} ${esc(d.title)} (${d.chN} فصل)</option>`).join('');
+  $('dcWhich').value = DC.items.some(d => d.id === cur) ? cur : ''; dcShow();
+}
+function dcShow() {
+  const d = DC.items.find(x => x.id === $('dcWhich').value);
+  $('dcTitle').value = d?.title || ''; $('dcCat').value = d?.cat || 'event'; $('dcSum').value = d?.summary || ''; $('dcCover').value = d?.coverId ? clipText([{ id: d.coverId }]) : '';
+  setSel($('dcEnts'), d?.ents); $('dcPub').checked = !!d?.published; $('dcDel').hidden = !d; $('chF').hidden = !d;
+  $('dcChs').innerHTML = d ? `<p class="sub" style="font-weight:700;margin-top:14px">الفصول (بالترتيب اللي ينعرض، والفصول اللي لها تاريخ تترتب زمنياً)</p><ul class="chlist">${d.raw.map((c, i) => `<li><span>${c.gap ? '⚠️' : '✓'} ${i + 1}. <b>${esc(c.title)}</b> ${c.date ? '· ' + esc(c.date) : ''}<span class="smp">${c.sources.length} مصدر · ${c.clips.length} مقطع${c.gap ? ' · بدون مصدر' : ''}</span></span><span style="display:flex;gap:4px"><button class="mini" data-chm="${esc(c.id)}" data-dir="up">▲</button><button class="mini" data-chm="${esc(c.id)}" data-dir="down">▼</button><button class="mini" data-che="${esc(c.id)}">تعديل</button><button class="mini" data-chd="${esc(c.id)}">حذف</button></span></li>`).join('') || '<li><span class="sub">ما في فصول للحين. ضيف أول فصل من تحت</span></li>'}</ul>` : '';
+  chFill();
+}
+function chFill(c = {}) {
+  $('chId').value = c.id || ''; $('chHead').textContent = c.id ? '✏️ تعديل فصل' : '➕ فصل جديد'; $('chTitle').value = c.title || ''; $('chDate').value = c.date || ''; $('chText').value = c.text || '';
+  $('chSrc').value = srcText(c.sources); $('chClips').value = clipText((c.clips || []).map(id => ({ id }))); setSel($('chEnts'), c.ents); $('chGap').checked = !!c.gap; $('chCk').innerHTML = '';
+}
+$('dcWhich').onchange = dcShow; $('chNew').onclick = () => chFill();
+$('dcF').onsubmit = async e => {
+  e.preventDefault();
+  try { const r = await api('tr-doc-save', { id: $('dcWhich').value, title: $('dcTitle').value, cat: $('dcCat').value, summary: $('dcSum').value, cover: $('dcCover').value, ents: selVals($('dcEnts')), published: $('dcPub').checked }); toast('انحفظ ✓'); dcLoad(r.id); } catch (err) { toast(err.message); }
+};
+$('dcDel').onclick = async () => { if (!confirm('تحذف الوثائقي كامل مع فصوله؟')) return; try { await api('tr-doc-delete', { id: $('dcWhich').value }); toast('انحذف'); dcLoad(''); } catch (err) { toast(err.message); } };
+$('chF').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('tr-ch-save', { doc: $('dcWhich').value, id: $('chId').value, title: $('chTitle').value, date: $('chDate').value, text: $('chText').value, sources: $('chSrc').value, clips: $('chClips').value, ents: selVals($('chEnts')), gap: $('chGap').checked }); toast('انحفظ الفصل ✓'); dcLoad(); } catch (err) { toast(err.message); }
+};
+document.addEventListener('click', async e => {
+  const t = e.target, D = t.dataset || {};
+  try {
+    if (D.fce) { const c = TR.items.find(x => x.id === D.fce); fcFill({ ...c, clips: c.clipIds.map(id => ({ id })) }); $('fcTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if (D.fcd) { if (confirm('تحذف هالخبر؟')) { await api('tr-claim-delete', { id: D.fcd }); fcLoad(); } }
+    else if (D.rqc) { const q = TR.reqs.find(x => x.id === D.rqc); fcFill({ title: q.text.slice(0, 160), claim: q.text, sources: q.link ? [{ label: 'رابط من الزائر', url: q.link }] : [], fromReq: q.id }); $('fcTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if (D.rqd) { await api('tr-req-set', { id: D.rqd, status: D.st }); fcLoad(); }
+    else if (D.che) { const d = DC.items.find(x => x.id === $('dcWhich').value); chFill(d.raw.find(c => c.id === D.che)); $('chTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if (D.chd) { if (confirm('تحذف هالفصل؟')) { await api('tr-ch-delete', { doc: $('dcWhich').value, id: D.chd }); dcLoad(); } }
+    else if (D.chm) { await api('tr-ch-move', { doc: $('dcWhich').value, id: D.chm, dir: D.dir }); dcLoad(); }
+  } catch (err) { toast(err.message); }
 });
 }

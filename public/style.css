@@ -1397,3 +1397,37 @@ html[data-theme="police"]{--bg:#030914;--s1:#071325;--s2:#0b1c35;--s3:#112646;--
 .inm i{font-style:normal;font-size:11.5px;font-weight:800}.inm .new{color:var(--or2)}
 .ich{width:100%;height:auto;display:block;margin:6px 0 18px}.ich rect{fill:var(--or)}.ich text{fill:var(--ink);font:700 17px "Alexandria",sans-serif}.ich .xl{fill:var(--mute);font-weight:600;font-size:14px}
 .spk{width:120px;height:30px}.spk polyline{fill:none;stroke:var(--or2);stroke-width:2}
+/* ===== حقيقة أم إشاعة ===== */
+.fcl{display:grid;gap:10px}
+.fcc{display:flex;flex-direction:column;gap:5px;padding:14px;border-radius:14px;background:var(--s1);border:1px solid var(--line);border-inline-start:4px solid var(--fcC,var(--line));color:var(--ink);text-decoration:none}
+.fcc b{font-size:16px;line-height:1.55}.fcc small{font-size:13px;color:var(--mute);line-height:1.6}.fcc .fcm{font-size:11.5px;color:var(--dim)}
+.fcs{align-self:flex-start;font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--fcC) 18%,transparent);color:var(--fcC)}
+.fcs.big{font-size:15px;padding:6px 14px}
+.fc-confirmed{--fcC:#34c77b}.fc-false{--fcC:#ef5b5b}.fc-unconfirmed{--fcC:#b9b9b9}.fc-checking{--fcC:#e9b949}.fc-incomplete{--fcC:#6aa9ff}
+.fcv{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:18px;background:var(--s1);border:1px solid var(--line);border-top:4px solid var(--fcC);margin:8px 0 6px}
+.fcv h1{font-size:22px;line-height:1.5;margin:0}.fcv small{color:var(--mute)}
+.fcq{margin:0;color:var(--ink);opacity:.85;font-size:15px;line-height:1.8;border-inline-start:3px solid var(--line);padding-inline-start:10px}
+.fcr{font-size:15.5px;line-height:1.9;white-space:pre-line;margin:0 0 6px}
+.fsrc{margin:0;padding-inline-start:20px;line-height:2}.fsrc a{color:var(--or2)}
+.rqf{margin-top:22px}.rqform{display:grid;gap:10px;padding:0 14px 14px}.rqform label{display:grid;gap:6px;font-size:13.5px;color:var(--mute)}
+.rqform textarea,.rqform input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.rqok{padding:14px;color:#34c77b;font-weight:700;margin:0}
+/* ===== الوثائقيات ===== */
+.dcl{display:grid;gap:10px}@media(min-width:760px){.dcl{grid-template-columns:1fr 1fr}}
+.dcc{display:flex;gap:12px;padding:10px;border-radius:14px;background:var(--s1);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.dcv{flex:none;width:120px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--s2);display:grid;place-items:center}.dcv img{width:100%;height:100%;object-fit:cover}.dcv i{font-style:normal;font-size:30px}
+.dcb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.dcb b{font-size:15.5px;line-height:1.5}.dcb small{font-size:12.5px;color:var(--mute)}.dcb .stp{color:var(--or2);font-weight:700}.dcb .dpr{color:var(--go,#e9b949);font-weight:700}
+.dch{display:flex;flex-direction:column;gap:12px;margin:8px 0 14px}.dch img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px}
+.dch h1{font-size:23px;margin:4px 0;line-height:1.45}.dch p{margin:0 0 6px;line-height:1.85;font-size:15px}.dch small{color:var(--mute)}.dch .stp{color:var(--or2);font-weight:700}
+@media(min-width:760px){.dch{flex-direction:row;align-items:center}.dch img{width:46%}}
+.dgapn{background:rgba(233,185,73,.1);border:1px solid rgba(233,185,73,.35);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7}
+.dchs{list-style:none;margin:0;padding:0}
+.dchp{display:flex;gap:12px;scroll-margin-top:90px}
+.dchn{flex:none;display:flex;flex-direction:column;align-items:center;width:30px}
+.dchn span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--or);color:#fff;font:800 13px "Alexandria",sans-serif}
+.dchn::after{content:"";flex:1;width:2px;background:var(--line);margin:4px 0}
+.dchp:last-child .dchn::after{display:none}
+.dchb{flex:1;min-width:0;padding-bottom:22px;display:flex;flex-direction:column;gap:8px}
+.dchb time{font-size:12.5px;color:var(--or2);font-weight:700}.dchb h3{margin:0;font-size:17px;line-height:1.5}.dchb p{margin:0;line-height:1.9;font-size:15px}
+.dchp.gap .dchn span{background:var(--s2);color:var(--mute);border:1px dashed var(--mute)}
+.dgap{color:#e9b949;font-size:14px!important}

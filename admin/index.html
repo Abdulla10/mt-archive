@@ -236,6 +236,54 @@
       <div id="dtList"></div>
     </section>
 
+    <section class="panel" style="margin-bottom:18px" id="trPanel">
+      <h2>🧐 حقيقة أم إشاعة · 🎞️ الوثائقيات</h2>
+      <p class="sub">ما ينعرض للزوار إلا اللي تعلّم عليه «منشور». <b>«مؤكد» و«خاطئ» لازم لهم مصدر أو مقطع.</b> المصادر: سطر لكل مصدر — <code>العنوان | https://…</code>. المقاطع: سطر لكل رابط يوتيوب أو رابط ريل من الموقع.</p>
+      <div class="trtabs"><button type="button" class="on" data-tt="fc">حقيقة أم إشاعة <b id="trReqN"></b></button><button type="button" data-tt="dc">الوثائقيات</button></div>
+      <div data-tp="fc">
+        <div id="trReqs"></div>
+        <form id="fcF" class="stack">
+          <input type="hidden" id="fcId"><input type="hidden" id="fcReq">
+          <input id="fcTitle" maxlength="160" placeholder="الخبر باختصار (مثلاً: فلان انطرد من الشرطة)">
+          <textarea id="fcClaim" rows="2" maxlength="1500" placeholder="نص الإشاعة مثل ما انتشرت (اختياري)"></textarea>
+          <select id="fcSt"></select>
+          <textarea id="fcReason" rows="3" maxlength="1500" placeholder="سبب التصنيف: ليش مؤكد أو خاطئ أو ناقص؟"></textarea>
+          <textarea id="fcSrc" rows="2" dir="auto" placeholder="المصادر والأدلة — العنوان | https://…"></textarea>
+          <textarea id="fcClips" rows="2" dir="ltr" placeholder="روابط المقاطع، سطر لكل رابط"></textarea>
+          <div id="fcCk" class="trck"></div>
+          <label class="sub">الشخصيات (اضغط مطوّل أو اختار أكثر من وحدة)<select id="fcEnts" multiple class="trms"></select></label>
+          <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fcPub"> منشور للزوار</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm">حفظ</button><button type="button" class="btn outline sm" id="fcCkB">تأكد من المقاطع</button><button type="button" class="btn outline sm" id="fcNew">خبر جديد</button></div>
+        </form>
+        <ul class="chlist" id="fcList"></ul>
+      </div>
+      <div data-tp="dc" hidden>
+        <label class="field"><select id="dcWhich"><option value="">➕ وثائقي جديد</option></select></label>
+        <form id="dcF" class="stack">
+          <input id="dcTitle" maxlength="140" placeholder="عنوان الوثائقي">
+          <select id="dcCat"></select>
+          <textarea id="dcSum" rows="2" maxlength="800" placeholder="نبذة قصيرة عن القصة (من المصادر بس)"></textarea>
+          <input id="dcCover" dir="ltr" placeholder="رابط مقطع للغلاف (اختياري، وإلا ناخذ أول مقطع)">
+          <label class="sub">الشخصيات<select id="dcEnts" multiple class="trms"></select></label>
+          <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="dcPub"> منشور للزوار</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm">حفظ الوثائقي</button><button type="button" class="btn outline sm" id="dcDel" hidden>حذف الوثائقي</button></div>
+        </form>
+        <div id="dcChs"></div>
+        <form id="chF" class="stack" hidden>
+          <p class="sub" style="font-weight:700" id="chHead">➕ فصل جديد</p>
+          <input type="hidden" id="chId">
+          <div class="arrow"><input id="chTitle" maxlength="140" placeholder="عنوان الفصل"><input type="date" id="chDate"></div>
+          <textarea id="chText" rows="4" maxlength="3000" placeholder="وش صار في هالمرحلة؟ (حسب المقاطع والمصادر بس، بدون حوارات أو نهايات من عندك)"></textarea>
+          <textarea id="chSrc" rows="2" dir="auto" placeholder="المصادر — العنوان | https://…"></textarea>
+          <textarea id="chClips" rows="2" dir="ltr" placeholder="روابط المقاطع الأصلية، سطر لكل رابط"></textarea>
+          <div id="chCk" class="trck"></div>
+          <label class="sub">الشخصيات في هالفصل<select id="chEnts" multiple class="trms"></select></label>
+          <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chGap"> هالجزء ما له مصدر (ينعرض للزوار «بدون مصدر»)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm">حفظ الفصل</button><button type="button" class="btn outline sm" id="chCkB">تأكد من المقاطع</button><button type="button" class="btn outline sm" id="chNew">فصل جديد</button></div>
+        </form>
+      </div>
+    </section>
+
     <section class="panel" style="margin-bottom:18px" id="arPanel">
       <h2>📁 الأرشيف الموثّق</h2>
       <p class="sub">ملف كل شخصية، والترقيات والتعيينات، والعلاقات. <b>أي معلومة «مؤكدة» لازم يكون لها مصدر</b> (رابط مقطع أو بث أو خبر). اكتب كل مصدر في سطر: <span dir="ltr">العنوان | الرابط</span></p>

@@ -168,5 +168,5 @@ module.exports = function archive({ db, save, log, people, ents, rawVideos, ment
     if (route === 'ar-audit') return send(res, 200, { items: db.auditLog.slice(0, 200) });
     return false;
   }
-  return { dossier, promos, graph, detect, snapshot, admin, audit };
+  return { dossier, promos, graph, detect, snapshot, admin, audit, universe, sources };
 };

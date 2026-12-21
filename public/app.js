@@ -69,6 +69,8 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/docs', '🎞️', 'وثائقيات البلدة', 'قصص البلدة فصول من مصادرها'],
+    ['/facts', '🧐', 'حقيقة أم إشاعة؟', 'أخبار البلدة بعد التحقق منها'],
     ['/influence', '📈', 'مؤشر النفوذ', 'أكثر الشخصيات انتشاراً في المقاطع'],
     ['/promotions', '📋', 'الترقيات والتعيينات', 'تغييرات المناصب بمصادرها'],
     ['/relations', '🕸️', 'شبكة العلاقات', 'التحالفات والخلافات بين الشخصيات'],
@@ -1642,6 +1644,10 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/facts$/, 'wiki', pageFacts, 'حقيقة أم إشاعة — البلدة الغامضة'],
+  [/^\/facts\/([a-f0-9]{10})$/, 'wiki', pageFact, 'حقيقة أم إشاعة — البلدة الغامضة'],
+  [/^\/docs$/, 'wiki', pageDocs, 'وثائقيات البلدة — البلدة الغامضة'],
+  [/^\/docs\/([a-f0-9]{10})$/, 'wiki', pageDoc, 'وثائقيات البلدة — البلدة الغامضة'],
   [/^\/influence$/, 'wiki', pageInfluence, 'مؤشر النفوذ — البلدة الغامضة'],
   [/^\/influence\/([cf]\d+|p-[a-z0-9_-]{2,40})$/, 'wiki', pageInfluenceOne, 'مؤشر النفوذ — البلدة الغامضة'],
   [/^\/promotions$/, 'wiki', pagePromotions, 'الترقيات والتعيينات — البلدة الغامضة'],
@@ -2364,9 +2370,108 @@ async function pageInfluenceOne(k) {
     <h3 class="sh3">النقاط أسبوع بأسبوع <small>آخر ١٢ أسبوع</small></h3>${barChart(weeks, 'score', 'النقاط الأسبوعية')}
     <h3 class="sh3">المقاطع شهر بشهر <small>آخر ١٢ شهر</small></h3>${barChart(months, 'C', 'المقاطع الشهرية')}
     ${d.channels.length ? `<h3 class="sh3">القنوات اللي تنزّل عنه</h3><div class="chips">${d.channels.map(c => `<span class="chip">${esc(c.name)} · ${nf.format(c.n)}</span>`).join('')}</div>` : ''}
-    ${d.top.length ? `<h3 class="sh3">أكثر مقاطعه مشاهدة</h3><div class="slist">${d.top.map(v => `<a class="srow" href="/v/${esc(v.id)}" data-go><span class="sth"><img src="${esc(thumbOk(v.thumb))}" alt="" loading="lazy"></span><span class="sbd"><b>${esc(v.title)}</b><small>${esc(v.ch)} · ${nc.format(v.views)} مشاهدة · ${date(v.t)}</small></span></a>`).join('')}</div>` : ''}
+    ${d.top.length ? `<h3 class="sh3">أكثر مقاطعه مشاهدة</h3><div class="slist">${d.top.map(clipRow).join('')}</div>` : ''}
     <p class="hint" style="margin-top:14px"><a href="${esc(d.url)}" data-go>صفحته في الموقع ‹</a></p>
     <details class="fpanel"><summary>🧮 كيف ينحسب؟</summary><p class="hint" style="padding:0 14px 14px">${esc(d.formula)}</p></details></section></div>`;
+}
+
+// ---------- صف مقطع (يوتيوب يشتغل هني، ريلز كيك تفتح صفحتها) ----------
+const thOk = u => thumbOk(u) || (/^\/kclip\/[\w-]+\.jpg$/.test(u || '') ? u : '');
+function clipRow(c) {
+  const meta = `<small>${[esc(c.ch || ''), c.views ? nc.format(c.views) + ' مشاهدة' : '', c.t ? date(c.t) : ''].filter(Boolean).join(' · ')}</small>`;
+  const inner = `<span class="sth"><img src="${esc(thOk(c.thumb))}" alt="" loading="lazy"></span><span class="sbd"><b>${esc(c.title)}</b>${meta}</span>`;
+  if (c.id.startsWith('k:')) return `<a class="srow" href="${esc(c.url)}" data-go data-clip="${esc(c.id)}">${inner}</a>`;
+  store.set(c.id, { id: c.id, title: c.title, channelTitle: c.ch, thumb: c.thumb, views: c.views, publishedAt: c.t });
+  return `<button class="srow" data-play="${esc(c.id)}" data-clip="${esc(c.id)}">${inner}</button>`;
+}
+const peopleChips = L => L && L.length ? `<div class="chips">${L.map(p => `<a class="chip" href="${esc(p.url)}" data-go>${esc(p.name)}</a>`).join('')}</div>` : '';
+
+// ---------- نموذج طلب تحقق / بلاغ ----------
+function reqForm(kind, target) {
+  const t = kind === 'report';
+  return `<details class="fpanel rqf"><summary>${t ? '🚩 شفت معلومة غلط؟ بلّغنا' : '🔎 سمعت خبر وتبي نتحقق منه؟'}</summary>
+    <form class="rqform" data-kind="${kind}" data-target="${esc(target || '')}">
+      <label>${t ? 'وش الغلط؟ وش الصحيح حسب علمك؟' : 'وش الخبر؟'}<textarea name="text" rows="3" maxlength="800" required></textarea></label>
+      <label>رابط يثبت كلامك (اختياري)<input name="link" type="url" inputmode="url" placeholder="https://"></label>
+      <button class="btn primary" type="submit">أرسل للإدارة</button>
+      <p class="hint">الإدارة تراجع كل طلب بنفسها، وما ينعرض شي إلا بعد التحقق بمصدر.</p></form></details>`;
+}
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('.rqform'); if (!f) return; e.preventDefault();
+  const b = f.querySelector('button'); b.disabled = true;
+  try { await post('fact-request', { kind: f.dataset.kind, target: f.dataset.target, text: f.text.value, link: f.link.value.trim() }); f.innerHTML = '<p class="rqok">✓ وصل طلبك للإدارة. شكراً لك</p>'; }
+  catch (err) { toast(err.message || 'ما وصل، جرّب مرة ثانية'); b.disabled = false; }
+});
+
+// ---------- حقيقة أم إشاعة ----------
+const FC = { confirmed: '✅', unconfirmed: '❔', false: '❌', checking: '⏳', incomplete: '🧩' };
+async function pageFacts() {
+  const P = new URLSearchParams(location.search); let stt = P.get('status') || '';
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧐 مركز التحقق</span>${head('حقيقة أم إشاعة؟', 'أخبار وإشاعات عن أحداث وشخصيات البلدة (داخل اللعبة)، وكل خبر مع تصنيفه وسببه ومصادره')}
+    <div class="ftypes" id="fcT"></div><div id="fcL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div>${reqForm('check')}</section></div>`;
+  async function load() {
+    history.replaceState(null, '', '/facts' + (stt ? '?status=' + stt : ''));
+    let d; try { d = await get('facts' + (stt ? '?status=' + stt : '')); } catch { $('fcL').innerHTML = '<div class="empty">ما قدرنا نجيب الأخبار، جرّب مرة ثانية</div>'; return; }
+    const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
+    $('fcT').innerHTML = `<button class="${stt ? '' : 'on'}" data-s="">الكل · ${nf.format(all)}</button>` + Object.entries(d.types).map(([k, v]) => `<button class="${k === stt ? 'on' : ''}" data-s="${k}">${FC[k]} ${esc(v)} · ${nf.format(d.counts[k])}</button>`).join('');
+    $('fcL').innerHTML = d.items.length ? `<div class="fcl">${d.items.map(c => `<a class="fcc fc-${c.status}" href="/facts/${esc(c.id)}" data-go><span class="fcs">${FC[c.status]} ${esc(c.label)}</span><b>${esc(c.title)}</b><small>${esc((c.reason || '').slice(0, 140))}${(c.reason || '').length > 140 ? '…' : ''}</small><small class="fcm">آخر تحقق ${date(c.checkedAt)} · ${nf.format(c.srcN)} مصدر · ${nf.format(c.clipN)} مقطع</small></a>`).join('')}</div>`
+      : `<div class="empty">${stt ? 'ما في أخبار بهالتصنيف' : 'للحين ما في أخبار مفحوصة. إذا سمعت خبر عن البلدة وتبي نتحقق منه، أرسله من تحت'}</div>`;
+  }
+  $('fcT').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; stt = b.dataset.s; load(); };
+  load();
+}
+async function pageFact(fid) {
+  const c = await get('facts/' + fid); document.title = c.title + ' — حقيقة أم إشاعة';
+  view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="/facts" data-go>${I.back} حقيقة أم إشاعة</a>
+    <div class="fcv fc-${c.status}"><span class="fcs big">${FC[c.status]} ${esc(c.label)}</span><h1>${esc(c.title)}</h1>${c.claim ? `<p class="fcq">«${esc(c.claim)}»</p>` : ''}<small>آخر تحقق: ${date(c.checkedAt)}</small></div>
+    <h3 class="sh3">ليش صنّفناه «${esc(c.label)}»؟</h3><p class="fcr">${esc(c.reason)}</p>
+    ${c.sources.length ? `<h3 class="sh3">المصادر والأدلة</h3><ul class="fsrc">${c.sources.map(s => `<li><a href="${esc(s.url)}" ${s.url.startsWith('/') ? 'data-go' : 'target="_blank" rel="noopener nofollow"'}>${esc(s.label)}</a></li>`).join('')}</ul>` : c.clips.length ? '' : '<p class="hint">ما في مصادر مكتوبة لهالخبر لين الحين.</p>'}
+    ${c.clips.length ? `<h3 class="sh3">المقاطع المتعلقة</h3><div class="slist">${c.clips.map(clipRow).join('')}</div>` : ''}
+    ${c.people.length ? `<h3 class="sh3">الشخصيات</h3>${peopleChips(c.people)}` : ''}
+    ${c.history.length > 1 ? `<h3 class="sh3">سجل التحقق</h3><ol class="dtl">${c.history.map(h => `<li><time>${date(h.at)}</time><b>${FC[h.status]} ${esc(h.label)}</b>${h.reason ? `<p>${esc(h.reason.slice(0, 220))}</p>` : ''}</li>`).join('')}</ol>` : ''}
+    ${reqForm('report', '/facts/' + c.id)}</section></div>`;
+}
+
+// ---------- وثائقيات البلدة ----------
+const docProg = () => { try { return JSON.parse(localStorage.getItem('mt_docprog') || '{}'); } catch { return {}; } };
+function setDocProg(did, ch, title) { try { const p = docProg(); p[did] = { ch, title, at: Date.now() }; localStorage.setItem('mt_docprog', JSON.stringify(p)); } catch {} }
+const period = d => d.from ? (d.to && d.to !== d.from ? `${date(d.from)} ← ${date(d.to)}` : date(d.from)) : '';
+const docCard = (d, pr) => `<a class="dcc" href="/docs/${esc(d.id)}" data-go><span class="dcv">${d.cover ? `<img src="${esc(thOk(d.cover))}" alt="" loading="lazy">` : '<i>🎞️</i>'}</span><span class="dcb"><small class="stp">${esc(d.catLabel)}</small><b>${esc(d.title)}</b><small>${nf.format(d.chN)} فصل${period(d) ? ' · ' + period(d) : ''}${d.gapN ? ` · ${nf.format(d.gapN)} بدون مصدر` : ''}</small>${pr ? `<small class="dpr">▶ كمل من: ${esc(pr.title)}</small>` : ''}</span></a>`;
+async function pageDocs() {
+  const P = new URLSearchParams(location.search); let cat = P.get('cat') || '';
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎞️ وثائقيات البلدة</span>${head('قصص البلدة من مصادرها', 'أحداث ميستري تاون مرتبة فصول، كل فصل بتاريخه ومقاطعه الأصلية. اللي ما له مصدر مكتوب عليه بوضوح')}
+    <div class="ftypes" id="dcT"></div><div id="dcL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div></section></div>`;
+  async function load() {
+    history.replaceState(null, '', '/docs' + (cat ? '?cat=' + cat : ''));
+    let d; try { d = await get('docs' + (cat ? '?cat=' + cat : '')); } catch { $('dcL').innerHTML = '<div class="empty">ما قدرنا نجيب الوثائقيات، جرّب مرة ثانية</div>'; return; }
+    const all = Object.values(d.counts).reduce((a, b) => a + b, 0), pr = docProg();
+    $('dcT').innerHTML = all ? `<button class="${cat ? '' : 'on'}" data-c="">الكل · ${nf.format(all)}</button>` + Object.entries(d.cats).filter(([k]) => d.counts[k]).map(([k, v]) => `<button class="${k === cat ? 'on' : ''}" data-c="${k}">${esc(v)} · ${nf.format(d.counts[k])}</button>`).join('') : '';
+    const cont = d.items.filter(x => pr[x.id]).sort((a, b) => pr[b.id].at - pr[a.id].at);
+    $('dcL').innerHTML = d.items.length ? (cont.length && !cat ? `<h3 class="sh3">كمل المشاهدة</h3><div class="dcl">${cont.slice(0, 3).map(x => docCard(x, pr[x.id])).join('')}</div><h3 class="sh3">كل الوثائقيات</h3>` : '') + `<div class="dcl">${d.items.map(x => docCard(x)).join('')}</div>`
+      : '<div class="empty">للحين ما في وثائقيات منشورة. كل وثائقي ينكتب من المقاطع والمصادر الحقيقية بس، وينزل هني أول ما يجهز</div>';
+  }
+  $('dcT').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; load(); };
+  load();
+}
+async function pageDoc(did) {
+  const d = await get('docs/' + did); document.title = d.title + ' — وثائقيات البلدة';
+  const pr = docProg()[d.id];
+  view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="/docs" data-go>${I.back} الوثائقيات</a>
+    <div class="dch">${d.cover ? `<img src="${esc(thOk(d.cover))}" alt="">` : ''}<div><small class="stp">${esc(d.catLabel)}</small><h1>${esc(d.title)}</h1>${d.summary ? `<p>${esc(d.summary)}</p>` : ''}<small>${nf.format(d.chN)} فصل${period(d) ? ' · ' + period(d) : ''}</small></div></div>
+    ${pr && d.chapters.some(c => c.id === pr.ch) ? `<button class="btn primary" id="dcGo">▶ كمل من: ${esc(pr.title)}</button>` : ''}
+    ${d.gapN ? `<p class="dgapn">⚠️ ${nf.format(d.gapN)} من الفصول ما لها مصادر، ومكتوب عليها «بدون مصدر». ما كتبنا فيها أحداث ما نقدر نثبتها.</p>` : ''}
+    ${d.people.length ? `<h3 class="sh3">الشخصيات المشاركة</h3>${peopleChips(d.people)}` : ''}
+    <h3 class="sh3">الفصول</h3><ol class="dchs">${d.chapters.map((c, i) => `<li class="dchp${c.gap ? ' gap' : ''}" id="ch-${esc(c.id)}" data-ch="${esc(c.id)}" data-t="${esc(c.title)}">
+      <div class="dchn"><span>${nf.format(i + 1)}</span></div><div class="dchb"><time>${c.date ? date(c.date) : 'بدون تاريخ'}</time><h3>${esc(c.title)}</h3>
+      ${c.gap ? `<p class="dgap">⚠️ بدون مصدر: ما عندنا مقاطع أو مصادر توثّق هالجزء${c.text ? '. ملاحظة الإدارة: ' + esc(c.text) : ''}</p>` : `${c.text ? `<p>${esc(c.text)}</p>` : ''}${srcHtml(c.sources)}`}
+      ${c.people.length ? peopleChips(c.people) : ''}${c.clips.length ? `<div class="slist">${c.clips.map(clipRow).join('')}</div>` : ''}</div></li>`).join('')}</ol>
+    ${d.related.length ? `<h3 class="sh3">وثائقيات قريبة من هالموضوع</h3><div class="dcl">${d.related.map(x => docCard(x)).join('')}</div>` : ''}
+    ${reqForm('report', '/docs/' + d.id)}</section></div>`;
+  if ($('dcGo')) $('dcGo').onclick = () => document.getElementById('ch-' + pr.ch)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // آخر نقطة: آخر فصل وصلت له أو شغّلت مقطع منه
+  const mark = el => el && setDocProg(d.id, el.dataset.ch, el.dataset.t);
+  view.querySelector('.dchs').addEventListener('click', e => { if (e.target.closest('[data-clip]')) mark(e.target.closest('.dchp')); });
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) mark(x.target); }), { rootMargin: '0px 0px -60% 0px' }); view.querySelectorAll('.dchp').forEach(el => io.observe(el)); }
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
