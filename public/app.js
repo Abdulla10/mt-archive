@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/influence', '📈', 'مؤشر النفوذ', 'أكثر الشخصيات انتشاراً في المقاطع'],
     ['/promotions', '📋', 'الترقيات والتعيينات', 'تغييرات المناصب بمصادرها'],
     ['/relations', '🕸️', 'شبكة العلاقات', 'التحالفات والخلافات بين الشخصيات'],
     ['/kick', '📼', 'البثوث المحفوظة', 'بثوث كيك محفوظة في الموقع'],
@@ -1641,6 +1642,8 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/influence$/, 'wiki', pageInfluence, 'مؤشر النفوذ — البلدة الغامضة'],
+  [/^\/influence\/([cf]\d+|p-[a-z0-9_-]{2,40})$/, 'wiki', pageInfluenceOne, 'مؤشر النفوذ — البلدة الغامضة'],
   [/^\/promotions$/, 'wiki', pagePromotions, 'الترقيات والتعيينات — البلدة الغامضة'],
   [/^\/relations$/, 'wiki', pageRelations, 'شبكة العلاقات — البلدة الغامضة'],
   [/^\/theme$/, 'more', pageTheme, 'لون قطاعك — البلدة الغامضة'],
@@ -2314,6 +2317,56 @@ async function pageRelations() {
   $('rlQ').oninput = e => { st.q = e.target.value.trim(); const m = N.find(n => st.q && normAr(n.name).includes(normAr(st.q))); if (m) st.focus = m.key; draw(); };
   if (st.focus && !(st.focus in ix)) st.focus = '';
   draw();
+}
+
+// ---------- مؤشر النفوذ ----------
+const ikey = k => k.replace(/^p:/, 'p-');
+function spark(vals, w = 120, h = 30) {
+  const mx = Math.max(1, ...vals), st = w / Math.max(1, vals.length - 1);
+  return `<svg class="spk" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${vals.map((v, i) => `${(w - i * st).toFixed(1)},${(h - 2 - v / mx * (h - 4)).toFixed(1)}`).join(' ')}"/></svg>`;
+}
+async function pageInfluence() {
+  const P = new URLSearchParams(location.search); let per = ['day', 'week', 'month'].includes(P.get('p')) ? P.get('p') : 'week';
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">📈 مؤشر النفوذ</span>${head('أكثر الشخصيات انتشاراً', 'محسوب من مقاطع الأرشيف الحقيقية. يقيس الانتشار الإعلامي في المقاطع، <b>مو القوة الحقيقية داخل اللعبة</b>')}
+    <div class="ftypes" id="inP">${[['day', 'اليوم'], ['week', 'هالأسبوع'], ['month', 'هالشهر']].map(([k, v]) => `<button class="${k === per ? 'on' : ''}" data-p="${k}">${v}</button>`).join('')}</div>
+    <div id="inL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(4)}</div></div>
+    <details class="fpanel"><summary>🧮 كيف ينحسب المؤشر؟</summary><div style="padding:0 14px 14px" id="inF"></div></details></section></div>`;
+  async function load() {
+    history.replaceState(null, '', '/influence' + (per !== 'week' ? '?p=' + per : ''));
+    let d; try { d = await get('influence?period=' + per); } catch { $('inL').innerHTML = '<div class="empty">ما قدرنا نجيب المؤشر، جرّب مرة ثانية</div>'; return; }
+    const lbl = { day: 'آخر ٢٤ ساعة', week: 'آخر ٧ أيام', month: 'آخر ٣٠ يوم' }[per];
+    $('inF').innerHTML = `<p class="hint">${esc(d.formula)}</p><p class="hint">نحسب النقاط لـ${lbl}، ونقارنها بنفس المدة اللي قبلها عشان نعرف مين طلع ومين نزل. المقاطع هي اللي انكتب اسم الشخصية في عنوانها. «نسبة الذكر» = كم بالمية من كل مقاطع الفترة ذكرته.</p>${d.growth ? `<p class="hint">${esc(d.growth)}</p>` : ''}`;
+    if (!d.items.length) { $('inL').innerHTML = `<div class="empty">ما نزل أي مقطع عن الشخصيات في ${lbl}${d.totalPrev ? ` (الفترة اللي قبلها نزل ${nf.format(d.totalPrev)} مقطع)` : ''}. جرّب «هالشهر».</div>`; return; }
+    $('inL').innerHTML = `<p class="hint">${nf.format(d.total)} مقطع نزل في ${lbl}</p><ol class="inl">${d.items.map(r => {
+      const mv = r.prevRank ? r.prevRank - r.rank : null;
+      return `<li><a href="/influence/${esc(ikey(r.key))}" data-go><span class="inr">${nf.format(r.rank)}</span>
+        <span class="inb"><b>${esc(r.name)}</b><small>${nf.format(r.cur.C)} مقطع · ${nf.format(r.cur.K)} قناة · ${nc.format(r.cur.V)} مشاهدة · نسبة الذكر ${nf.format(r.share)}٪</small>
+        ${r.why.length ? `<small class="inw">${r.why.map(esc).join(' · ')}</small>` : ''}</span>
+        <span class="inm">${mv === null ? '<i class="new">جديد</i>' : mv > 0 ? `<i class="up">▲ ${nf.format(mv)}</i>` : mv < 0 ? `<i class="dn">▼ ${nf.format(-mv)}</i>` : '<i class="eq">=</i>'}<b>${nf.format(r.cur.score)}</b><small>نقطة</small></span></a></li>`; }).join('')}</ol>`;
+  }
+  $('inP').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; per = b.dataset.p; $('inP').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); load(); };
+  load();
+}
+function barChart(rows, key, label) {
+  const mx = Math.max(1, ...rows.map(r => r[key])), W = 600, H = 170, bw = W / rows.length;
+  return `<svg class="ich" viewBox="0 0 ${W} ${H + 26}" role="img" aria-label="${esc(label)}">${rows.map((r, i) => { const h = r[key] / mx * H, x = W - (i + 1) * bw; return `<rect x="${(x + 4).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw - 8).toFixed(1)}" height="${Math.max(h, r[key] ? 2 : 0).toFixed(1)}" rx="3"><title>${esc(r.lbl)}: ${r[key]}</title></rect>${r[key] ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - h - 5).toFixed(1)}" text-anchor="middle">${nf.format(Math.round(r[key]))}</text>` : ''}<text class="xl" x="${(x + bw / 2).toFixed(1)}" y="${H + 18}" text-anchor="middle">${esc(r.short)}</text>`; }).join('')}</svg>`;
+}
+async function pageInfluenceOne(k) {
+  const d = await get('influence/' + k);
+  document.title = d.name + ' — مؤشر النفوذ';
+  const mo = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'short', timeZone: 'UTC' });
+  const months = d.months.map(m => ({ ...m, lbl: m.month, short: mo.format(new Date(m.month + '-01T00:00:00Z')) }));
+  const weeks = d.weeks.map(w => ({ ...w, lbl: 'أسبوع ينتهي ' + w.end, short: w.end.slice(8) + '/' + w.end.slice(5, 7) }));
+  view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="/influence" data-go>${I.back} مؤشر النفوذ</a>
+    <span class="kicker">📈 إحصائيات تاريخية</span>${head(esc(d.name), 'الانتشار في مقاطع الأرشيف، مو القوة داخل اللعبة')}
+    <div class="sc-sum"><div><b>${nf.format(d.total)}</b><span>مقطع ذكره</span></div><div><b>${nc.format(d.views)}</b><span>مشاهدة</span></div><div><b>${d.first ? date(d.first) : '—'}</b><span>أول مقطع</span></div></div>
+    <p class="hint">${d.growth ? `نمو المشاهدات من ${date(d.growth.from)} إلى ${date(d.growth.to)}: ${d.growth.pct === null ? 'جديد' : (d.growth.pct >= 0 ? '+' : '') + nf.format(d.growth.pct) + '٪'}` : esc(d.growthNote || '')}</p>
+    <h3 class="sh3">النقاط أسبوع بأسبوع <small>آخر ١٢ أسبوع</small></h3>${barChart(weeks, 'score', 'النقاط الأسبوعية')}
+    <h3 class="sh3">المقاطع شهر بشهر <small>آخر ١٢ شهر</small></h3>${barChart(months, 'C', 'المقاطع الشهرية')}
+    ${d.channels.length ? `<h3 class="sh3">القنوات اللي تنزّل عنه</h3><div class="chips">${d.channels.map(c => `<span class="chip">${esc(c.name)} · ${nf.format(c.n)}</span>`).join('')}</div>` : ''}
+    ${d.top.length ? `<h3 class="sh3">أكثر مقاطعه مشاهدة</h3><div class="slist">${d.top.map(v => `<a class="srow" href="/v/${esc(v.id)}" data-go><span class="sth"><img src="${esc(thumbOk(v.thumb))}" alt="" loading="lazy"></span><span class="sbd"><b>${esc(v.title)}</b><small>${esc(v.ch)} · ${nc.format(v.views)} مشاهدة · ${date(v.t)}</small></span></a>`).join('')}</div>` : ''}
+    <p class="hint" style="margin-top:14px"><a href="${esc(d.url)}" data-go>صفحته في الموقع ‹</a></p>
+    <details class="fpanel"><summary>🧮 كيف ينحسب؟</summary><p class="hint" style="padding:0 14px 14px">${esc(d.formula)}</p></details></section></div>`;
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)

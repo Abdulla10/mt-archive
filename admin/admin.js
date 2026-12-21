@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -678,4 +678,21 @@ async function arRels() {
 }
 $('arRF').onsubmit = async e => { e.preventDefault(); try { await api('ar-rel-save', { id: $('arRId').value, a: $('arRA').value, b: $('arRB').value, type: $('arRType').value, status: $('arRSt').value, since: $('arRSince').value, until: $('arRUntil').value, note: $('arRNote').value, sources: $('arRSrc').value, ok: $('arROk').checked }); toast('انحفظت ✔'); $('arRF').reset(); $('arRId').value = ''; arRels(); } catch (err) { toast(err.message); } };
 async function arLog() { const r = await api('ar-audit'); $('arLog').innerHTML = r.items.map(x => `<li><span>${esc(x.action)}<span class="smp">${esc(x.detail)} · ${new Date(x.at).toLocaleString('ar-AE')}</span></span></li>`).join('') || '<li class="sub">ما في تعديلات للحين</li>'; }
+
+// ---- الأحداث المكتشفة ----
+const LV = { 'عالي': '🔴', 'متوسط': '🟠', 'منخفض': '🟡' };
+async function loadEv() {
+  let r; try { r = await api('ev-list'); } catch { return; }
+  const sug = r.items.filter(e => e.status === 'suggested'), done = r.items.filter(e => e.status !== 'suggested').slice(0, 10);
+  $('dtList').innerHTML = (sug.length ? sug.map(e => `<div class="hlc hlg"><b>${LV[e.level] || ''} أهمية ${esc(e.level)} · «${esc(e.labels.join('، '))}»</b>
+    <span class="smp">${e.n} مقطع من ${e.chans} قنوات في آخر ٤٨ ساعة (المعدّل الطبيعي ${e.base}) · بدأ ينتشر ${new Date(e.first).toLocaleString('ar-AE')} · السرعة ${e.speed} مقطع بالساعة</span>
+    <ul class="sub" style="margin:4px 0;padding-inline-start:18px;line-height:1.9">${e.clips.slice(0, 8).map(c => `<li><a href="${c.id.startsWith('k:') ? '/r/' + esc(c.id.slice(2)) : 'https://www.youtube.com/watch?v=' + esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="smp">${esc(c.ch)}</span></li>`).join('')}</ul>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" data-evn="${esc(e.id)}" data-evt="${esc(e.labels[0])}">📰 اكتب خبر عنه</button><button class="btn outline sm" data-evs="${esc(e.id)}" data-st="approved">✓ حدث صحيح</button><button class="btn outline sm" data-evs="${esc(e.id)}" data-st="dismissed">تجاهل</button></div></div>`).join('') : '<p class="sub">ما في أحداث جديدة الحين</p>')
+    + (done.length ? `<p class="sub" style="margin-top:10px">آخر اللي راجعته:</p><ul class="chlist">${done.map(e => `<li><span>${e.status === 'approved' ? '✓' : '✗'} «${esc(e.labels.join('، '))}» <span class="smp">${e.n} مقطع · ${new Date(e.found).toLocaleDateString('ar-AE')}</span></span></li>`).join('')}</ul>` : '');
+}
+$('dtRun').onclick = async () => { try { const r = await api('ev-run'); toast(r.added ? `لقينا ${r.added} حدث جديد` : 'ما في أحداث جديدة'); loadEv(); } catch (err) { toast(err.message); } };
+document.addEventListener('click', async e => {
+  const s = e.target.closest('[data-evs]'); if (s) { try { await api('ev-set', { id: s.dataset.evs, status: s.dataset.st }); loadEv(); } catch (err) { toast(err.message); } return; }
+  const n = e.target.closest('[data-evn]'); if (n) { $('nwId').value = ''; $('nwTitle').value = ''; $('nwTitle').placeholder = 'عنوان الخبر عن: ' + n.dataset.evt; $('nwTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => $('nwTitle').focus(), 400); api('ev-set', { id: n.dataset.evn, status: 'approved' }).then(loadEv).catch(() => {}); }
+});
 }

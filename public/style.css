@@ -1387,3 +1387,13 @@ html[data-theme="police"]{--bg:#030914;--s1:#071325;--s2:#0b1c35;--s3:#112646;--
 .nd.hi circle{stroke:#fff;stroke-width:4}
 .lnk{background:none;border:0;color:var(--or2);font:inherit;cursor:pointer;padding:0}
 .nd circle.hit{fill:transparent;stroke:none}
+/* ===== مؤشر النفوذ ===== */
+.inl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.inl a{display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:var(--s1);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.inl li:nth-child(-n+3) a{border-color:rgba(var(--goC),.35);background:linear-gradient(135deg,rgba(var(--goC),.08),var(--s1))}
+.inr{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--s2);font:800 15px "Alexandria",sans-serif;color:var(--or2)}
+.inb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.inb b{font-size:15.5px}.inb small{font-size:12.5px;color:var(--mute);line-height:1.6}.inb .inw{color:var(--dim);font-size:11.5px}
+.inm{flex:none;display:flex;flex-direction:column;align-items:center;min-width:56px}.inm b{font:900 18px "Alexandria",sans-serif}.inm small{font-size:11px;color:var(--mute)}
+.inm i{font-style:normal;font-size:11.5px;font-weight:800}.inm .new{color:var(--or2)}
+.ich{width:100%;height:auto;display:block;margin:6px 0 18px}.ich rect{fill:var(--or)}.ich text{fill:var(--ink);font:700 17px "Alexandria",sans-serif}.ich .xl{fill:var(--mute);font-weight:600;font-size:14px}
+.spk{width:120px;height:30px}.spk polyline{fill:none;stroke:var(--or2);stroke-width:2}
