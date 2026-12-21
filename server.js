@@ -736,7 +736,9 @@ setInterval(async () => {
 }, 60e3);
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const sec = require('./sectors.js')({ db, save });
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, extra: sec.slugs, onLive: (k, main) => {
+const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
+let hlPb = {};
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); }, extra: sec.slugs, onLive: (k, main) => {
   // قنوات الأرشيف: تنبيه لكل الأجهزة. أعضاء القطاعات: بس للي ضغط «نبّهني لما يبث» في صفحته
   if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
   else { const m = sec.slugs().find(x => x.slug === k.slug); push.sendWhere(s => (s.live || []).includes(k.slug), { title: `🔴 ${m ? m.name : k.name} بدأ يبث الحين`, body: k.title, url: '/p/' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }); }
@@ -1061,6 +1063,18 @@ const server = http.createServer(async (req, res) => {
       if (route === 'security') return send(res, 200, { log: db.secLog.slice(0, 100) });
       if (route === 'security-clear') { db.secLog = []; save(); return send(res, 200, { ok: true }); }
       if (route === 'kclip-status') return send(res, 200, kclips.status());
+      // ---- اللقطات التلقائية ----
+      if (route.startsWith('hl-file/') && (req.method === 'GET' || req.method === 'HEAD')) return hl.serve(req, res, route.slice(8), SEC);
+      if (route === 'hl-status') return send(res, 200, hl.status(db.kickLive?.items || []));
+      if (route === 'hl-toggle' && req.method === 'POST') { db.settings.hlOn = !!body.on; save(); return send(res, 200, { ok: true }); }
+      if (route === 'hl-publish' && req.method === 'POST') { const r = hl.publish(String(body.id || ''), body.title); return send(res, r.error ? (r.code || 400) : 200, r); }
+      if (route === 'hl-reject' && req.method === 'POST') { const r = hl.reject(String(body.id || '')); return send(res, r.error ? (r.code || 400) : 200, r); }
+      if (route === 'hl-record' && req.method === 'POST') {
+        const k = (db.kickLive?.items || []).find(x => x.slug === String(body.slug || ''));
+        if (!k) return send(res, 404, { error: 'هذا الستريمر مو باث الحين' });
+        const r = await hl.record(k, hlPb[k.slug], 'تسجيل يدوي من اللوحة', true);
+        return send(res, r.error ? 400 : 200, r);
+      }
       if (route === 'kclip-run' && req.method === 'POST') { kclips.tick(); return send(res, 200, { ok: true }); }
       if (route === 'kclip-remove' && req.method === 'POST') return send(res, kclips.remove(String(body.id || '')) ? 200 : 404, { ok: true });
       if (route === 'clips') return send(res, 200, clips.admin());

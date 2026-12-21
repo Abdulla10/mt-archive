@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -507,7 +507,6 @@ $('scList').addEventListener('click', async e => {
     loadSectors();
   } catch (err) { toast(err.message); }
 });
-}
 
 // ---- سجل الحماية ----
 const SECT = { 'flood': ['🌊', 'طلبات كثيرة (محاولة إغراق)', '#f59e0b'], 'admin-fail': ['🔑', 'كلمة سر غلط للوحة', '#f59e0b'], 'admin-lock': ['🔒', 'انقفل بعد محاولات غلط', '#ef4444'], 'admin-locked-try': ['⛔', 'يحاول وهو مقفول', '#ef4444'], 'admin-login': ['✅', 'دخول ناجح للوحة', '#10b981'] };
@@ -519,3 +518,38 @@ async function loadSec() {
     : '<p class="sub">ما في شي مشبوه للحين 👍</p>';
 }
 document.getElementById('secClear')?.addEventListener('click', async () => { if (!confirm('تمسح سجل الحماية كله؟')) return; await api('security-clear', {}); loadSec(); });
+
+// ---- اللقطات التلقائية ----
+const $h = id => document.getElementById(id);
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nfH = new Intl.NumberFormat('ar-u-nu-latn');
+let hlSig = '';
+async function loadHl() {
+  let h; try { h = await api('hl-status'); } catch { return; }
+  $h('hlOn').checked = h.on;
+  const pend = h.items.filter(x => x.status === 'pending').length, rec = h.items.filter(x => x.status === 'recording').length;
+  $h('hlStat').textContent = `تنتظر موافقتك: ${nfH.format(pend)}` + (rec ? ` · يسجّل الحين: ${nfH.format(rec)}` : '') + ` · انشرت في الريلز: ${nfH.format(h.published)}` + (h.lastError ? ` · آخر مشكلة: ${h.lastError}` : '');
+  $h('hlLive').innerHTML = h.live.length ? '<span class="sub" style="width:100%">سجّل لقطة الحين من بث:</span>' + h.live.map(k => `<button class="btn outline sm" data-hlrec="${escH(k.slug)}"${k.rec ? ' disabled' : ''}>✂️ ${escH(k.name)} · ${nfH.format(k.viewers)}${k.rec ? ' (يسجّل…)' : ''}</button>`).join('') : '';
+  // ما نعيد رسم القائمة إذا ما تغيّرت (عشان الفيديو اللي تشوفه ما يوقف)
+  const sig = h.items.map(x => x.id + x.status).join();
+  if (sig === hlSig) return; hlSig = sig;
+  $h('hlList').innerHTML = h.items.map(x => {
+    const t = new Date(x.at).toLocaleString('ar-AE', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    if (x.status === 'recording') return `<div class="hlc"><b>⏺️ يسجّل من بث ${escH(x.name)}…</b><span class="smp">${escH(x.why)} · ${t}</span></div>`;
+    if (x.status === 'failed') return `<div class="hlc"><b>❌ فشل التسجيل من بث ${escH(x.name)}</b><span class="smp">${escH(x.error || '')} · ${t}</span></div>`;
+    return `<div class="hlc"><video src="/api/admin/hl-file/${escH(x.id)}.mp4" poster="/api/admin/hl-file/${escH(x.id)}.jpg" controls playsinline preload="none"></video>
+      <span class="smp">بث <b>${escH(x.name)}</b> · ${escH(x.why)} · ${t}</span>
+      <input class="hlt" data-hlt="${escH(x.id)}" value="${escH(x.title)}" maxlength="150" placeholder="عنوان اللقطة">
+      <div style="display:flex;gap:8px"><button class="btn primary sm" data-hlpub="${escH(x.id)}">انشر في الريلز</button><button class="btn outline sm" data-hlrej="${escH(x.id)}">احذف</button></div></div>`;
+  }).join('') || '<p class="sub">للحين ما في لقطات. أول ما يصير شي قوي في بث، بتطلع هني.</p>';
+}
+$h('hlOn').onchange = async e => { try { await api('hl-toggle', { on: e.target.checked }); toast(e.target.checked ? 'اللقطات التلقائية شغّالة' : 'وقفت اللقطات التلقائية'); } catch (err) { toast(err.message); } };
+document.addEventListener('click', async e => {
+  const r = e.target.closest('[data-hlrec]');
+  if (r) { r.disabled = true; try { await api('hl-record', { slug: r.dataset.hlrec }); toast('بدأ التسجيل، بتجهز خلال دقيقتين'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); r.disabled = false; } return; }
+  const p = e.target.closest('[data-hlpub]');
+  if (p) { const id = p.dataset.hlpub, t = document.querySelector(`[data-hlt="${id}"]`)?.value; try { await api('hl-publish', { id, title: t }); toast('انشرت في الريلز ✔'); hlSig = ''; loadHl(); loadKc(); } catch (err) { toast(err.message); } return; }
+  const d = e.target.closest('[data-hlrej]');
+  if (d) { if (!confirm('تحذف هذي اللقطة؟')) return; try { await api('hl-reject', { id: d.dataset.hlrej }); toast('انحذفت'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); } }
+});
+}

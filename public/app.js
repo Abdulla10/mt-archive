@@ -1254,7 +1254,7 @@ async function pageReels(first = '') {
         const sl = document.createElement('section'); sl.className = 'reel';
         Object.assign(sl.dataset, { id: v.id, title: v.title, i: off++ });
         sl.innerHTML = `<div class="rv"><img src="/kclip/${esc(v.id)}.jpg" alt=""></div>
-          <div class="rinfo"><h3>${esc(v.title)}</h3><p>بث ${esc(v.name)} على كيك${v.by ? ' · كلب ' + esc(v.by) : ''} · ${ago(v.created)} · الحقوق لصاحب البث</p></div>
+          <div class="rinfo"><h3>${esc(v.title)}</h3><p>${v.auto ? '✂️ لحظة قوية · ' : ''}بث ${esc(v.name)} على كيك${v.by ? ' · كلب ' + esc(v.by) : ''} · ${ago(v.created)} · الحقوق لصاحب البث</p></div>
           <button class="rshare" data-rshare aria-label="مشاركة"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
         box.append(sl); io.observe(sl);
       }

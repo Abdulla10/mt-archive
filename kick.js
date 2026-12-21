@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => {}, onStream = () => {}, extra = () => [] }) {
+module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => {}, onStream = () => {}, onPoll = () => {}, extra = () => [] }) {
   const DIR = path.join(DATA_DIR, 'vods');
   fs.mkdirSync(DIR, { recursive: true });
   db.kickVods ??= {};
@@ -175,7 +175,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
   // مين يبث الحين من ستريمرز ميستري (للشريط العاجل)، كل ٣ دقايق
   const BAD = /ريسبكت|ريسبيكت|رسبكت|respect|\brsp\b|جناز[ةه]/i;
   async function pollLive() {
-    const items = [];
+    const items = [], pb = {};
     // قنوات الأرشيف + قنوات القطاعات (بدون تكرار)
     const main = new Set((db.settings.kick || []).map(n => n.toLowerCase()));
     const all = [...(db.settings.kick || []).map(n => ({ name: n, slug: n.toLowerCase() })), ...extra().filter(e => !main.has(e.slug))];
@@ -187,10 +187,12 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
         const pic = c.user?.profile_pic;
         if (typeof pic === 'string' && /^https:\/\/files\.kick\.com\//.test(pic)) (db.kickPics ??= {})[slug] = pic;
         if (ls) onStream(ls.id, ls.session_title);
-        if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || ''))
+        if (ls && ls.is_live !== false && MT.test(ls.session_title || '') && !BAD.test(ls.session_title || '')) {
+          if (typeof c.playback_url === 'string') pb[slug] = c.playback_url; // رابط البث (للقطات التلقائية، ما يطلع للزوار)
           items.push({ name, slug, title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null,
             // صورة البث: من كيك نفسه (الرابط يتغير، فنقبل الشكلين ونرجع لرابط القناة)
             thumb: /^https:\/\/(images|web)\.kick\.com\//.test(ls.thumbnail?.url || ls.thumbnail?.src || '') ? (ls.thumbnail.url || ls.thumbnail.src) : (c.id ? `https://web.kick.com/api/v1/channels/${+c.id}/thumbnail.jpeg?height=360` : '') });
+        }
       } catch {}
     }
     // تنبيه للي بدأ بث جديد (مو أول فحص بعد تشغيل السيرفر، ومرة وحدة كل ٣ ساعات لكل ستريمر)
@@ -202,6 +204,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
     }
     db.kickLive = { at: new Date().toISOString(), items: items.sort((a, b) => b.viewers - a.viewers) };
     save();
+    try { onPoll(items, pb); } catch (e) { log('لقطات تلقائية: ' + e.message); }
   }
   setTimeout(pollLive, 20e3);
   setInterval(pollLive, 3 * 60e3);

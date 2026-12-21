@@ -119,7 +119,7 @@ module.exports = function kickClips({ db, save, log, DATA_DIR }) {
     finally { state.running = false; state.lastRun = new Date().toISOString(); }
   }
 
-  const pub = k => ({ id: k.id, title: k.title, name: k.name, slug: k.slug, by: k.by, duration: k.duration, created: k.created, views: k.kickViews });
+  const pub = k => ({ id: k.id, title: k.title, name: k.name, slug: k.slug, by: k.by, auto: !!k.auto, duration: k.duration, created: k.created, views: k.kickViews });
   const ready = () => Object.values(db.kickClips).filter(k => k.status === 'ready' && !k.hidden).sort((a, b) => b.created.localeCompare(a.created));
   function list(offset = 0, first = '') {
     let all = ready();
