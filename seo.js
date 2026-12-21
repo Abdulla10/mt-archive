@@ -16,7 +16,6 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl }) {
     '/influence': ['مؤشر النفوذ — أكثر الشخصيات انتشاراً', 'ترتيب شخصيات ميستري تاون حسب انتشارها في المقاطع، بمعادلة واضحة من بيانات حقيقية.'],
     '/promotions': ['الترقيات والتعيينات في القطاعات', 'سجل تغييرات المناصب في قطاعات ميستري تاون، كل تغيير بتاريخه ومصدره.'],
     '/relations': ['شبكة علاقات الشخصيات', 'التحالفات والخلافات بين شخصيات ميستري تاون مع المقاطع اللي تثبتها.'],
-    '/said': ['مين قال؟ — ابحث داخل كلام البثوث', 'ابحث عن أي جملة انقالت في بثوث ميستري تاون المحفوظة وروح للحظة بالضبط.'],
     '/studio': ['استوديو التصاميم', 'صمّم بطاقات عن شخصيات وأخبار ميستري تاون للسناب والتيك توك والإكس.'],
     '/reels': ['ريلز ميستري تاون', 'لقطات قصيرة من بثوث ستريمرز ميستري تاون على كيك.'],
     '/live': ['البث المباشر', 'مين يبث الحين من ستريمرز ميستري تاون، وأرشيف البثوث المحفوظة.'],
@@ -53,7 +52,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl }) {
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
       o.ld = [crumbs([['مؤشر النفوذ', '/influence'], [h.name, p]])];
-    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|said|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
+    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
     if (!o.title) { o.title = SITE; o.desc = STATIC['/'][1]; o.generic = true; }
     return o;
   }

@@ -69,7 +69,6 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
-    ['/said', '🗣️', 'مين قال؟', 'ابحث داخل كلام البثوث وروح للحظة'],
     ['/studio', '🎨', 'استوديو التصاميم', 'صمّم بطاقة للسناب والتيك توك والإكس'],
     ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك وشاراتك'],
     ['/docs', '🎞️', 'وثائقيات البلدة', 'قصص البلدة فصول من مصادرها'],
@@ -1651,7 +1650,6 @@ const routes = [
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
   [/^\/privacy$/, 'home', pagePrivacy, 'سياسة الخصوصية — البلدة الغامضة'],
   [/^\/terms$/, 'home', pageTerms, 'شروط الاستخدام — البلدة الغامضة'],
-  [/^\/said$/, 'live', pageSaid, 'ابحث داخل كلام البثوث — البلدة الغامضة'],
   [/^\/studio$/, 'wiki', pageStudio, 'استوديو التصاميم — البلدة الغامضة'],
   [/^\/me$/, 'wiki', pageMe, 'بلدتي — البلدة الغامضة'],
   [/^\/facts$/, 'wiki', pageFacts, 'حقيقة أم إشاعة — البلدة الغامضة'],
@@ -2836,42 +2834,6 @@ async function pageStudio() {
   $('stFile').onchange = e => { const f = e.target.files[0]; if (!f) return; if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 15e6) return toast('الصورة لازم PNG أو JPEG وأقل من ١٥ ميغا'); const u = URL.createObjectURL(f); stImg(u).then(im => { st.upload = im; st.imgMode = 'up'; $('stImg').value = 'up'; draw(); }); };
   $('stCol').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; st.color = b.dataset.c; $('stCol').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
   loadType();
-}
-
-// ================= البحث داخل كلام البثوث =================
-const hms = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const vodAttrs = v => `data-vod="${esc(v.uuid)}" data-vname="${esc(v.name)}" data-vtitle="${esc(v.title)}" data-vdate="${esc(v.date)}" data-vslug="${esc(v.slug)}"`;
-async function pageSaid() {
-  const P = new URLSearchParams(location.search); let q = P.get('q') || '', vod = P.get('vod') || '';
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🗣️ مين قال؟</span>${head('ابحث داخل كلام البثوث', 'اكتب كلمة أو جملة انقالت في بث، ونوديك للحظة اللي انقالت فيها بالضبط')}
-    <form id="sdF" class="sdf"><input id="sdQ" type="search" placeholder="مثلاً: وين الفلوس" value="${esc(q)}" enterkeyhint="search" autocomplete="off"><select id="sdV"><option value="">كل البثوث</option></select><button class="btn primary">ابحث</button></form>
-    <div id="sdR"></div><h3 class="sh3">البثوث وحالة التفريغ</h3><div id="sdS"><div class="sk-w"><div class="sk-r"></div></div></div>
-    <p class="hint">النص يطلع بالتفريغ الآلي على سيرفر الموقع، فممكن يكون فيه أخطاء خصوصاً في اللهجات. شفت غلط؟ اضغط «اقترح تصحيح» جنب الجملة. البثوث ملك أصحابها.</p></section></div>`;
-  let S = null;
-  try { S = await get('stt/status'); } catch {}
-  const done = S ? S.items.filter(x => x.st === 'done' || x.segs) : [];
-  $('sdV').insertAdjacentHTML('beforeend', done.map(v => `<option value="${esc(v.uuid)}">${esc(v.name)} · ${date(v.date)}</option>`).join(''));
-  $('sdV').value = vod;
-  $('sdS').innerHTML = !S ? '<div class="empty">ما قدرنا نجيب الحالة</div>' : !S.items.length ? '<div class="empty">ما في بثوث محفوظة في الموقع للحين</div>'
-    : `${!S.ready && !done.length ? '<div class="empty">التفريغ الصوتي للحين ما بدأ، فالبحث بيشتغل أول ما تنفرّغ أول البثوث. تقدر تشوف هني أي بث انفرّغ وأي بث للحين.</div>' : ''}
-      <ul class="sdst">${S.items.map(v => `<li><span class="sdi sd-${v.st}">${v.st === 'done' ? '✅ انفرّغ' : v.st === 'working' ? `⏳ جاري ${nf.format(v.pct)}٪` : '⌛ ما انفرّغ للحين'}</span><b>${esc(v.name)}</b><small>${esc(v.title.slice(0, 70))} · ${date(v.date)}</small></li>`).join('')}</ul>`;
-  async function find() {
-    q = $('sdQ').value.trim(); vod = $('sdV').value;
-    history.replaceState(null, '', '/said' + (q ? '?q=' + encodeURIComponent(q) + (vod ? '&vod=' + vod : '') : ''));
-    if (!q) { $('sdR').innerHTML = ''; return; }
-    if (!done.length) { $('sdR').innerHTML = '<div class="empty">ما في بثوث مفرّغة للحين نبحث فيها</div>'; return; }
-    $('sdR').innerHTML = '<div class="sk-w"><div class="sk-r"></div></div>';
-    let d; try { d = await get('stt/search?q=' + encodeURIComponent(q) + (vod ? '&vod=' + vod : '')); } catch (e) { $('sdR').innerHTML = `<div class="empty">${esc(e.message || 'صار خطأ')}</div>`; return; }
-    $('sdR').innerHTML = d.items.length ? `<p class="hint">«${esc(q)}» انقالت ${nf.format(d.total)} مرة في ${nf.format(d.items.length)} بث</p>` + d.items.map(v => `<div class="sdv"><div class="sdvh"><b>${esc(v.name)}</b><small>${esc(v.title.slice(0, 80))} · ${date(v.date)} · ${nf.format(v.n)} مرة</small></div>
-      ${v.hits.map(h => `<div class="sdh"><button class="sdt" ${vodAttrs(v)} data-t="${h.s}">▶ ${hms(h.s)}</button><p>${h.prev ? `<span class="sdc">${esc(h.prev)} </span>` : ''}${hlAr(h.t, [q.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')])}${h.next ? `<span class="sdc"> ${esc(h.next)}</span>` : ''}${h.ed ? ' <small class="sded">✓ مصحّح</small>' : ''}</p><button class="sdfix" data-fix="/k/${esc(v.uuid)}?t=${Math.floor(h.s)}" data-ftxt="${esc(h.t)}">اقترح تصحيح</button></div>`).join('')}</div>`).join('')
-      : `<div class="empty">ما لقينا «${esc(q)}» في البثوث المفرّغة. جرّب كلمة ثانية أو جزء من الجملة</div>`;
-  }
-  $('sdF').onsubmit = e => { e.preventDefault(); find(); };
-  view.onclick = e => {
-    const t = e.target.closest('.sdt'); if (t) { e.preventDefault(); e.stopPropagation(); return playVod(t, +t.dataset.t); }
-    const f = e.target.closest('[data-fix]'); if (f) { sheet(`<h3>اقترح تصحيح</h3><p class="hint">النص الحالي: «${esc(f.dataset.ftxt)}»</p>${reqForm('report', f.dataset.fix).replace('<details class="fpanel rqf">', '<details class="fpanel rqf" open>')}`); }
-  };
-  if (q) find();
 }
 
 // ================= الخصوصية والشروط =================

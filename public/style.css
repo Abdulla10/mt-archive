@@ -1463,18 +1463,6 @@ button.chip{font:inherit;cursor:pointer;min-height:38px}
 .stctl select,.stctl input,.stctl textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:10px}
 .stg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stcol{display:flex;gap:10px}.stcol button{width:40px;height:40px;border-radius:50%;background:var(--c);border:3px solid transparent;cursor:pointer}.stcol button.on{border-color:#fff;box-shadow:0 0 0 2px var(--c)}
-/* ===== مين قال ===== */
-.sdf{display:grid;grid-template-columns:1fr auto;gap:8px;margin:8px 0 14px}.sdf input,.sdf select{font:inherit;font-size:16px;color:var(--ink);background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:11px}
-.sdf input{grid-column:1/-1}@media(min-width:700px){.sdf{grid-template-columns:1fr 220px auto}.sdf input{grid-column:auto}}
-.sdv{padding:12px;border-radius:14px;background:var(--s1);border:1px solid var(--line);margin-bottom:10px}
-.sdvh{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}.sdvh small{color:var(--mute);font-size:12.5px}
-.sdh{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line)}
-.sdh p{margin:0;line-height:1.85;font-size:15px}.sdc{color:var(--mute)}.sdh mark{background:rgba(var(--goC),.3);color:inherit;border-radius:3px}
-.sdt{align-self:start;font:800 13px "Alexandria",sans-serif;color:#fff;background:var(--or);border-radius:99px;padding:7px 11px;direction:ltr;cursor:pointer;min-height:36px}
-.sdfix{grid-column:2;justify-self:start;font-size:12px;color:var(--mute);background:none;text-decoration:underline;cursor:pointer;padding:2px 0}
-.sded{color:#34c77b;font-size:11.5px}
-.sdst{list-style:none;margin:0;padding:0;display:grid;gap:6px}.sdst li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:9px 12px;border-radius:12px;background:var(--s1);border:1px solid var(--line)}
-.sdst small{grid-column:2;color:var(--mute);font-size:12px}.sdi{grid-row:span 2;align-self:center;font-size:12px;font-weight:800;white-space:nowrap}.sd-done{color:#34c77b}.sd-working{color:#e9b949}.sd-pending{color:var(--mute)}
 /* ===== الخصوصية + بدون إنترنت + النسخة النصية ===== */
 .legal ul{padding-inline-start:20px;line-height:2;margin:0 0 8px}.legal p{line-height:1.9}.legal a{color:var(--or2)}
 .flinks{font-size:13px;margin:4px 0}.flinks a{color:var(--mute)}

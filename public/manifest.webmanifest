@@ -20,7 +20,6 @@
   "shortcuts": [
     { "name": "البث المباشر", "url": "/live", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
     { "name": "الريلز", "url": "/reels", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "بلدتي", "url": "/me", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "مين قال؟", "url": "/said", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+    { "name": "بلدتي", "url": "/me", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }
