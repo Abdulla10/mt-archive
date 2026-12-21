@@ -250,7 +250,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); dupLoad(); setInterval(() => { if (!document.hidden) dupLoad(); }, 20000); tmLoad(); muLoad(); orLoad(); setInterval(() => { if (!document.hidden && !$('orPanel').hidden) orTickUI(); }, 5000); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); dupLoad(); setInterval(() => { if (!document.hidden) dupLoad(); }, 20000); tmLoad(); muLoad(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -987,7 +987,7 @@ const panelTab = sec => { const t = (sec.querySelector('h2')?.textContent || '')
 function admTabsBuild() {
   const panels = [...document.querySelectorAll('#app main section.panel')];
   panels.forEach(p => { p.dataset.tab = panelTab(p); });
-  const has = k => panels.some(p => p.dataset.tab === k && !p.hidden);
+  const has = k => panels.some(p => p.dataset.tab === k && !p.hidden && !p.classList.contains('gone'));
   $('admTabs').innerHTML = ATABS.filter(([k]) => has(k) || k === 'home').map(([k, ic, t]) => `<button type="button" data-at="${k}"><span>${ic}</span>${t}<em data-atn="${k}"></em></button>`).join('');
   let cur = (location.hash.match(/^#t-(\w+)/) || [])[1] || localStorage.getItem('mt_adm_tab') || 'home';
   if (!ATABS.some(([k]) => k === cur) || (!has(cur) && cur !== 'home')) cur = 'home';
@@ -1018,8 +1018,8 @@ function admTab(k, first) {
   // البطاقات (أرقام الموقع) بس في «نظرة عامة»
   $('cards').classList.toggle('tabx', k !== 'home');
   // الصفوف اللي فيها قسمين: تنخفي إذا ما فيها شي ظاهر
-  document.querySelectorAll('#app main > .two').forEach(w => w.classList.toggle('tabx', ![...w.querySelectorAll('section.panel')].some(p => !p.hidden && !p.classList.contains('tabx'))));
-  const vis = [...document.querySelectorAll('#app main section.panel')].filter(p => !p.hidden && !p.classList.contains('tabx'));
+  document.querySelectorAll('#app main > .two').forEach(w => w.classList.toggle('tabx', ![...w.querySelectorAll('section.panel')].some(p => !p.hidden && !p.classList.contains('tabx') && !p.classList.contains('gone'))));
+  const vis = [...document.querySelectorAll('#app main section.panel')].filter(p => !p.hidden && !p.classList.contains('tabx') && !p.classList.contains('gone'));
   if (vis.length === 1) vis.forEach(p => p.classList.add('open'));
   $('admTabs').querySelector(`[data-at="${k}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (!first) scrollTo({ top: 0 });
@@ -1027,147 +1027,13 @@ function admTab(k, first) {
 $('admTabs').onclick = e => { const b = e.target.closest('[data-at]'); if (b) admTab(b.dataset.at); };
 // فهرس البحث: يفتح التبويب اللي فيه القسم وينزل له
 function admNav() {
-  const secs = [...document.querySelectorAll('#app section.panel')].filter(s => !s.hidden && s.querySelector('h2'));
+  const secs = [...document.querySelectorAll('#app section.panel')].filter(s => !s.hidden && !s.classList.contains('gone') && s.querySelector('h2'));
   secs.forEach((s, i) => { s.id ||= 'sec' + i; });
   const draw = q => { $('admNavU').innerHTML = secs.filter(s => !q || s.querySelector('h2').textContent.includes(q)).map(s => `<li><a href="#${s.id}"><small>${esc(ATABS.find(t => t[0] === s.dataset.tab)?.[2] || '')}</small> ${esc(s.querySelector('h2').textContent.trim())}</a></li>`).join('') || '<li class="sub">ما لقينا</li>'; };
   draw(''); $('admNavQ').oninput = e => draw(e.target.value.trim());
 }
 $('admNavB').onclick = () => { const l = $('admNavL'); l.hidden = !l.hidden; if (!l.hidden) { admNav(); $('admNavQ').focus(); } };
 $('admNavU').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); $('admNavL').hidden = true; const el = document.querySelector(a.getAttribute('href')); if (!el) return; admTab(el.dataset.tab); el.classList.add('open'); setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
-
-// ================= غرفة العمليات =================
-let OR = null, orTab = 'st', orCdS = 'pending', orFeedSid = '', orFeedT = 0;
-const hmA = s => { s = Math.max(0, Math.floor(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const tAE = iso => iso ? new Date(iso).toLocaleString('ar-AE', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-const confC = c => c >= 75 ? '#34c77b' : c >= 55 ? '#e9b949' : '#ef8a5b';
-const lnk = l => l ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">${l.exact ? '▶ افتح عند اللحظة' : l.live ? '🔴 البث المباشر في كيك' : 'البث في كيك'}</a>` : '';
-const copyBtn = (txt, lbl = '📋 انسخ') => `<button type="button" class="mini" data-copy="${esc(txt)}">${lbl}</button>`;
-async function orLoad() { try { OR = await api('or-status', {}); } catch { return; } orPaint(); }
-async function orTickUI() { await orLoad(); if (orTab === 'lv') orFeed(); }
-function orPaint() {
-  const d = OR, c = d.cfg, m = d.models[c.model];
-  $('orBadge').textContent = d.ready ? `🟢 شغّال · يسمع ${d.caps.length} بث` : d.engine ? '⏸️ موقف' : '⚙️ المحرك للحين ما انركّب';
-  $('orPend').textContent = d.counts.pending ? '· ' + d.counts.pending : '';
-  if (orTab !== 'st') return;
-  const warn = [];
-  if (!d.engine) warn.push('⚙️ <b>المحرك للحين ما انركّب.</b> ينركّب بروحه مع التحديث الجاي (<code>mt-update</code>)، وأول مرة ياخذ تقريباً ٥ دقايق.');
-  else if (!m.have) warn.push(d.dl ? `⬇️ ينزّل النموذج: ${Math.round(d.dl.got / 1e6)} من ${Math.round(d.dl.total / 1e6)} ميغا${d.dl.err ? ' · <b style="color:#ef5b5b">' + esc(d.dl.err) + '</b>' : ''}` : `⬇️ النموذج «${esc(m.label)}» للحين ما نزل. <button class="mini" data-orc="download">نزّله الحين (${m.mb} ميغا)</button>`);
-  const st = d.state;
-  $('orSt').innerHTML = `${warn.map(w => `<p class="sub">${w}</p>`).join('')}
-    <ul class="chlist">
-      <li><span>⚙️ <b>المعالجة</b><span class="smp">${st.busy ? (st.cur?.kind === 'live' ? 'يحوّل كلام بث مباشر' : `يحوّل بث محفوظ${st.cur?.pct != null ? ' (' + st.cur.pct + '٪)' : ''}`) : 'فاضي'} · ${st.processed} مقطع (٣٠ ثانية) انعالج من تشغيل الموقع${st.rtf != null ? ` · السرعة: ${st.rtf < 1 ? '✓ يلحق على البث' : '⚠️ أبطأ من البث'} (${st.rtf} ثانية معالجة لكل ثانية كلام)` : ''}${st.lag > 90 ? ` · ⚠️ متأخر ${Math.round(st.lag / 60)} دقيقة` : ''}</span></span></li>
-      <li><span>📼 <b>البثوث المحفوظة</b><span class="smp">${c.vodOn ? `بالدور ${d.vodQueue} بث (تنعالج لما يفضى من المباشر)` : 'موقف'}</span></span></li></ul>
-    <h3 class="lbl" style="margin-top:10px">🔴 مين يبث الحين (من ستريمرز ميستري)</h3>
-    <ul class="chlist">${d.live.map(k => `<li><span>${k.monitored ? '🎧' : k.excluded ? '🚫' : '⚪'} <b>${esc(k.name)}</b><span class="smp">${esc(k.title)} · ${k.viewers} مشاهد${k.monitored ? ' · نسمعه الحين' : k.excluded ? ' · انشال من المراقبة' : !k.playable ? ' · ما نقدر نوصل لصوته' : ' · بالدور (حد البثوث بنفس الوقت ' + c.maxLive + ')'}</span></span><span style="display:flex;gap:4px" data-lv="3"><button class="mini" data-orx="${esc(k.slug)}">${k.excluded ? 'رجّعه للمراقبة' : 'وقّف مراقبته'}</button></span></li>`).join('') || '<li><span class="sub">ما في أحد من ستريمرز ميستري يبث الحين</span></li>'}</ul>
-    ${c.exclude.length ? `<p class="sub">موقوفة مراقبتهم: ${c.exclude.map(x => `${esc(x)} <button class="mini" data-orx="${esc(x)}">رجّعه</button>`).join(' · ')}</p>` : ''}
-    <div data-lv="3"><h3 class="lbl" style="margin-top:10px">⚙️ الإعدادات</h3>
-      <div class="arrow"><label class="sub"><input type="checkbox" id="orOn" ${c.on ? 'checked' : ''}> النظام شغّال</label><label class="sub"><input type="checkbox" id="orVod" ${c.vodOn ? 'checked' : ''}> يحوّل البثوث المحفوظة بعد</label></div>
-      <div class="arrow"><label class="sub">النموذج <select id="orModel">${Object.entries(d.models).map(([k, v]) => `<option value="${k}"${k === c.model ? ' selected' : ''}>${esc(v.label)} · ${v.mb} ميغا${v.have ? ' ✓' : ''}</option>`).join('')}</select></label>
-      <label class="sub">أنوية المعالج <input type="number" id="orThr" min="1" max="${d.cpus}" value="${c.threads}" style="width:64px"> من ${d.cpus}</label><label class="sub">بثوث مباشرة بنفس الوقت <input type="number" id="orMax" min="0" max="4" value="${c.maxLive}" style="width:56px"></label></div>
-      <p class="sub">نصيحة: ابدأ ببث واحد. لو «السرعة» تحت ١ (يلحق على البث) والمعالج مو مضغوط، زِد بث ثاني.</p></div>
-    <h3 class="lbl" style="margin-top:10px">🧪 جرّب على بث واحد</h3><p class="sub">يحوّل أول ٣ دقايق من آخر بث محفوظ ويوريك النص والسرعة، عشان تتأكد إن كل شي شغّال.</p>
-    <button class="btn primary sm" type="button" data-orc="test">▶ جرّب الحين</button><div id="orTest"></div>
-    <h3 class="lbl" style="margin-top:10px">جلسات التفريغ</h3><ul class="chlist">${d.sess.map(s => `<li><span>${s.monitoring ? '🎧' : s.kind === 'vod' ? '📼' : '🔴'} <b>${esc(s.name)}</b><span class="smp">${esc((s.title || '').slice(0, 60))} · ${tAE(s.since)} · ${s.n} جملة${s.vod ? ' · مربوط بالبث المحفوظ' : ''}</span></span></li>`).join('') || '<li><span class="sub">للحين ما في</span></li>'}</ul>
-    ${d.errors.length ? `<details><summary class="sub" style="cursor:pointer">⚠️ آخر الأخطاء (${d.errors.length})</summary><ul class="chlist">${d.errors.map(e => `<li><span class="smp">${tAE(e.at)} · ${esc(e.where)}: ${esc(e.msg)}</span></li>`).join('')}</ul></details>` : ''}`;
-  orTest();
-  const sel = $('orSess'), cur = sel.value; sel.innerHTML = '<option value="">اختار بث…</option>' + d.sess.map(s => `<option value="${esc(s.id)}">${s.monitoring ? '🎧 مباشر الحين · ' : ''}${esc(s.name)} · ${tAE(s.since)} (${s.n} جملة)</option>`).join(''); sel.value = cur;
-  const ss = $('orSrS'); if (ss.options.length < 2) ss.insertAdjacentHTML('beforeend', [...new Map(d.sess.map(s => [s.slug, s.name])).entries()].map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join(''));
-  if (ME?.role !== 'owner') document.querySelectorAll('#orPanel [data-lv="3"]').forEach(e => { e.hidden = true; });
-}
-async function orTest() {
-  let r; try { r = (await api('or-test-result', {})).test; } catch { return; } if (!r || !$('orTest')) return;
-  $('orTest').innerHTML = r.error ? `<p class="sub" style="color:#ef5b5b">آخر تجربة فشلت: ${esc(r.error)}</p>` : `<p class="sub">آخر تجربة (${tAE(r.at)}): بث ${esc(r.name)} · ٣ دقايق انعالجت في ${r.secs} ثانية (${r.rtf < 1 ? '✓ أسرع من البث' : '⚠️ أبطأ من البث'}) · ${r.segs.length} جملة · النموذج ${esc(r.model)}</p><ul class="chlist">${r.segs.slice(0, 30).map(s => `<li><span><b>${hmA(s.s)}</b> ${esc(s.text)} <span class="smp">ثقة ${Math.round(s.conf * 100)}٪</span></span></li>`).join('') || '<li><span class="sub">ما طلع كلام واضح (ممكن البث فيه موسيقى أو صمت)</span></li>'}</ul>`;
-}
-async function orFeed() {
-  const sid = $('orSess').value; if (!sid) { $('orFeed').innerHTML = '<p class="sub">اختار بث من فوق</p>'; $('orPlayer').innerHTML = ''; return; }
-  if (sid !== orFeedSid) {
-    orFeedSid = sid; orFeedT = 0; $('orFeed').innerHTML = '';
-    const s = OR.sess.find(x => x.id === sid);
-    $('orPlayer').innerHTML = s?.monitoring ? `<iframe src="https://player.kick.com/${esc(s.slug)}?autoplay=false&muted=true" allow="autoplay; fullscreen" allowfullscreen title="بث ${esc(s.name)}"></iframe>` : s?.vod ? `<video id="orV" controls playsinline preload="metadata" src="/vod/${esc(s.vod)}.mp4" poster="/vod/${esc(s.vod)}.jpg"></video>` : '<p class="sub">البث خلص وللحين ما انحفظ في الموقع</p>';
-  }
-  let r; try { r = await api('or-feed', { sid, since: orFeedT }); } catch { return; }
-  if (!r.items.length && orFeedT) return;
-  orFeedT = r.items.length ? r.items[r.items.length - 1].t : orFeedT;
-  const atBottom = $('orFeed').scrollTop + $('orFeed').clientHeight >= $('orFeed').scrollHeight - 40;
-  $('orFeed').insertAdjacentHTML('beforeend', r.items.map(x => `<p data-off="${x.off}"><b>${hmA(x.off)}</b> ${esc(x.text)} <span class="smp" style="color:${confC(x.conf * 100)}">${Math.round(x.conf * 100)}٪</span></p>`).join(''));
-  if (atBottom) $('orFeed').scrollTop = $('orFeed').scrollHeight;
-}
-async function orCands() {
-  let d; try { d = await api('or-cands', { status: orCdS }); } catch { return; }
-  $('orCands').innerHTML = d.items.map(c => `<div class="trreq"><b>${esc(c.catLabel)} <span style="color:${confC(c.conf)}">· ثقة ${c.conf}٪</span>${c.corr ? ' · ✓ أكثر من بث' : ''}</b>
-    <span>«${esc(c.line)}»</span><span class="smp">السياق: ${esc(c.text.slice(0, 300))}</span>
-    <span class="smp">🎙️ بث ${esc(c.name)} · ${tAE(c.at)} · الدقيقة ${hmA(c.off)} · ${lnk(c.link)} · الكلمات: ${c.matched.map(esc).join('، ')} · وضوح الصوت ${Math.round(c.asr * 100)}٪</span>
-    <span class="smp">${c.why.map(esc).join(' · ')}</span>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${c.status !== 'approved' ? `<button class="btn primary sm" type="button" data-orcs="${esc(c.id)}" data-s="approved">✓ خبر حقيقي</button>` : ''}${c.status !== 'rejected' ? `<button class="btn outline sm" type="button" data-orcs="${esc(c.id)}" data-s="rejected">✗ مو خبر</button>` : ''}${c.link.exact ? `<span class="inline"><input data-cs="${esc(c.id)}" value="${Math.max(0, c.link.t - 10)}" style="width:70px" title="البداية بالثانية"><input data-ce="${esc(c.id)}" value="${c.link.t + 30}" style="width:70px" title="النهاية بالثانية"><button class="mini" data-orcut="${esc(c.id)}">✂️ قص لقطة</button></span>` : ''}${c.clip ? `<a class="mini" href="/c/${esc(c.clip)}" target="_blank">اللقطة</a>` : ''}</div></div>`).join('') || '<p class="sub">ما في شي هني</p>';
-}
-async function orStories() {
-  let d; try { d = await api('or-stories', { status: 'open' }); } catch { return; }
-  $('orStories').innerHTML = d.items.map(s => `<div class="trreq"><b>🧵 ${esc(s.title)} <span style="color:${confC(s.conf)}">· ${s.conf}٪</span></b><span class="smp">${tAE(s.first)} ← ${tAE(s.last)} · ${s.items.length} لحظة من ${s.slugs.length} بث${s.names.length ? ' · ' + s.names.map(esc).join('، ') : ''}</span>
-    ${s.conflicts.length ? `<span style="color:#ef8a5b">⚠️ تناقض: ${s.conflicts.map(esc).join(' · ')}</span>` : ''}${s.missing.length ? `<span class="smp">❔ ناقص: ${s.missing.map(esc).join(' · ')}</span>` : ''}
-    <details><summary class="sub" style="cursor:pointer">الخط الزمني ومقارنة التصريحات</summary><ol class="sub" style="line-height:1.9">${s.items.map(x => `<li>${tAE(x.at)} · <b>${esc(x.name)}</b>${x.status === 'rejected' ? ' (مرفوض)' : x.status === 'approved' ? ' ✓' : ''}: «${esc(x.line)}» ${lnk(x.link)}</li>`).join('')}</ol>
-      ${Object.keys(s.byStreamer).length > 1 ? `<p class="sub" style="font-weight:700">كل ستريمر وش قال:</p>${Object.entries(s.byStreamer).map(([n, L]) => `<p class="sub"><b>${esc(n)}:</b> ${L.map(x => '«' + esc(x.line) + '»').join(' · ')}</p>`).join('')}` : ''}</details>
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" type="button" data-ored="${esc(s.id)}">✍️ جهّز خبر</button><button class="btn outline sm" type="button" data-ormg="${esc(s.id)}">ادمج مع قصة ثانية</button><button class="btn outline sm" type="button" data-orsd="${esc(s.id)}">قفل القصة</button></div></div>`).join('') || '<p class="sub">ما في قصص مفتوحة</p>';
-}
-async function orEditor(id) {
-  let d; try { d = await api('or-draft', { id }); } catch (err) { return toast(err.message); }
-  const v = d.saved || d.auto;
-  $('orEd').innerHTML = `<p class="sub">المسودة مكتوبة من الكلام اللي انقال فعلاً في البثوث، مع وقته ومصدره. عدّلها كيف تبي. <b>ما تنتشر إلا لما تنسخها أنت.</b></p>
-    <label class="sub">العنوان ${copyBtn(v.title)}<input id="edT" value="${esc(v.title)}"></label>
-    <label class="sub">خبر مختصر ${copyBtn(v.short)}<textarea id="edS" rows="4">${esc(v.short)}</textarea></label>
-    <label class="sub">التغطية التفصيلية ${copyBtn(v.long)}<textarea id="edL" rows="9">${esc(v.long)}</textarea></label>
-    <label class="sub">منشور إكس (<span id="edXn">${v.x.length}</span>/280) ${copyBtn(v.x)}<textarea id="edX" rows="4" maxlength="280">${esc(v.x)}</textarea></label>
-    <p class="sub" style="font-weight:700">التصريحات المهمة</p><ul class="chlist">${d.auto.quotes.map(q => `<li><span>«${esc(q.line)}» <span class="smp">— ${esc(q.who)} · ${esc(q.when)} · الدقيقة ${esc(q.at)} · <a href="${esc(q.url)}" target="_blank">المصدر</a></span></span>${copyBtn('«' + q.line + '» — ' + q.who)}</li>`).join('')}</ul>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" type="button" id="edSave">حفظ المسودة</button><button class="btn outline sm" type="button" id="edNews">📰 انقلها لنموذج «اكتب خبر» في الموقع</button><button class="btn outline sm" type="button" id="edAuto">رجّع النص التلقائي</button></div>`;
-  $('edX').oninput = e => { $('edXn').textContent = e.target.value.length; };
-  $('edSave').onclick = async () => { try { await api('or-draft-save', { id, title: $('edT').value, short: $('edS').value, long: $('edL').value, x: $('edX').value }); toast('انحفظت المسودة ✓'); } catch (err) { toast(err.message); } };
-  $('edAuto').onclick = () => { $('edT').value = d.auto.title; $('edS').value = d.auto.short; $('edL').value = d.auto.long; $('edX').value = d.auto.x; };
-  $('edNews').onclick = () => { $('nwTitle').value = $('edT').value.slice(0, 140); $('nwBody').value = $('edS').value.slice(0, 4000); $('nwTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('انقلت. راجعها واضغط حفظ في «اكتب خبر» لو تبي تنشرها'); };
-}
-$('orTabs').onclick = e => {
-  const b = e.target.closest('[data-ort]'); if (!b) return; orTab = b.dataset.ort;
-  $('orTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('[data-orp]').forEach(x => x.hidden = x.dataset.orp !== orTab);
-  ({ st: orPaint, lv: orFeed, cd: orCands, sy: orStories, dc: orDict })[orTab]?.();
-};
-$('orSess').onchange = () => { orFeedSid = ''; orFeed(); };
-$('orFeed').onclick = e => { const p = e.target.closest('[data-off]'); const v = $('orV'); if (p && v) { v.currentTime = +p.dataset.off; v.play().catch(() => {}); } };
-$('orCdF').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; orCdS = b.dataset.s; $('orCdF').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); orCands(); };
-$('orSrF').onsubmit = async e => {
-  e.preventDefault(); let d; try { d = await api('or-search', { q: $('orQ').value, slug: $('orSrS').value, from: $('orSrA').value, to: $('orSrB').value }); } catch (err) { return toast(err.message); }
-  $('orSr').innerHTML = `<p class="sub">${d.total} نتيجة</p>` + d.items.map(s => `<div class="trreq"><b>${esc(s.name)} <span class="smp">${tAE(s.since)}${s.live ? ' · 🔴 مباشر الحين' : ''} · ${s.n} مرة</span></b>${s.hits.map(h => `<span><b>${hmA(h.off)}</b> <span class="smp">${esc(h.prev)}</span> ${esc(h.text)} <span class="smp">${esc(h.next)}</span> · ${lnk(h.link)} <span class="smp" style="color:${confC(h.conf * 100)}">${Math.round(h.conf * 100)}٪</span></span>`).join('')}</div>`).join('') || '';
-};
-let ORD = null;
-async function orDict() {
-  try { ORD = await api('or-dict', {}); } catch { return; }
-  const d = ORD.dict, ta = (k, v, n = 4) => `<label class="sub">${esc(k)}<textarea data-dk="${esc(n === 'c' ? '' : k)}" rows="4">${esc(v.join('\n'))}</textarea></label>`;
-  $('orDict').innerHTML = Object.entries(d.cats).map(([k, c]) => `<label class="sub">${esc(c.label)}<textarea data-dc="${esc(k)}" data-dl="${esc(c.label)}" rows="4">${esc(c.words.join('\n'))}</textarea></label>`).join('')
-    + [['joke', 'كلمات المزح (تنزّل الثقة)'], ['hypo', 'كلام افتراضي (تنزّل الثقة)'], ['neg', 'كلمات النفي'], ['announce', 'صيغ الإعلان (ترفع الثقة)'], ['aliases', 'أسماء مستعارة']].map(([k, l]) => `<label class="sub">${l}<textarea data-dx="${k}" rows="3">${esc((d[k] || []).join('\n'))}</textarea></label>`).join('');
-}
-$('orDictSave').onclick = async () => {
-  const lines = t => t.value.split('\n').map(x => x.trim()).filter(Boolean), cats = {};
-  document.querySelectorAll('[data-dc]').forEach(t => { cats[t.dataset.dc] = { label: t.dataset.dl, words: lines(t) }; });
-  const dict = { cats }; document.querySelectorAll('[data-dx]').forEach(t => { dict[t.dataset.dx] = lines(t); });
-  try { await api('orc-dict-save', { dict }); toast('انحفظ القاموس ✓'); } catch (err) { toast(err.message); }
-};
-$('orDictReset').onclick = async () => { if (!confirm('ترجّع القاموس الافتراضي؟')) return; try { await api('orc-dict-reset', {}); orDict(); } catch (err) { toast(err.message); } };
-document.addEventListener('change', async e => {
-  const t = e.target; const m = { orOn: () => ({ on: t.checked }), orVod: () => ({ vodOn: t.checked }), orModel: () => ({ model: t.value }), orThr: () => ({ threads: +t.value }), orMax: () => ({ maxLive: +t.value }) }[t.id];
-  if (!m) return; try { await api('orc-cfg', m()); toast('انحفظ ✓'); orLoad(); } catch (err) { toast(err.message); }
-});
-document.addEventListener('click', async e => {
-  const D = e.target.dataset || {};
-  try {
-    if (D.copy !== undefined) { await navigator.clipboard.writeText(D.copy).then(() => toast('انسخ ✓'), () => toast('ما قدرنا ننسخ')); }
-    else if (D.orc === 'download') { await api('orc-download', { model: OR.cfg.model }); toast('بدأ التنزيل'); orLoad(); }
-    else if (D.orc === 'test') { const r = await api('orc-test', {}); toast(`بدأت التجربة على بث ${r.name}… النتيجة تطلع تحت خلال دقيقة أو ثنتين`); }
-    else if (D.orx) { await api('orc-cfg', { exclude: D.orx }); orLoad(); }
-    else if (D.orcs) { await api('or-cand-set', { id: D.orcs, status: D.s }); orCands(); orLoad(); }
-    else if (D.orcut) { const r = await api('or-cut', { id: D.orcut, start: +document.querySelector(`[data-cs="${D.orcut}"]`).value, end: +document.querySelector(`[data-ce="${D.orcut}"]`).value }); toast('بدأ قص اللقطة ✓'); orCands(); }
-    else if (D.ored) { document.querySelector('#orTabs [data-ort="ed"]').click(); orEditor(D.ored); }
-    else if (D.orsd) { await api('or-story-set', { id: D.orsd, status: 'closed' }); orStories(); }
-    else if (D.ormg) { const other = prompt('اكتب أول كلمات من عنوان القصة الثانية اللي تبي تدمجها هني:'); if (!other) return; const L = (await api('or-stories', { status: 'open' })).items; const b2 = L.find(x => x.id !== D.ormg && x.title.includes(other.trim())); if (!b2) return toast('ما لقيناها'); await api('or-story-merge', { a: D.ormg, b: b2.id }); orStories(); }
-  } catch (err) { toast(err.message); }
-});
 
 // ---------- مفتاح نشر الأخبار (صاحب الموقع بس) ----------
 if ($('ingPanel')) {

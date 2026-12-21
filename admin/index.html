@@ -8,7 +8,7 @@
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link href="/fonts/fonts.css?v=2" rel="stylesheet">
 <link rel="stylesheet" href="assets/base.css">
-<link rel="stylesheet" href="assets/admin.css?v=tabs2">
+<link rel="stylesheet" href="assets/admin.css?v=clean1">
 </head>
 <body class="adm">
 
@@ -40,19 +40,6 @@
     <nav class="admtabs" id="admTabs" aria-label="أقسام اللوحة"></nav>
     <div class="admnav" id="admNav"><button type="button" class="btn outline sm" id="admNavB">🔍 ابحث عن قسم</button><div id="admNavL" hidden><input id="admNavQ" placeholder="ابحث عن قسم…"><ul id="admNavU"></ul></div></div>
     <section class="cards" id="cards"></section>
-
-    <section data-lv="2" class="panel" style="margin-bottom:18px" id="orPanel">
-      <div class="ph"><h2>🎛️ غرفة العمليات الإعلامية</h2><span class="sub" id="orBadge"></span></div>
-      <p class="sub">الموقع يسمع بثوث ستريمرز ميستري ويحوّل كلامهم لنص على سيرفرك (مجاني)، ويلقط الأخبار المحتملة ويجمعها في قصص. <b>ما ينشر شي بروحه، وكل خبر ينتظر مراجعتك.</b> دردشة الجمهور ما نقراها أبد.</p>
-      <div class="trtabs" id="orTabs"><button type="button" class="on" data-ort="st">الحالة</button><button type="button" data-ort="lv">🔴 مباشر + النص</button><button type="button" data-ort="cd">📰 أخبار محتملة <b id="orPend"></b></button><button type="button" data-ort="sy">🧵 القصص</button><button type="button" data-ort="ed">✍️ المحرر</button><button type="button" data-ort="sr">🔎 البحث</button><button type="button" data-ort="dc" data-lv="3">📖 القاموس</button></div>
-      <div data-orp="st"><div id="orSt"></div></div>
-      <div data-orp="lv" hidden><label class="field"><select id="orSess"></select></label><div class="orlive"><div id="orPlayer" class="orpl"></div><div id="orFeed" class="orfeed"></div></div></div>
-      <div data-orp="cd" hidden><div class="ftypes" id="orCdF"><button class="on" data-s="pending">تنتظر</button><button data-s="approved">معتمدة</button><button data-s="rejected">مرفوضة</button></div><div id="orCands"></div></div>
-      <div data-orp="sy" hidden><div id="orStories"></div></div>
-      <div data-orp="ed" hidden><div id="orEd"><p class="sub">افتح قصة من تبويب «القصص» واضغط «جهّز خبر».</p></div></div>
-      <div data-orp="sr" hidden><form id="orSrF" class="arrow"><input id="orQ" placeholder="كلمة أو جملة أو اسم شخصية"><select id="orSrS"><option value="">كل الستريمرز</option></select><input type="date" id="orSrA"><input type="date" id="orSrB"><button class="btn primary sm">ابحث</button></form><div id="orSr"></div></div>
-      <div data-orp="dc" hidden><p class="sub">الكلمات اللي يدوّر عليها النظام لكل نوع خبر. اكتب كل كلمة بسطر. أسماء الشخصيات والقطاعات والرتب تنجاب بروحها من الموقع، وتقدر تضيف أسماء مستعارة (سطر لكل شخصية: <code>الاسم: اسم ثاني، اسم ثالث</code>).</p><div id="orDict"></div><div class="inline"><button class="btn primary sm" type="button" id="orDictSave">حفظ القاموس</button><button class="btn outline sm" type="button" id="orDictReset">رجّع الافتراضي</button></div></div>
-    </section>
 
     <section data-lv="3" class="panel" style="margin-bottom:18px" id="opsPanel">
       <h2>🧰 تشغيل الموقع</h2>
@@ -275,19 +262,19 @@
       <ul class="chlist" id="kickVods"></ul>
     </section>
 
-    <section data-lv="1" class="panel" style="margin-bottom:18px">
+    <section data-lv="1" class="panel gone" style="margin-bottom:18px">
       <div class="ph"><h2>🛰️ أحداث مكتشفة</h2><span><button class="btn outline sm" type="button" id="dtRun">افحص الحين</button></span></div>
       <p class="sub">كل نص ساعة الموقع يراقب المقاطع: إذا موضوع ارتفعت مقاطعه فجأة ومن أكثر من قناة، يطلع هني. <b>ما ينشر شي بروحه</b>. شوف المقاطع، وإذا الحدث صحيح اكتب عنه خبر.</p>
       <div id="dtList"></div>
     </section>
 
-    <section data-lv="2" class="panel" style="margin-bottom:18px" id="muPanel">
+    <section data-lv="2" class="panel gone" style="margin-bottom:18px" id="muPanel">
       <h2>🏛️ محتوى المتحف</h2>
       <p class="sub">المعروضات تنختار بروحها من الأرشيف (الأكثر ذكراً، الأحداث المنشورة، القطاعات، اللحظات والريلز). تقدر تثبّت معروض في أول القاعة، أو تخفيه، أو تكتب له لوحة تعريف بمصادرها. كل قاعة تعرض أول ١٠.</p>
       <div id="muAdm"></div>
     </section>
 
-    <section data-lv="2" class="panel" style="margin-bottom:18px" id="tmPanel">
+    <section data-lv="2" class="panel gone" style="margin-bottom:18px" id="tmPanel">
       <h2>🏴 فصائل الجمهور</h2>
       <p class="sub">فرق زوار الموقع (ترفيه بس). تقدر تخفي فريق أو تغيّر اسمه المسيء أو تحذفه، وتطرد عضو أو توقف حسابه.</p>
       <div id="tmRep"></div><ul class="chlist" id="tmAdm"></ul>
@@ -318,7 +305,7 @@
       </div>
     </section>
 
-    <section data-lv="1" class="panel" style="margin-bottom:18px" id="trPanel">
+    <section data-lv="1" class="panel gone" style="margin-bottom:18px" id="trPanel">
       <h2>🧐 حقيقة أم إشاعة · 🎞️ الوثائقيات</h2>
       <p class="sub">ما ينعرض للزوار إلا اللي تعلّم عليه «منشور». <b>«مؤكد» و«خاطئ» لازم لهم مصدر أو مقطع.</b> المصادر: سطر لكل مصدر — <code>العنوان | https://…</code>. المقاطع: سطر لكل رابط يوتيوب أو رابط ريل من الموقع.</p>
       <div class="trtabs"><button type="button" class="on" data-tt="fc">حقيقة أم إشاعة <b id="trReqN"></b></button><button type="button" data-tt="dc">الوثائقيات</button></div>
@@ -450,7 +437,7 @@
       <ul class="chlist" id="kcList"></ul>
     </section>
 
-    <section data-lv="2" class="panel">
+    <section data-lv="2" class="panel gone">
       <h2>لقطات الجمهور ✂️</h2>
       <p class="sub">اللقطات اللي قصّها الزوار من البثوث المحفوظة. إذا شفت لقطة عنوانها مو زين احذفها.</p>
       <ul class="chlist" id="clipList"></ul>
@@ -499,12 +486,12 @@
     </div>
 
     <section data-lv="2" class="panel" style="margin-bottom:18px" id="wdPanel">
-      <h2>🌆 Mystery World (المدينة وآلة الزمن والتأثير)</h2>
-      <div class="trtabs" id="wdTabs"><button type="button" class="on" data-wt="pl">📍 الأماكن</button><button type="button" data-wt="ln">🔗 روابط الأحداث</button><button type="button" data-wt="hs">🕰️ السجل التاريخي</button><button type="button" data-wt="rv">📈 مراجعة المؤشر</button><button type="button" data-wt="pf">⚙️ الأداء</button></div>
+      <h2>🌆 Mystery World (المدينة وآلة الزمن)</h2>
+      <div class="trtabs" id="wdTabs"><button type="button" class="on" data-wt="pl">📍 الأماكن</button><button type="button" data-wt="hs">🕰️ السجل التاريخي</button><button type="button" data-wt="pf">⚙️ الأداء</button></div>
       <div id="wdBox"><p class="sub">…</p></div>
     </section>
 
-    <section data-lv="2" class="panel" id="evPanel">
+    <section data-lv="2" class="panel gone" id="evPanel">
       <div class="ph"><h2 id="evFormTitle">سوّ حدث جديد</h2><button class="btn outline sm" id="evNew" hidden>حدث جديد</button></div>
       <p class="sub">الحدث يجمع كل المقاطع اللي صوّرت نفس اللحظة من أكثر من ستريمر (حرب، مداهمة، إعدام، افتتاح موسم...). ويطلع في الصفحة الرئيسية في قسم «أحداث ميستري تاون».</p>
       <form id="evForm" class="setf">
@@ -596,6 +583,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="assets/admin.js?v=world2"></script>
+<script src="assets/admin.js?v=clean1"></script>
 </body>
 </html>

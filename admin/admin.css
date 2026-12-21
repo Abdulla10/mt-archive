@@ -150,3 +150,4 @@ textarea,select{width:100%;font:inherit;color:inherit;background:transparent;bor
 .panel.col.open>.colh::after{transform:rotate(135deg);margin-top:-2px}
 .panel.col:not(.open){padding-top:14px;padding-bottom:14px}
 .panel.col:not(.open) .colh h2,.panel.col:not(.open)>h2.colh{margin:0}
+.panel.gone{display:none!important}

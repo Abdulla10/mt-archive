@@ -773,7 +773,6 @@ const teamsM = require('./teams.js')({ db, save, buildQuiz: (sd, n) => portal.bu
 const muM = require('./museum.js')({ db, save, ar, ins, evx, hl, DATA_DIR });
 const ingM = require('./ingest.js')({ db, save, log, DATA_DIR, portal, audit: (x, y) => ar.audit(x, y) });
 const wM = require('./world.js')({ db, save, log, ar, ins, evx, portal, auth: (req, ip) => ingM.check(req, ip), actor: () => ACTOR.name });
-const orM = require('./opsroom.js')({ db, save, log, DATA_DIR, ar, sec, clips, audit: (x, y) => ar.audit(x, y) });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
 const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, onRestore: () => { RESTORING = true; }, audit: (a, d) => ar.audit(a, d), jobs: () => {
@@ -787,7 +786,6 @@ const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, onRestore: (
     { k: 'قناة البلدة على كيك', ok: !CH.lastError, err: CH.lastError || null, run: !!CH.running, note: CH.on ? 'مفعّلة' : 'موقفة' },
     { k: 'اكتشاف الأحداث', ok: true, last: db.state.lastDetect || null, note: `${(db.detected || []).filter(e => e.status === 'suggested').length} حدث ينتظر المراجعة` },
     { k: 'بصمات المقاطع (كشف المكرر)', ok: true, note: db.settings.dupOn ? `محلّل ${Object.values(db.fp || {}).filter(f => !f.err).length} · ${(db.dups?.pairs || []).filter(p => p.status === 'review').length} تنتظر مراجعة` : 'موقف' },
-    { k: 'غرفة العمليات (سماع البثوث)', ok: !(db.or?.errors || []).some(e => Date.now() - Date.parse(e.at) < 3600e3), err: (db.or?.errors || [])[0]?.msg || null, note: (() => { const x = orM.status(); return x.ready ? `يسمع ${x.caps.length} بث · متأخر ${Math.round(x.state.lag / 60)} دقيقة · ${x.counts.pending} خبر محتمل ينتظر` : (x.engine ? 'موقف أو النموذج ما نزل' : 'المحرك مو مركّب للحين'); })() },
     { k: 'النسخ الاحتياطية', ok: !!db.state.lastBackup, last: db.state.lastBackup || null, note: 'كل يوم نسخة، نحتفظ بآخر ١٤' },
   ];
 } });
@@ -818,7 +816,7 @@ function sinceInfo(t) {
     streams: streams.slice(0, 5), streamsTotal: streams.reduce((s, x) => s + x.n, 0), streamers: streams.length };
 }
 let hlPb = {};
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); try { orM.onPoll(items, pb); } catch (e) { log('غرفة العمليات: ' + e.message); } }, extra: sec.slugs, onLive: (k, main) => {
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); }, extra: sec.slugs, onLive: (k, main) => {
   // قنوات الأرشيف: تنبيه لكل الأجهزة. أعضاء القطاعات: بس للي ضغط «نبّهني لما يبث» في صفحته
   if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
   else { const m = sec.slugs().find(x => x.slug === k.slug); push.sendWhere(s => (s.live || []).includes(k.slug), { title: `🔴 ${m ? m.name : k.name} بدأ يبث الحين`, body: k.title, url: '/p/' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }); }
@@ -1272,7 +1270,6 @@ const server = http.createServer(async (req, res) => {
       { const r = dupM.admin(route, body, send, res); if (r !== false) return; }
       { const r = teamsM.admin(route, body, send, res); if (r !== false) return; }
       { const r = muM.admin(route, body, send, res); if (r !== false) return; }
-      { const r = orM.admin(route, body, send, res); if (r !== false) return; }
       { const r = ingM.admin(route, body); if (r) return send(res, r.error ? 400 : 200, r, undefined, { 'Cache-Control': 'no-store' }); }
       { const r = wM.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
@@ -1326,7 +1323,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams|observatory|teams|team|museum|now|world)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|influence|me|studio|privacy|terms|history|streams|observatory|now|world)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');

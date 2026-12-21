@@ -69,29 +69,21 @@ const SECTIONS = [
   ['news', 'الأخبار', 'وش صار في البلدة، موثّق بمصادره', '/news', [
     ['/now', '⚡', 'يحدث الآن', 'أخبار الأحداث أول بأول'],
     ['/news', '📰', 'الأخبار', 'آخر أخبار البلدة'],
-    ['/events', '🧩', 'أحداث البلدة', 'كل حدث بمراحله ومن كل الزوايا'],
-    ['/facts', '🧐', 'حقيقة أم إشاعة؟', 'أخبار البلدة بعد التحقق منها'],
-    ['/promotions', '📋', 'الترقيات والتعيينات', 'تغييرات المناصب بمصادرها'],
     ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
-    ['/docs', '🎞️', 'وثائقيات البلدة', 'قصص البلدة فصول من مصادرها'],
   ]],
   ['watch', 'شاهد', 'البث المباشر والمقاطع والبثوث المحفوظة', '/live', [
     ['/live', '🔴', 'مباشر الحين', 'منو يبث في ميستري الحين'],
     ['/multi', '🖥️', 'شاشة متعددة', 'أكثر من بث بنفس الشاشة'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
-    ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
-    ['/clips', '✂️', 'لقطات الجمهور', 'لقطات قصّها الزوار من البثوث'],
     ['/streams', '📼', 'أرشيف البثوث', 'البثوث المحفوظة بفصولها ولحظاتها'],
     ['/kick', '🟢', 'ستريمرز كيك', 'بثوث كل ستريمر ولقطاته'],
   ]],
   ['discover', 'الموسوعة', 'الشخصيات والقطاعات وتاريخ البلدة', '/wiki', [
-    ['/world', '🌆', 'Mystery World', 'المدينة وآلة الزمن وتأثير الأحداث'],
+    ['/world', '🌆', 'Mystery World', 'المدينة ثلاثية الأبعاد وآلة الزمن'],
     ['/wiki', '👤', 'الشخصيات والعصابات', 'موسوعة ميستري تاون'],
     ['/sectors', '🛡️', 'القطاعات', 'رجال كل قطاع ومين يبث منهم'],
     ['/influence', '📈', 'مؤشر النفوذ', 'أكثر الشخصيات انتشاراً'],
-    ['/relations', '🕸️', 'شبكة العلاقات', 'التحالفات والخلافات'],
     ['/dostour', '⚖️', 'دستور العدل', 'الدستور كامل، تقلّبه مثل الكتاب'],
-    ['/museum', '🏛️', 'متحف البلدة', 'متحف ثلاثي الأبعاد لتاريخ البلدة'],
     ['/observatory', '🛰️', 'المرصد الإعلامي', 'نشاط البلدة بالأرقام والرسوم'],
     ['/search', '🔍', 'البحث', 'دوّر على أي اسم أو حدث'],
   ]],
@@ -100,7 +92,6 @@ const SECTIONS = [
     ['/quiz', '🏆', 'التحدّي اليومي', '١٥ سؤال كل يوم وترتيب'],
     ['/detective', '🕵️', 'لعبة المحققين', 'حل القضايا واجمع رتب'],
     ['/blackfiles', '🗄️', 'الملفات السوداء', 'فك الشفرات وافتح الملفات'],
-    ['/teams', '🏴', 'فصائل الجمهور', 'سوّ فريق مع ربعك وتنافسوا'],
   ]],
   ['you', 'أنت', 'هويتك ومحفوظاتك وتصاميمك', '/me', [
     ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك'],
@@ -211,9 +202,8 @@ async function pageHome() {
       <div class="hm-news">${more.slice(0, 6).map((n, i) => `<a class="nc${i ? '' : ' nc-w'}" href="/news/${esc(n.id)}" data-go>
         <span class="nc-i">${nPic(n, !i) ? `<img src="${nPic(n, !i)}" alt="" loading="lazy" decoding="async">` : '<span class="ph-mark"></span>'}${n.file ? `<i class="pl">▶</i>` : ''}</span>
         <span class="nc-t"><time>${date(n.date)}</time><b>${esc(n.title)}</b></span></a>`).join('')}</div></section>` : ''}
-    <section class="hm-sec" id="hmEv" hidden></section>
     <section class="hm-sec" id="hmTr" ${d.trend?.items?.length ? '' : 'hidden'}>${d.trend?.items?.length ? `${hs('المقاطع الرائجة', 'الأكثر مشاهدة ' + esc(d.trend.label), ['/search', 'دوّر في الأرشيف'])}<div class="rail">${d.trend.items.map(v => card(v)).join('')}</div>` : ''}
-      <div class="hm-duo"><div id="momHome"></div><div id="hotHome"></div></div></section>
+      <div class="hm-duo"><div id="hotHome"></div></div></section>
     <section class="hm-sec" id="hmPpl">${hs('الشخصيات والقطاعات', 'رجال البلدة', ['/wiki', 'الموسوعة'])}
       <div class="hm-ppl"><div id="hmInf"></div>
       ${sec.sectors.length ? `<div class="hm-secs">${sec.sectors.map(s => `<a class="xsec" href="/sectors" data-go>
@@ -228,7 +218,6 @@ async function pageHome() {
           <a class="gtile big" href="/blackfiles" data-go style="--art:url(/img/games/blackfiles.jpg)"><em>سري للغاية</em><b>الملفات السوداء</b><small>فك الشفرات واكشف أسرار البلدة</small></a>
           <a class="gtile" href="/quiz" data-go style="--art:url(/img/games/quiz.jpg)"><b>التحدّي اليومي</b><small>١٥ سؤال كل يوم</small></a>
           <a class="gtile" href="/detective" data-go style="--art:url(/img/games/detective.jpg)"><b>لعبة المحققين</b><small>حل القضايا</small></a>
-          <a class="gtile plain" href="/teams" data-go><span>🏴</span><b>فصائل الجمهور</b><small>نافس مع ربعك</small></a>
         </div>
         <section class="pzh" id="pzHome"></section>
       </div>
@@ -236,16 +225,8 @@ async function pageHome() {
     </section>
   </div></div>`;
   homeLiveRun();
-  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome(); momHome();
+  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome();
   // الأقسام اللي تحت تتحمّل بعد ما تطلع الصفحة، عشان ما تأخر أول شي يشوفه الزائر
-  get('events').then(r => {
-    const box = $('hmEv'); if (!box || !r.items?.length) return;
-    box.hidden = false;
-    box.innerHTML = hs('أبرز الأحداث', 'أحداث البلدة بمراحلها', ['/events', 'كل الأحداث']) + `<div class="hm-ev">${r.items.slice(0, 3).map(e => `<a class="evc" href="/e/${esc(e.id)}" data-go>
-      <span class="evc-i">${e.thumb ? `<img src="${esc(/^\/vod\//.test(e.thumb) ? e.thumb : ytq(e.thumb, 'mq'))}" alt="" loading="lazy" decoding="async">` : '<span class="ph-mark"></span>'}</span>
-      <span class="evc-t"><time>${date(e.date)}</time><b>${esc(e.title)}</b>${e.desc ? `<small>${esc(e.desc)}</small>` : ''}
-      <span class="evc-m">${nf.format(e.n)} ${e.n === 1 ? 'مصدر' : 'مصادر'}${e.people?.length ? ' · ' + e.people.slice(0, 3).map(p => esc(p.name)).join('، ') : ''}</span></span></a>`).join('')}</div>`;
-  }).catch(() => {});
   get('influence').then(r => {
     const box = $('hmInf'); if (!box || !r.items?.length) return;
     box.innerHTML = `<div class="hm-inf"><h3>الأكثر حضوراً هالأسبوع <a href="/influence" data-go>مؤشر النفوذ ‹</a></h3><ol>${r.items.slice(0, 5).map((x, i) => `<li><a href="${esc(x.url)}" data-go>
@@ -960,7 +941,6 @@ async function pageKick() {
   for (const v of vods) (by[v.name] ||= []).push(v);
   view.innerHTML = `<div class="wrap">
     <div class="bellrow">${bellHtml()}</div>
-    ${cl.length ? `<section class="sec"><span class="kicker">✂️ لقطات</span>${head('لقطات قصّها الجمهور', 'أحلى لحظات من بثوث ميستري المحفوظة', ['/clips', 'كل اللقطات'])}<div class="row">${cl.slice(0, 10).map(clipCard).join('')}</div></section>` : ''}
     <section class="sec"><span class="kicker">أرشيف كيك</span>${head('بثوث ميستري المحفوظة من كيك', 'بثوث ستريمرز ميستري محفوظة في الموقع للأبد، حتى لو انحذفت من كيك. كل بث مع اسم صاحبه')}
       ${vods.length ? `<a class="hslink" href="/streams" data-go>🔴 أرشيف البثوث الكامل: فلاتر، فصول، وكمّل من وين وقفت ‹</a><div class="grid">${vods.slice(0, 24).map(vodCard).join('')}</div>` : '<div class="empty">الحفظ شغّال — أول ما يخلص حفظ أول بث بيطلع هني</div>'}</section>
     ${Object.keys(by).map(n => `<section class="sec">${head('بثوث ' + esc(n), nf.format(by[n].length) + ' بث محفوظ')}<div class="row">${by[n].map(vodCard).join('')}</div></section>`).join('')}
@@ -970,7 +950,7 @@ async function pageKick() {
 function playVod(b, t = 0) {
   const id = b.dataset.vod; if (!/^[0-9a-f-]{36}$/.test(id)) return;
   $('pFrame').innerHTML = `<video id="pVid" controls playsinline autoplay preload="metadata" poster="/vod/${id}.jpg" src="/vod/${id}.mp4${t > 0 ? '#t=' + Math.floor(t) : ''}" style="width:100%;height:100%;background:#000"></video>`;
-  cutVod = { uuid: id, name: b.dataset.vname }; $('pCut').hidden = false;
+  cutVod = null;
   $('pTitle').textContent = b.dataset.vtitle; setShare(b.dataset.vtitle, '/k/' + id);
   $('pMeta').textContent = `بث ${b.dataset.vname} على كيك (kick.com/${b.dataset.vslug}) · ${date(b.dataset.vdate)} · الحقوق لصاحب البث`;
   $('player').hidden = false; document.body.style.overflow = 'hidden';
@@ -1751,23 +1731,13 @@ const routes = [
   [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
   [/^\/p\/([a-z0-9_-]{2,40})$/, 'more', pagePerson],
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
-  [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
-  [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
   [/^\/history\/([cf]\d{1,5}|p-[a-z0-9_-]{2,40})$/, 'wiki', pageHistory, 'السجل التاريخي — البلدة الغامضة'],
-  [/^\/events$/, 'wiki', pageEvents, 'أحداث البلدة — البلدة الغامضة'],
-  [/^\/e\/([a-f0-9]{10})$/, 'wiki', pageEventOne, 'أحداث البلدة — البلدة الغامضة'],
   [/^\/privacy$/, 'home', pagePrivacy, 'سياسة الخصوصية — البلدة الغامضة'],
   [/^\/terms$/, 'home', pageTerms, 'شروط الاستخدام — البلدة الغامضة'],
   [/^\/studio$/, 'wiki', pageStudio, 'استوديو التصاميم — البلدة الغامضة'],
   [/^\/me$/, 'wiki', pageMe, 'بلدتي — البلدة الغامضة'],
-  [/^\/facts$/, 'wiki', pageFacts, 'حقيقة أم إشاعة — البلدة الغامضة'],
-  [/^\/facts\/([a-f0-9]{10})$/, 'wiki', pageFact, 'حقيقة أم إشاعة — البلدة الغامضة'],
-  [/^\/docs$/, 'wiki', pageDocs, 'وثائقيات البلدة — البلدة الغامضة'],
-  [/^\/docs\/([a-f0-9]{10})$/, 'wiki', pageDoc, 'وثائقيات البلدة — البلدة الغامضة'],
   [/^\/influence$/, 'wiki', pageInfluence, 'مؤشر النفوذ — البلدة الغامضة'],
   [/^\/influence\/([cf]\d+|p-[a-z0-9_-]{2,40})$/, 'wiki', pageInfluenceOne, 'مؤشر النفوذ — البلدة الغامضة'],
-  [/^\/promotions$/, 'wiki', pagePromotions, 'الترقيات والتعيينات — البلدة الغامضة'],
-  [/^\/relations$/, 'wiki', pageRelations, 'شبكة العلاقات — البلدة الغامضة'],
   [/^\/theme$/, 'more', pageTheme, 'لون قطاعك — البلدة الغامضة'],
   [/^\/id$/, 'more', pageId, 'هوية مواطن — البلدة الغامضة'],
   [/^\/match$/, 'more', pageMatch, 'وين مكانك في البلدة؟ — البلدة الغامضة'],
@@ -1783,14 +1753,8 @@ const routes = [
   [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', pageVod, 'بث محفوظ — البلدة الغامضة'],
-  [/^\/museum$/, 'wiki', pageMuseum, 'متحف البلدة — البلدة الغامضة'],
-  [/^\/teams$/, 'play', pageTeams, 'فصائل الجمهور — البلدة الغامضة'],
-  [/^\/teams\/quiz$/, 'play', pageTeamQuiz, 'مسابقة الفرق — البلدة الغامضة'],
-  [/^\/team\/([a-f0-9]{10})$/, 'play', pageTeam, 'فصائل الجمهور — البلدة الغامضة'],
   [/^\/observatory$/, 'wiki', pageObservatory, 'المرصد الإعلامي — البلدة الغامضة'],
   [/^\/streams$/, 'live', pageStreams, 'أرشيف البثوث — البلدة الغامضة'],
-  [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
-  [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
   [/^\/blackfiles$/, 'play', pageBlack, 'الملفات السوداء — البلدة الغامضة'],
   [/^\/blackfiles\/(b[a-f0-9]{8})$/, 'play', pageBlackFile, 'الملفات السوداء — البلدة الغامضة'],
   [/^\/detective$/, 'play', pageDetective, 'لعبة المحققين — البلدة الغامضة'],
@@ -2342,7 +2306,7 @@ async function dossierInto(box, key) {
     ${aliases.length ? `<div class="dblk"><h3>أسماء ثانية</h3><div class="chips">${aliases.map(a => `<span class="chip">${esc(a.text)} ${okBadge(a.status === 'confirmed')}</span>`).join('')}</div></div>` : ''}
     ${d.career.length ? `<div class="dblk"><h3>التسلسل الوظيفي</h3><ol class="dtl">${d.career.map(c => `<li><time>${c.date ? date(c.date) : 'بدون تاريخ'}</time><b>${esc(c.typeName)}${c.toRank ? ': ' + esc(c.toRank) : ''}</b><span>${c.fromRank ? `من ${esc(c.fromRank)}` : ''}${c.fromSector ? ` (${esc(c.fromSector)})` : ''}${c.sector ? ` · ${esc(c.sector)}` : ''}</span>${srcHtml(c.sources)}</li>`).join('')}</ol></div>` : ''}
     ${facts.length ? `<div class="dblk"><h3>تاريخه في البلدة والأحداث</h3><ol class="dtl">${facts.map(f => `<li class="${f.status === 'confirmed' ? '' : 'unc'}"><time>${f.date ? date(f.date) : ''} <small>${esc(d.types[f.type] || '')}</small></time><p>${esc(f.text)} ${okBadge(f.status === 'confirmed')}</p>${srcHtml(f.sources)}</li>`).join('')}</ol></div>` : ''}
-    ${d.rels.length ? `<div class="dblk"><h3>علاقاته <a href="/relations?focus=${encodeURIComponent(key)}" data-go>شوفها في الشبكة ‹</a></h3><ul class="drel">${d.rels.map(r => `<li><span class="rt rt-${r.type}">${esc(r.typeName)}</span><a href="${esc(r.otherUrl)}" data-go>${esc(r.other)}</a><small>${r.status === 'past' ? 'علاقة سابقة' : 'علاقة حالية'}${r.since ? ` · من ${date(r.since)}` : ''}${r.until ? ` لين ${date(r.until)}` : ''}</small>${okBadge(r.ok)}${r.note ? `<p>${esc(r.note)}</p>` : ''}${srcHtml(r.sources)}</li>`).join('')}</ul></div>` : ''}
+    ${d.rels.length ? `<div class="dblk"><h3>علاقاته</h3><ul class="drel">${d.rels.map(r => `<li><span class="rt rt-${r.type}">${esc(r.typeName)}</span><a href="${esc(r.otherUrl)}" data-go>${esc(r.other)}</a><small>${r.status === 'past' ? 'علاقة سابقة' : 'علاقة حالية'}${r.since ? ` · من ${date(r.since)}` : ''}${r.until ? ` لين ${date(r.until)}` : ''}</small>${okBadge(r.ok)}${r.note ? `<p>${esc(r.note)}</p>` : ''}${srcHtml(r.sources)}</li>`).join('')}</ul></div>` : ''}
   </section>`;
 }
 
@@ -2695,7 +2659,9 @@ async function pageMe() {
   // الحساب (للفصائل الجماعية)
   const paintAcc = async () => {
     const u = await meU(true);
-    $('macc').innerHTML = `<h3 class="sh3">👤 حسابك</h3>` + (u ? `<p class="hint">داخل باسم <b>${esc(u.name)}</b>${u.team ? ` · <a href="/team/${esc(u.team)}" data-go>فريقك</a>` : ' · <a href="/teams" data-go>ادخل فريق</a>'}</p><div class="mbtns"><button class="btn ghost" id="mOut">خروج</button><button class="btn ghost danger" id="mDelAcc">🗑️ احذف حسابي</button></div>`
+    // الحسابات كانت للفصائل (انحذفت): يطلع الصندوق بس لمن عنده حساب، عشان يقدر يطلع أو يحذفه
+    $('macc').hidden = !u; if (!u) return;
+    $('macc').innerHTML = `<h3 class="sh3">👤 حسابك</h3>` + (u ? `<p class="hint">داخل باسم <b>${esc(u.name)}</b></p><div class="mbtns"><button class="btn ghost" id="mOut">خروج</button><button class="btn ghost danger" id="mDelAcc">🗑️ احذف حسابي</button></div>`
       : `<p class="hint">الحساب للفصائل الجماعية بس (اسم وكلمة سر، بدون إيميل). باقي «بلدتي» يشتغل بدون حساب.</p><button class="btn ghost" id="mIn">دخول / حساب جديد</button>`);
     if ($('mIn')) $('mIn').onclick = () => authBox(paintAcc);
     if ($('mOut')) $('mOut').onclick = async () => { await post('u/logout', {}).catch(() => {}); ME_U = null; paintAcc(); };
@@ -3050,7 +3016,7 @@ async function pageHistory(k) {
     <div id="hsT" class="mblk"><h3 class="sh3">🕰️ الخط الزمني</h3><input id="hsQ0" class="hsq" type="search" placeholder="ابحث في تاريخه (منصب، حدث، اسم…)"><ol class="dtl hst" id="hsTl"></ol></div>
     ${d.positions.length || d.current ? `<div id="hsP" class="mblk"><h3 class="sh3">📋 المناصب</h3>${d.current ? `<div class="dcur"><small>المنصب الحالي</small><b>${esc(d.current.rank)}</b><span>${esc(d.current.sector)}</span><em>المصدر: ${esc(d.current.src)}</em></div>` : ''}<ol class="dtl">${d.positions.map(x => `<li><time>${span(x.date, x.end)}</time><b>${esc(x.title)}${x.sector ? ' · ' + esc(x.sector) : ''}${okTag(x.ok)}</b>${x.end ? '<span class="hint">منصب سابق</span>' : ''}${srcHtml(x.sources)}</li>`).join('')}</ol></div>` : ''}
     ${d.affil.length ? `<div id="hsA" class="mblk"><h3 class="sh3">🏴 الانتماءات</h3><ol class="dtl">${d.affil.map(x => `<li><time>${span(x.date, x.end)}</time><b>${esc(x.title)}${okTag(x.ok)}</b><span class="hint">${x.end ? 'سابق' : 'حالي حسب آخر مصدر'}</span>${srcHtml(x.sources)}</li>`).join('')}</ol></div>` : ''}
-    ${d.rels.length ? `<div id="hsR" class="mblk"><h3 class="sh3">🕸️ العلاقات <a class="more" href="/relations?focus=${encodeURIComponent(d.key)}" data-go>في الشبكة ‹</a></h3><ul class="drel">${d.rels.map(r => `<li><span class="rt rt-${esc(r.type)}">${esc(r.typeName)}</span> <a href="${esc(r.otherUrl)}" data-go>${esc(r.other)}</a> <small>${r.status === 'past' ? 'سابقة' : 'حالية'}${r.since ? ' · من ' + date(r.since) : ''}</small>${okTag(r.ok)}${srcHtml(r.sources)}</li>`).join('')}</ul></div>` : ''}
+    ${d.rels.length ? `<div id="hsR" class="mblk"><h3 class="sh3">🕸️ العلاقات</h3><ul class="drel">${d.rels.map(r => `<li><span class="rt rt-${esc(r.type)}">${esc(r.typeName)}</span> <a href="${esc(r.otherUrl)}" data-go>${esc(r.other)}</a> <small>${r.status === 'past' ? 'سابقة' : 'حالية'}${r.since ? ' · من ' + date(r.since) : ''}</small>${okTag(r.ok)}${srcHtml(r.sources)}</li>`).join('')}</ul></div>` : ''}
     ${d.events.length ? `<div id="hsE" class="mblk"><h3 class="sh3">🧩 أحداث شارك فيها</h3><div class="dcl">${d.events.map(e => `<a class="dcc" href="/e/${esc(e.id)}" data-go><span class="dcv">${e.thumb ? `<img src="${esc(thOk(e.thumb))}" alt="" loading="lazy">` : '<i>🧩</i>'}</span><span class="dcb"><small class="stp">${date(e.date)}</small><b>${esc(e.title)}</b><small>${nf.format(e.n)} مقطع وبث</small></span></a>`).join('')}</div></div>` : ''}
     ${d.quotes.length ? `<div id="hsQ" class="mblk"><h3 class="sh3">💬 عبارات مشهورة</h3>${d.quotes.map(q => `<blockquote class="hsqt">«${esc(q.text)}»${okTag(q.ok)}<small>${q.date ? date(q.date) : ''}</small>${srcHtml(q.sources)}</blockquote>`).join('')}</div>` : ''}
     ${d.stats ? `<div id="hsS" class="mblk"><h3 class="sh3">📈 النشاط عبر الزمن</h3><p class="hint">${nf.format(d.stats.total)} مقطع ذكره · ${nc.format(d.stats.views)} مشاهدة مجمّعة لهالمقاطع (مو عدد أشخاص) · ${nf.format(d.stats.channels.length)} قناة</p>
@@ -3370,7 +3336,7 @@ async function pageNow() {
   }, 60e3);
 }
 // ================= Mystery World — عالم البلدة الغامضة (المدينة + آلة الزمن + مؤشر التأثير) =================
-const WD = { tabs: [['time', '🕰️', 'آلة الزمن'], ['impact', '📈', 'تأثير الأحداث'], ['places', '📍', 'الأماكن']] };
+const WD = { tabs: [['time', '🕰️', 'آلة الزمن'], ['places', '📍', 'الأماكن']] };
 const dayStr = t => new Date(t + 4 * 3600e3).toISOString().slice(0, 10);
 const addDays = (d, n) => dayStr(Date.parse(d + 'T12:00:00+04:00') + n * 864e5);
 const addMonths = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1)); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(dd, last)).padStart(2, '0')}`; };
