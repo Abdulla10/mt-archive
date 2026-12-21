@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-module.exports = function streams({ db, save, ar, sec, evx, DATA_DIR }) {
+module.exports = function streams({ db, save, ar, sec, evx, DATA_DIR, cutOf = () => null }) {
   db.vodMeta ??= {};   // uuid → { chapters: [{id, t, title, ents}], subs }
   const SDIR = path.join(DATA_DIR, 'subs'); fs.mkdirSync(SDIR, { recursive: true });
   const clean = (s, n = 200) => String(s ?? '').replace(/[<>]/g, '').trim().slice(0, n);
@@ -25,8 +25,9 @@ module.exports = function streams({ db, save, ar, sec, evx, DATA_DIR }) {
     const inside = s => s >= 0 && s <= D;
     for (const k of Object.values(db.kickClips || {})) {
       if (k.status !== 'ready' || k.hidden || String(k.slug).toLowerCase() !== String(v.slug).toLowerCase()) continue;
-      const s = Math.round((Date.parse(k.created) - a) / 1000 - (+k.duration || 30)); if (!inside(s)) continue;
-      out.push({ t: s, kind: 'reel', title: k.title, why: `ريل قصّه ${k.by || 'متابع'} من نفس البث`, url: '/r/' + k.id, approx: true });
+      const c = cutOf('k:' + k.id), exact = c && c.vod === u;   // البصمة تعطينا الثانية بالضبط
+      const s = exact ? c.t : Math.round((Date.parse(k.created) - a) / 1000 - (+k.duration || 30)); if (!inside(s)) continue;
+      out.push({ t: s, kind: 'reel', title: k.title, why: `ريل قصّه ${k.by || 'متابع'} من نفس البث` + (exact ? ' (الوقت من بصمة الفيديو)' : ''), url: '/r/' + k.id, approx: !exact });
     }
     for (const m of Object.values(db.moments || {})) {
       if (m.status !== 'published') continue;
@@ -43,7 +44,8 @@ module.exports = function streams({ db, save, ar, sec, evx, DATA_DIR }) {
   }
   function chapters(u) {
     const U = ar.universe();
-    return ((db.vodMeta[u] || {}).chapters || []).slice().sort((a, b) => a.t - b.t).map(c => ({ id: c.id, t: c.t, title: c.title, people: (c.ents || []).map(k => U.get(k)).filter(Boolean).map(x => ({ key: x.key, name: x.name, url: x.url })) }));
+    const D = +(db.kickVods?.[u]?.duration) || Infinity;
+    return ((db.vodMeta[u] || {}).chapters || []).filter(c => c.t <= D).slice().sort((a, b) => a.t - b.t).map(c => ({ id: c.id, t: c.t, title: c.title, people: (c.ents || []).map(k => U.get(k)).filter(Boolean).map(x => ({ key: x.key, name: x.name, url: x.url })) }));
   }
   function card(v) {
     const p = personOf(v.slug), meta = db.vodMeta[v.uuid] || {};

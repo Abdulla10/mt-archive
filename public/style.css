@@ -1508,3 +1508,4 @@ button.chip{font:inherit;cursor:pointer;min-height:38px}
 .csvb{font-size:12px;font-weight:700;color:var(--or2);margin-inline-start:8px;text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:2px 9px}
 .och .ob rect:first-of-type{fill:transparent!important;stroke:none!important}
 .ich{stroke:none}
+.vbar{margin-inline:7px}

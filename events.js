@@ -4,7 +4,7 @@
 'use strict';
 const crypto = require('node:crypto');
 
-module.exports = function events({ db, save, ar, rawVideos, mentions, ents, people, hl, publicVideo, detected }) {
+module.exports = function events({ db, save, ar, rawVideos, mentions, ents, people, hl, publicVideo, detected, fpGroup = () => null }) {
   db.events ??= [];
   const id = () => crypto.randomBytes(5).toString('hex');
   const clean = (s, n = 300) => String(s ?? '').replace(/[<>]/g, '').trim().slice(0, n);
@@ -98,6 +98,13 @@ module.exports = function events({ db, save, ar, rawVideos, mentions, ents, peop
         if (norm(ys[i].title) === norm(ys[j].title) || (ys[i].dur && dd <= 2 && jac(ti, tj) >= 0.5) || jac(ti, tj) >= 0.85) { g.push(ys[j]); used.add(j); }
       }
       if (g.length > 1) G.push(g.sort((a, b) => b.views - a.views).map(x => x.ref));
+    }
+    // بالبصمة الرقمية: المقاطع اللي طلعت نفس المحتوى (حتى لو بعنوان ثاني) تتجمّع، والأنسب للعرض أول وحدة
+    for (const x of items) {
+      if (G.some(g => g.includes(x.ref))) continue;
+      const fg = fpGroup(x.ref); if (!fg) continue;
+      const here = items.filter(y => fg.refs.includes(y.ref) && !G.some(g => g.includes(y.ref))).map(y => y.ref);
+      if (here.length > 1) G.push(here.sort((a, b) => (b === fg.primary) - (a === fg.primary)));
     }
     return G;
   }

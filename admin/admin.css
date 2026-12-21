@@ -125,3 +125,4 @@ textarea,select{width:100%;font:inherit;color:inherit;background:transparent;bor
 .trreq{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px;margin:8px 0;display:grid;gap:6px}
 
 .rxbox{margin-top:22px;padding:14px;border:1px dashed rgba(233,185,73,.4);border-radius:14px;display:grid;gap:8px}
+.duppair,.duprow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duprow{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.dupc{display:grid;gap:4px;color:inherit;text-decoration:none}.dupc img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#222}.dupc b{font-size:13px;line-height:1.5}

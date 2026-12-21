@@ -764,8 +764,9 @@ syncPromos();
 const ins = require('./insight.js')({ db, save, log, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList, kickClips: () => db.kickClips });
 const tr = require('./truth.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), kickClips: () => db.kickClips, mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents() });
 const mine = require('./me.js')({ db, save, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList });
-const evx = require('./events.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents(), people: peopleList, hl, publicVideo, detected: () => db.detected });
-const strm = require('./streams.js')({ db, save, ar, sec, evx, DATA_DIR });
+const dupM = require('./dup.js')({ db, save, log, DATA_DIR, rawVideos: () => portal.rawVideos() });
+const evx = require('./events.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents(), people: peopleList, hl, publicVideo, detected: () => db.detected, fpGroup: ref => dupM.groupOf(ref) });
+const strm = require('./streams.js')({ db, save, ar, sec, evx, DATA_DIR, cutOf: ref => dupM.cutOf(ref) });
 const obsM = require('./obs.js')({ db, save, ins, evx, log, kickLast: () => kick.status().lastRun });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
@@ -779,6 +780,7 @@ const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d
     { k: 'اللقطات التلقائية', ok: !H.lastError, err: H.lastError || null, note: H.on ? 'شغّالة' : 'موقفة' },
     { k: 'قناة البلدة على كيك', ok: !CH.lastError, err: CH.lastError || null, run: !!CH.running, note: CH.on ? 'مفعّلة' : 'موقفة' },
     { k: 'اكتشاف الأحداث', ok: true, last: db.state.lastDetect || null, note: `${(db.detected || []).filter(e => e.status === 'suggested').length} حدث ينتظر المراجعة` },
+    { k: 'بصمات المقاطع (كشف المكرر)', ok: true, note: db.settings.dupOn ? `محلّل ${Object.values(db.fp || {}).filter(f => !f.err).length} · ${(db.dups?.pairs || []).filter(p => p.status === 'review').length} تنتظر مراجعة` : 'موقف' },
     { k: 'النسخ الاحتياطية', ok: !!db.state.lastBackup, last: db.state.lastBackup || null, note: 'كل يوم نسخة، نحتفظ بآخر ١٤' },
   ];
 } });
@@ -1231,6 +1233,7 @@ const server = http.createServer(async (req, res) => {
       { const r = ops.admin(route, body, send, res, who); if (r !== false) return; }
       { const r = evx.admin(route, body, send, res); if (r !== false) return; }
       { const r = strm.admin(route, body, send, res); if (r !== false) return; }
+      { const r = dupM.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {

@@ -250,7 +250,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); dupLoad(); setInterval(() => { if (!document.hidden) dupLoad(); }, 20000); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -888,6 +888,25 @@ document.addEventListener('click', async e => {
   try {
     if (D.vde) vdFill(VD.raw.find(c => c.id === D.vde));
     else if (D.vdd) { if (confirm('تحذف الفصل؟')) { await api('vd-ch-delete', { uuid: $('vdWho').value, cid: D.vdd }); vdLoad(); } }
+  } catch (err) { toast(err.message); }
+});
+
+// ---- المقاطع المكررة ----
+const dTh = x => `<a class="dupc" href="${esc(x.url || '#')}" target="_blank" rel="noopener"><img src="${esc(x.thumb || '')}" alt="" loading="lazy"><b>${esc(x.title || '')}</b><span class="smp">${esc(x.sub || '')}${x.missing ? ' · انشال' : ''}</span></a>`;
+async function dupLoad() {
+  let d; try { d = await api('dup-status', {}); } catch { return; }
+  $('dupOn').checked = d.on;
+  const K = { reel: 'ريلز', news: 'فيديوهات أخبار', yt: 'مقاطع يوتيوب (الصورة المصغّرة)', vod: 'بثوث محفوظة' };
+  $('dupInfo').innerHTML = `<p class="sub">انحلل ${d.done} من ${d.total}${d.busy ? ' · يحلل الحين…' : ''} · ${Object.entries(d.kinds).map(([k, v]) => `${K[k]}: ${v.done}/${v.total}`).join(' · ')} · ${d.cuts} مقطع عرفنا من أي بث محفوظ وأي ثانية انقطع</p>${d.errors.length ? `<details><summary class="sub" style="cursor:pointer">⚠️ ${d.errors.length} ما قدرنا نحللهم</summary><ul class="chlist">${d.errors.map(e => `<li><span class="smp">${esc(e.ref)}: ${esc(e.err)}</span></li>`).join('')}</ul></details>` : ''}`;
+  $('dupRev').innerHTML = d.review.map(p => `<div class="trreq"><div class="duppair">${dTh(p.A)}${dTh(p.B)}</div><b>تشابه ${p.score}٪</b><span class="smp">${(p.why || []).map(esc).join(' · ')}</span><div style="display:flex;gap:6px"><button class="btn primary sm" type="button" data-dups="${esc(p.id)}" data-st="confirmed">✓ نفس المقطع</button><button class="btn outline sm" type="button" data-dups="${esc(p.id)}" data-st="rejected">✗ مو نفسه</button></div></div>`).join('') || '<p class="sub">ما في شي ينتظر مراجعة ✓</p>';
+  $('dupGrp').innerHTML = d.groups.map(g => `<div class="trreq"><div class="duprow">${g.refs.map(x => `<div>${dTh(x)}${x.ref === g.primary ? '<b class="smp" style="color:#34c77b">⭐ المعروضة</b>' : `<button class="mini" data-dupp="${esc(x.ref)}">خلّها المعروضة</button>`}</div>`).join('')}</div></div>`).join('') || '<p class="sub">ما في مجموعات للحين</p>';
+}
+$('dupOn').onchange = async e => { try { await api('dup-toggle', { on: e.target.checked }); toast(e.target.checked ? 'التحليل شغّال' : 'وقّفنا التحليل'); } catch (err) { toast(err.message); } };
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  try {
+    if (D.dups) { await api('dup-set', { id: D.dups, status: D.st }); dupLoad(); }
+    else if (D.dupp) { await api('dup-primary', { ref: D.dupp }); toast('تمام ✓'); dupLoad(); }
   } catch (err) { toast(err.message); }
 });
 }
