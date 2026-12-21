@@ -67,6 +67,7 @@ function newsCard(n) {
 // ---------- خريطة الأقسام (مكان واحد لكل الأقسام: القائمة العلوية، قائمة الجوال، وصفحة كل الأقسام) ----------
 const SECTIONS = [
   ['news', 'الأخبار', 'وش صار في البلدة، موثّق بمصادره', '/news', [
+    ['/now', '⚡', 'يحدث الآن', 'أخبار الأحداث أول بأول'],
     ['/news', '📰', 'الأخبار', 'آخر أخبار البلدة'],
     ['/events', '🧩', 'أحداث البلدة', 'كل حدث بمراحله ومن كل الزوايا'],
     ['/facts', '🧐', 'حقيقة أم إشاعة؟', 'أخبار البلدة بعد التحقق منها'],
@@ -814,9 +815,11 @@ async function pageArticle(id) {
   view.innerHTML = `<div class="wrap"><article class="article fade">
     <a class="back" href="/news" data-go>${I.back} الأخبار</a>
     <h1>${linkPeople(n.title, ppl)}</h1><time>${date(n.date)}</time>
+    ${n.ing ? `<div class="nw-m art-m">${n.ing.sector ? `<span class="nw-sec">${esc(n.ing.sector)}</span>` : ''}${n.ing.streamer ? `<span>من بث ${esc(n.ing.streamer)}</span>` : ''}${(n.ing.chars || []).map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
     ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nالأكثر مشاهدة:' : 'مقاطع ميستري تاون الأكثر مشاهدة في هذا اليوم:'}</p>
       <div class="dlist">${n.items.map((v, i) => `<div class="ditem"><b>${nf.format(i + 1)}</b>${card(v)}</div>`).join('')}</div>`
       : `${n.file ? `<div class="nvid"><video src="/nvid/${esc(n.file.id)}.mp4" poster="/nvid/${esc(n.file.id)}.jpg" controls playsinline preload="metadata"></video></div>` : ''}${n.body ? `<div class="body">${linkPeople(n.body, ppl)}</div>` : ''}${n.file ? `<div class="acts" style="margin-top:14px"><button class="btn" id="nShare">مشاركة الخبر</button></div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
+    ${n.ing && (n.ing.clip && !n.video || n.ing.source) ? `<div class="nw-a" style="margin-top:14px">${n.ing.clip && !n.video ? `<a class="btn ghost" href="${esc(n.ing.clip)}" target="_blank" rel="noopener nofollow">▶ شاهد المقطع</a>` : ''}${n.ing.source ? `<a class="nw-src" href="${esc(n.ing.source)}" target="_blank" rel="noopener nofollow">المصدر ‹</a>` : ''}</div>` : ''}
     <div class="rx" data-rx="n:${esc(n.id)}"></div>
   </article></div>`;
   const ns = $('nShare'); if (ns) ns.onclick = () => share(n.title, '/news/' + n.id);
@@ -1770,6 +1773,7 @@ const routes = [
   [/^\/badges$/, 'more', pageBadges, 'شاراتي — البلدة الغامضة'],
   [/^\/invite$/, 'more', pageInvite, 'ادعُ ربعك — البلدة الغامضة'],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
+  [/^\/now$/, 'news', pageNow, 'يحدث الآن — البلدة الغامضة'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
@@ -3322,6 +3326,47 @@ async function pageMuseum() {
   window.mtCleanup = () => ctl.stop();
 }
 
+// ---------- يحدث الآن (أخبار تنشرها المساعدة من البثوث، تتحدث كل دقيقة) ----------
+const timeAr = new Intl.DateTimeFormat('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dubai' });
+const nowItem = (n, ppl) => {
+  const yt = /^[\w-]{11}$/.test(n.yt || '') ? n.yt : '';
+  const kickClip = !yt && /^https:\/\/(www\.)?kick\.com\//.test(n.clip || '');
+  return `<article class="nw" id="nw-${esc(n.id)}">
+    <div class="nw-t"><time datetime="${esc(n.date)}"><b>${timeAr.format(new Date(n.date))}</b><small>${ago(n.date)}</small></time></div>
+    <div class="nw-c">
+      <div class="nw-m">${n.sector ? `<span class="nw-sec">${esc(n.sector)}</span>` : ''}${n.streamer ? `<span>من بث ${esc(n.streamer)}</span>` : ''}</div>
+      <h2><a href="/news/${esc(n.id)}" data-go>${esc(n.title)}</a></h2>
+      ${n.body ? `<p>${linkPeople(n.body, ppl)}</p>` : ''}
+      ${n.chars?.length ? `<div class="nw-ch">${n.chars.map(c => { const k = normAr(c), e = ppl.find(p => normAr(p.name) === k || p.keys.some(x => normAr(x) === k)); return e ? `<a class="chip" href="/p/${esc(e.slug)}" data-go>${esc(c)}</a>` : `<span class="chip">${esc(c)}</span>`; }).join('')}</div>` : ''}
+      ${yt ? `<button class="nw-v" data-yt="${esc(yt)}" aria-label="شغّل المقطع"><img src="https://i.ytimg.com/vi/${esc(yt)}/mqdefault.jpg" alt="" loading="lazy"><i class="pl">▶</i></button>` : ''}
+      <div class="nw-a">${n.clip && !yt ? `<a class="btn ghost sm" href="${esc(n.clip)}" target="_blank" rel="noopener nofollow">▶ ${kickClip ? 'شاهد المقطع في كيك' : 'شاهد المقطع'}</a>` : ''}${n.source ? `<a class="nw-src" href="${esc(n.source)}" target="_blank" rel="noopener nofollow">المصدر ‹</a>` : ''}<button class="nw-sh" data-nwsh="${esc(n.id)}" data-t="${esc(n.title)}">مشاركة</button></div>
+    </div></article>`;
+};
+async function pageNow() {
+  const [d, ppl] = await Promise.all([get('now'), people().catch(() => [])]);
+  let ids = new Set(d.items.map(n => n.id));
+  view.innerHTML = `<div class="wrap"><section class="sec nowp"><span class="kicker"><i class="ldot"></i> يحدث الآن</span>${head('يحدث الآن', 'أخبار أحداث ميستري تاون أول بأول من البثوث. الصفحة تتحدث بروحها كل دقيقة')}
+    <p class="nw-upd" id="nwUpd" aria-live="polite">آخر تحديث: ${timeAr.format(new Date())}</p>
+    <div class="nwl" id="nwL">${d.items.length ? d.items.map(n => nowItem(n, ppl)).join('') : '<div class="empty">للحين ما وصلت أخبار هني. أول ما ينزل خبر جديد بيطلع بروحه.</div>'}</div></section></div>`;
+  const L = $('nwL');
+  L.addEventListener('click', e => {
+    const v = e.target.closest('[data-yt]'); if (v) { v.outerHTML = `<div class="nw-vf"><iframe src="https://www.youtube-nocookie.com/embed/${esc(v.dataset.yt)}?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="المقطع"></iframe></div>`; return; }
+    const s = e.target.closest('[data-nwsh]'); if (s) share(s.dataset.t, '/news/' + s.dataset.nwsh);
+  });
+  const t = setInterval(async () => {
+    if (!document.body.contains(L)) return clearInterval(t);
+    if (document.visibilityState !== 'visible') return;
+    let r; try { r = await get('now'); } catch { $('nwUpd').textContent = 'ما قدرنا نحدّث الحين، بنحاول بعد دقيقة'; return; }
+    const fresh = r.items.filter(n => !ids.has(n.id));
+    // الأخبار الجديدة تنضاف فوق بدون ما تنمسح اللي تقراه، والمحذوفة تنشال
+    const keep = new Set(r.items.map(n => n.id));
+    L.querySelectorAll('.nw').forEach(a => { if (!keep.has(a.id.slice(3))) a.remove(); });
+    if (fresh.length) { L.querySelector('.empty')?.remove(); L.insertAdjacentHTML('afterbegin', fresh.map(n => nowItem(n, ppl)).join('')); fresh.forEach(n => $('nw-' + n.id)?.classList.add('nw-new')); }
+    if (!r.items.length && !L.querySelector('.nw') && !L.querySelector('.empty')) L.innerHTML = '<div class="empty">للحين ما وصلت أخبار هني.</div>';
+    ids = keep;
+    $('nwUpd').textContent = `آخر تحديث: ${timeAr.format(new Date())}${fresh.length ? ` · ${nf.format(fresh.length)} ${fresh.length === 1 ? 'خبر جديد' : 'أخبار جديدة'}` : ''}`;
+  }, 60e3);
+}
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 navBuild();
 render();

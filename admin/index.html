@@ -8,7 +8,7 @@
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link href="/fonts/fonts.css?v=2" rel="stylesheet">
 <link rel="stylesheet" href="assets/base.css">
-<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="assets/admin.css?v=ing1">
 </head>
 <body class="adm">
 
@@ -75,6 +75,17 @@
       <p class="sub">هنا يطلع أي شي مشبوه: أحد يحاول يدخل اللوحة بكلمة سر غلط، أو جهاز يرسل طلبات كثيرة عشان يطيّح الموقع. ويطلع بعد كل دخول ناجح للوحة، عشان تعرف إذا أحد غيرك دخل.</p>
       <div id="secLog" style="margin-top:10px"></div>
       <button class="btn outline sm" id="secClear" style="margin-top:10px">مسح السجل</button>
+    </section>
+
+    <section data-lv="3" class="panel" style="margin-bottom:18px" id="ingPanel">
+      <h2>🔑 مفتاح نشر الأخبار (ليلى)</h2>
+      <p class="sub">بهذا المفتاح المساعدة تنشر أخبار الأحداث في الموقع مباشرة، وتطلع في صفحة «يحدث الآن». المفتاح سري: لا تصوّره ولا ترسله في محادثة عادية، وصّله لها بطريقة آمنة. إذا تسرّب، اضغط «غيّر المفتاح» والقديم يوقف على طول.</p>
+      <div class="stack" style="margin-top:10px">
+        <p class="sub">رابط الاستقبال: <code dir="ltr">https://ghamida.my/api/news/ingest</code> · الأخبار اللي وصلت: <b id="ingN">—</b></p>
+        <code id="ingKey" dir="ltr" style="display:block;word-break:break-all;padding:10px;border-radius:10px;background:rgba(255,255,255,.05)">••••••••••••••••</code>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline sm" type="button" id="ingShow">اعرض المفتاح</button><button class="btn outline sm" type="button" id="ingCopy" hidden>انسخ</button><button class="btn outline sm" type="button" id="ingRot">غيّر المفتاح</button></div>
+        <p class="msg" id="ingMsg"></p>
+      </div>
     </section>
 
     <section data-lv="3" class="panel" style="margin-bottom:18px">
@@ -578,6 +589,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="assets/admin.js"></script>
+<script src="assets/admin.js?v=ing1"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // خدمة الموقع في الخلفية: الإشعارات + فتح الموقع بدون إنترنت (نسخة محفوظة)
 // القاعدة: البث المباشر والأرقام اللي تتغير ما ننخزنها، عشان ما ينعرض شي قديم كأنه جديد
-const V = 'mt-v1', SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icon-192.png', '/theme.js?v=1'];
-const NOCACHE = /^\/api\/(live|kick|sync|admin|react|hot|fact-request|push|ref|puzzle|myfeed|reacts|influence|find|suggest)/;
+const V = 'mt-v2', SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icon-192.png', '/theme.js?v=1'];
+const NOCACHE = /^\/api\/(now|live|kick|sync|admin|react|hot|fact-request|push|ref|puzzle|myfeed|reacts|influence|find|suggest)/;
 const KEEP = /^\/api\/(home|wiki|news|sectors|dostour|facts|docs|promos|relations|dossier|cases|moments|kickvods)/;
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));

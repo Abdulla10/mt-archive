@@ -1114,4 +1114,20 @@ document.addEventListener('click', async e => {
     else if (D.ormg) { const other = prompt('اكتب أول كلمات من عنوان القصة الثانية اللي تبي تدمجها هني:'); if (!other) return; const L = (await api('or-stories', { status: 'open' })).items; const b2 = L.find(x => x.id !== D.ormg && x.title.includes(other.trim())); if (!b2) return toast('ما لقيناها'); await api('or-story-merge', { a: D.ormg, b: b2.id }); orStories(); }
   } catch (err) { toast(err.message); }
 });
+
+// ---------- مفتاح نشر الأخبار (صاحب الموقع بس) ----------
+if ($('ingPanel')) {
+  let ingK = '';
+  $('ingShow').onclick = async () => {
+    if (ingK) { ingK = ''; $('ingKey').textContent = '••••••••••••••••'; $('ingShow').textContent = 'اعرض المفتاح'; $('ingCopy').hidden = true; return; }
+    try { const r = await api('ingest-key'); ingK = r.key; $('ingKey').textContent = r.key; $('ingN').textContent = r.count; $('ingShow').textContent = 'أخفِ المفتاح'; $('ingCopy').hidden = false; msg($('ingMsg'), r.from === 'env' ? 'المفتاح جاي من متغير البيئة MT_INGEST_KEY' : '', true); }
+    catch (e) { msg($('ingMsg'), e.message, false); }
+  };
+  $('ingCopy').onclick = async () => { try { await navigator.clipboard.writeText(ingK); toast('انسخ المفتاح ✔'); } catch { msg($('ingMsg'), 'ما قدرت أنسخ، حدده وانسخه بيدك', false); } };
+  $('ingRot').onclick = async () => {
+    if (!confirm('تغيّر المفتاح؟ المفتاح القديم بيوقف على طول، ولازم توصل الجديد لليلى.')) return;
+    try { const r = await api('ingest-rotate', {}); ingK = r.key; $('ingKey').textContent = r.key; $('ingShow').textContent = 'أخفِ المفتاح'; $('ingCopy').hidden = false; msg($('ingMsg'), 'تغيّر المفتاح ✔ وصّل الجديد لليلى', true); }
+    catch (e) { msg($('ingMsg'), e.message, false); }
+  };
+}
 }
