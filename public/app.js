@@ -78,6 +78,12 @@ const SECTIONS = [
     ['/dostour', '⚖️', 'دستور العدل', 'الدستور كامل، تقلّبه مثل الكتاب'],
     ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
   ]],
+  ['you', '🪪 أنت في البلدة', 'هويتك وشاراتك وربعك', [
+    ['/id', '🪪', 'هوية مواطن', 'سوِّ كرت هويتك وشاركه'],
+    ['/match', '🎭', 'وين مكانك في البلدة؟', 'اختبار ٨ أسئلة'],
+    ['/badges', '🏅', 'شاراتي', 'اجمع الشارات كلها'],
+    ['/invite', '📨', 'ادعُ ربعك', 'رابطك والترتيب'],
+  ]],
   ['play', '🎮 العب', 'ألعاب وألغاز ميستري', [
     ['/puzzle', '🧩', 'لغز اليوم', 'سؤال واحد كل يوم وسلسلة 🔥'],
     ['/quiz', '🏆', 'التحدّي اليومي', '١٥ سؤال كل يوم وترتيب'],
@@ -144,6 +150,7 @@ async function pageHome() {
         ${yl.map(v => { store.set(v.id, v); return `<button class="xon-c" data-play="${esc(v.id)}"><span class="xon-r"><span class="pav">▶</span></span><b>${esc(v.channelTitle)}</b><em class="o">يوتيوب</em></button>`; }).join('')}</div></section>`
     : `<div class="xbell xrv">${bellHtml()}</div>`}
     <section class="xrv pzh" id="pzHome"></section>
+    <div id="hotHome"></div>
     <div class="xstats xrv"><div><b data-count="${d.stats.clips}">0</b><span>مقطع</span></div><div><b data-count="${d.stats.channels}">0</b><span>قناة</span></div><div><b data-count="${d.stats.views}" data-compact>0</b><span>مشاهدة</span></div></div>
     ${sec.sectors.length ? `<section class="xrv">${hd('القطاعات', 'رجال البلدة', ['/sectors', 'كل القطاعات'])}
       ${sec.sectors.map(s => `<a class="xsec" href="/sectors" data-go>
@@ -170,7 +177,7 @@ async function pageHome() {
     }
   }
   reveal(); countUp();
-  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live);
+  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome();
 }
 // الأرقام تعد من صفر لين توصل للرقم الحقيقي
 function countUp() {
@@ -696,6 +703,7 @@ async function pageArticle(id) {
     ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nالأكثر مشاهدة:' : 'مقاطع ميستري تاون الأكثر مشاهدة في هذا اليوم:'}</p>
       <div class="dlist">${n.items.map((v, i) => `<div class="ditem"><b>${nf.format(i + 1)}</b>${card(v)}</div>`).join('')}</div>`
       : `${n.file ? `<div class="nvid"><video src="/nvid/${esc(n.file.id)}.mp4" poster="/nvid/${esc(n.file.id)}.jpg" controls playsinline preload="metadata"></video></div>` : ''}${n.body ? `<div class="body">${linkPeople(n.body, ppl)}</div>` : ''}${n.file ? `<div class="acts" style="margin-top:14px"><button class="btn" id="nShare">مشاركة الخبر</button></div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
+    <div class="rx" data-rx="n:${esc(n.id)}"></div>
   </article></div>`;
   const ns = $('nShare'); if (ns) ns.onclick = () => share(n.title, '/news/' + n.id);
 }
@@ -1239,7 +1247,7 @@ async function pageReels(first = '') {
   }), { root: box, threshold: [0, .6, 1] });
   function activate(sl) {
     if (sl.dataset.on) return; sl.dataset.on = '1';
-    const id = sl.dataset.id;
+    const id = sl.dataset.id; bdAdd('reels', id);
     sl.querySelector('.rv').innerHTML = `<video src="/kclip/${esc(id)}.mp4" poster="/kclip/${esc(id)}.jpg" playsinline autoplay loop preload="auto"${reelsMuted ? ' muted' : ''}></video>`;
     const v = sl.querySelector('video'); v.muted = reelsMuted;
     v.play().catch(() => { v.muted = true; reelsMuted = true; $('mute').textContent = '🔇 اضغط للصوت'; v.play().catch(() => {}); });
@@ -1259,10 +1267,11 @@ async function pageReels(first = '') {
         const sl = document.createElement('section'); sl.className = 'reel';
         Object.assign(sl.dataset, { id: v.id, title: v.title, i: off++ });
         sl.innerHTML = `<div class="rv"><img src="/kclip/${esc(v.id)}.jpg" alt=""></div>
-          <div class="rinfo"><h3>${esc(v.title)}</h3><p>${v.auto ? '✂️ لحظة قوية · ' : ''}بث ${esc(v.name)} على كيك${v.by ? ' · كلب ' + esc(v.by) : ''} · ${ago(v.created)} · الحقوق لصاحب البث</p></div>
+          <div class="rinfo"><div class="rx rx-v" data-rx="r:${esc(v.id)}"></div><h3>${esc(v.title)}</h3><p>${v.auto ? '✂️ لحظة قوية · ' : ''}بث ${esc(v.name)} على كيك${v.by ? ' · كلب ' + esc(v.by) : ''} · ${ago(v.created)} · الحقوق لصاحب البث</p></div>
           <button class="rshare" data-rshare aria-label="مشاركة"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
         box.append(sl); io.observe(sl);
       }
+      rxLoad(box);
       if (!d.items.length && off === 0) box.innerHTML = '<div class="empty" style="margin:20px">الريلز تنسحب من كلبات كيك بروحها، أول ما ينسحب أول كلب بيطلع هني</div>';
     } finally { loading = false; }
   }
@@ -1541,6 +1550,10 @@ const routes = [
   [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
   [/^\/p\/([a-z0-9_-]{2,40})$/, 'more', pagePerson],
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
+  [/^\/id$/, 'more', pageId, 'هوية مواطن — البلدة الغامضة'],
+  [/^\/match$/, 'more', pageMatch, 'وين مكانك في البلدة؟ — البلدة الغامضة'],
+  [/^\/badges$/, 'more', pageBadges, 'شاراتي — البلدة الغامضة'],
+  [/^\/invite$/, 'more', pageInvite, 'ادعُ ربعك — البلدة الغامضة'],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
@@ -1580,6 +1593,7 @@ async function render() {
   // رموز أدلة مخفية للعبة الملفات السوداء
   const CLUE = { '/sectors': 'ECHO-19', '/dostour': 'DUSK-07', '/detective': 'RAVEN-33', '/blackfiles': 'NIGHT-52', '/search': 'ORBIT-88' }[p];
   if (CLUE && view.firstElementChild) view.insertAdjacentHTML('beforeend', `<p class="hidclue" dir="ltr">⌁ ${CLUE}</p>`);
+  rxLoad(view); bdTrack(p);
 }
 // زر الدعم (يطلع إذا صاحب الموقع حط رابط Ko-fi في اللوحة)
 fetch('/api/support').then(r => r.json()).then(d => { if (/^https:\/\/(www\.)?ko-fi\.com\//.test(d.url || '')) { const b = $('supBtn'); b.href = d.url; b.hidden = false; } }).catch(() => {});
@@ -1655,7 +1669,7 @@ async function puzzleBox(box, compact) {
     }
     s2.days[q.day] = { i: +b.dataset.pz, a: r.a, ok: r.correct, pct: r.pct, plays: r.plays, more: r.more };
     for (const k of Object.keys(s2.days)) if (k < dayAdd(q.day, -40)) delete s2.days[k];
-    pzSave(s2); draw(s2.days[q.day]);
+    pzSave(s2); draw(s2.days[q.day]); bdCheck();
     if (r.correct && navigator.vibrate) navigator.vibrate(30);
   };
 }
@@ -1710,6 +1724,277 @@ function intro(d, live) {
   imgs.forEach(u => { const im = new Image(); im.onload = im.onerror = () => { if (++ready === imgs.length) go(); }; im.src = u; });
   setTimeout(go, 2000);
 }
+// =================== أنت في البلدة: هوية، اختبار، شارات، دعوات، تفاعلات ===================
+const LS = { get(k, d = {}) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return a; };
+function myRef() {
+  let r = LS.get('mt_ref', null);
+  if (!r || !/^[a-z0-9]{6}$/.test(r.code)) {
+    const ab = 'abcdefghjkmnpqrstuvwxyz23456789';
+    r = { code: [...rnd(6)].map(x => ab[x % ab.length]).join(''), key: [...rnd(16)].map(x => x.toString(16).padStart(2, '0')).join('') };
+    LS.set('mt_ref', r);
+  }
+  return r;
+}
+const refLink = () => location.origin + '/?ref=' + myRef().code;
+async function refSync(name) {
+  const r = myRef();
+  try { return await post('ref/register', { code: r.code, key: r.key, ...(name !== undefined ? { name } : {}) }); }
+  catch (e) { if (e.message === 'هذا الكود مستخدم') { localStorage.removeItem('mt_ref'); return refSync(name); } throw e; }
+}
+// واحد دخل من رابط دعوة
+(function () {
+  const u = new URL(location.href), c = u.searchParams.get('ref');
+  if (!c) return;
+  u.searchParams.delete('ref'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+  if (!/^[a-z0-9]{6}$/.test(c) || localStorage.getItem('mt_refd') || c === LS.get('mt_ref', {}).code) return;
+  try { localStorage.setItem('mt_refd', c); } catch {}
+  post('ref/visit', { code: c }).then(r => { if (r.ok && r.name) setTimeout(() => toast(`أهلاً فيك! ${r.name} عزمك على البلدة الغامضة 👋`), 1500); }).catch(() => {});
+})();
+
+// ---------- الشارات ----------
+const BADGES = [
+  ['first', '🧩', 'أول لغز', 'حل لغز اليوم أول مرة', b => [b.pzDays, 1]],
+  ['week', '🔥', 'أسبوع كامل', 'سلسلة لغز ٧ أيام ورا بعض', b => [b.best, 7]],
+  ['month', '🌋', 'شهر نار', 'سلسلة لغز ٣٠ يوم', b => [b.best, 30]],
+  ['reels10', '🍿', 'بداية الريلز', 'شوف ١٠ لقطات', b => [b.reels, 10]],
+  ['reels50', '🎬', 'مدمن ريلز', 'شوف ٥٠ لقطة', b => [b.reels, 50]],
+  ['news', '📰', 'متابع الأخبار', 'اقرأ ١٠ أخبار', b => [b.news, 10]],
+  ['people', '👤', 'يعرف الرجال', 'افتح صفحات ١٠ أشخاص', b => [b.prof, 10]],
+  ['dostour', '⚖️', 'قارئ الدستور', 'افتح دستور العدل', b => [b.dost, 1]],
+  ['citizen', '🪪', 'مواطن رسمي', 'سوِّ هويتك', b => [b.id, 1]],
+  ['match', '🎭', 'عرف مكانه', 'سوِّ اختبار «وين مكانك؟»', b => [b.match, 1]],
+  ['react', '😂', 'متفاعل', 'تفاعل ١٠ مرات', b => [b.rx, 10]],
+  ['invite1', '📨', 'سفير البلدة', 'واحد يدخل من رابطك', b => [b.inv, 1]],
+  ['invite10', '👑', 'زعيم الدعوات', '١٠ يدخلون من رابطك', b => [b.inv, 10]],
+  ['days7', '📅', 'زائر دائم', 'ادخل الموقع في ٧ أيام مختلفة', b => [b.days, 7]],
+  ['night', '🌙', 'سهران', 'ادخل بين ٢ و٥ الفجر', b => [b.night, 1]],
+];
+function bdStats() {
+  const d = LS.get('mt_bd'), pz = LS.get('mt_pz');
+  return { pzDays: Object.keys(pz.days || {}).length, best: pz.best || 0, reels: (d.reels || []).length, news: (d.news || []).length, prof: (d.prof || []).length,
+    dost: d.dost ? 1 : 0, id: d.id ? 1 : 0, match: d.match ? 1 : 0, rx: d.rx || 0, inv: d.inv || 0, days: (d.days || []).length, night: d.night ? 1 : 0 };
+}
+function bdCheck(quiet) {
+  const d = LS.get('mt_bd'), got = new Set(d.got || []), st = bdStats(), fresh = [];
+  for (const [id, ic, t, , f] of BADGES) { const [v, need] = f(st); if (v >= need && !got.has(id)) { got.add(id); fresh.push(ic + ' ' + t); } }
+  if (fresh.length) { d.got = [...got]; LS.set('mt_bd', d); if (!quiet) setTimeout(() => toast(`🏅 شارة جديدة: ${fresh[0]}`), 600); }
+}
+function bdAdd(list, id, cap = 300) {
+  const d = LS.get('mt_bd'), a = d[list] ||= [];
+  if (!a.includes(id)) { a.push(id); if (a.length > cap) a.shift(); LS.set('mt_bd', d); bdCheck(); }
+}
+function bdSet(k, v = 1) { const d = LS.get('mt_bd'); if (d[k] === v) return; d[k] = v; LS.set('mt_bd', d); bdCheck(); }
+function bdTrack(p) {
+  const day = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10), h = new Date().getHours();
+  const d = LS.get('mt_bd'); const first = !(d.days || []).length;
+  bdAdd('days', day, 60);
+  if (h >= 2 && h < 5) bdSet('night');
+  let m;
+  if ((m = /^\/news\/([\w-]+)$/.exec(p))) bdAdd('news', m[1]);
+  else if ((m = /^\/p\/([a-z0-9_-]+)$/.exec(p))) bdAdd('prof', m[1]);
+  else if (p === '/dostour') bdSet('dost');
+  if (first) bdCheck(true);
+}
+async function pageBadges() {
+  bdCheck(true);
+  const st = bdStats(), got = new Set(LS.get('mt_bd').got || []);
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🏅 شاراتي</span>${head(`جمعت ${nf.format(got.size)} من ${nf.format(BADGES.length)}`, 'استخدم الموقع واجمع الشارات كلها. الشارات محفوظة في جوالك')}
+    <div class="bdg">${BADGES.map(([id, ic, t, how, f]) => { const [v, need] = f(st), on = got.has(id), pct = Math.min(100, Math.round(v / need * 100));
+      return `<div class="bd${on ? ' on' : ''}"><span>${ic}</span><b>${t}</b><small>${how}</small>${on ? '<em>✓ حصلتها</em>' : `<i><u style="width:${pct}%"></u></i><em>${nf.format(Math.min(v, need))} من ${nf.format(need)}</em>`}</div>`; }).join('')}</div></section></div>`;
+}
+
+// ---------- التفاعلات ----------
+const RX = [['fire', '🔥'], ['laugh', '😂'], ['wow', '😮']];
+async function rxLoad(root) {
+  const els = [...root.querySelectorAll('[data-rx]:not([data-rxd])')]; if (!els.length) return;
+  els.forEach(e => e.dataset.rxd = '1');
+  let c = {}; try { c = await get('reacts?k=' + encodeURIComponent(els.map(e => e.dataset.rx).join(','))); } catch {}
+  const mine = LS.get('mt_rx');
+  for (const e of els) rxDraw(e, c[e.dataset.rx] || {}, (mine[e.dataset.rx] || '').split(','));
+}
+function rxDraw(e, c, mine) {
+  e.innerHTML = RX.map(([k, ic]) => `<button data-react="${k}" class="${mine.includes(k) ? 'on' : ''}" aria-label="${k}"><span>${ic}</span>${c[k] ? `<b>${nf.format(c[k])}</b>` : ''}</button>`).join('');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-react]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = b.closest('[data-rx]'), k = box.dataset.rx, em = b.dataset.react;
+  b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 400);
+  try {
+    const r = await post('react', { k, e: em });
+    const mine = LS.get('mt_rx'), set = new Set((mine[k] || '').split(',').filter(Boolean));
+    r.on ? set.add(em) : set.delete(em); mine[k] = [...set].join(','); if (!mine[k]) delete mine[k];
+    const keys = Object.keys(mine); if (keys.length > 400) delete mine[keys[0]];
+    LS.set('mt_rx', mine); rxDraw(box, r.counts, [...set]);
+    if (r.on) { const d = LS.get('mt_bd'); d.rx = (d.rx || 0) + 1; LS.set('mt_bd', d); bdCheck(); }
+  } catch (er) { toast(er.message); }
+}, true);
+async function hotHome() {
+  const box = $('hotHome'); if (!box) return;
+  let r; try { r = await get('hot'); } catch { return; }
+  if (!r.items.length) return;
+  box.innerHTML = `<section class="hot"><div class="xh"><div><span>😂🔥😮 تفاعل الزوار</span><h2>أكثر شي ولّع اليوم</h2></div></div>
+    ${r.items.slice(0, 3).map((x, i) => `<a class="hot-i" href="${esc(x.url)}" data-go><b>${nf.format(i + 1)}</b><div><span>${x.type === 'reel' ? '🎬 لقطة' : '📰 خبر'}</span><p>${esc(x.title)}</p></div><em>${RX.filter(([k]) => x.counts[k]).map(([k, ic]) => `${ic} ${nf.format(x.counts[k])}`).join(' ')}</em></a>`).join('')}</section>`;
+}
+
+// ---------- رسم الكروت (هوية + نتيجة الاختبار) ----------
+const THEMES = { green: ['#0b3b2c', '#04140f', '#34d399', '#e8c77a'], gold: ['#3d2f12', '#120d04', '#e8c77a', '#fff2c9'], night: ['#1a1d2e', '#07080f', '#8ea2ff', '#e8c77a'] };
+const JOBS = ['مواطن', 'السيكرت سيرفس', 'الشرطة', 'الصحة', 'العدل'];
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function drawLogo(c, x, y, s) {
+  c.save(); c.fillStyle = '#16a34a'; rr(c, x, y, s, s, s * .22); c.fill();
+  c.strokeStyle = '#04140f'; c.lineWidth = s * .08; rr(c, x + s * .18, y + s * .26, s * .64, s * .48, s * .1); c.stroke();
+  c.fillStyle = '#04140f'; c.beginPath(); c.moveTo(x + s * .43, y + s * .38); c.lineTo(x + s * .63, y + s * .5); c.lineTo(x + s * .43, y + s * .62); c.fill(); c.restore();
+}
+async function fontsReady() { try { await Promise.all(['800 60px Alexandria', '600 30px Alexandria', '400 26px Alexandria'].map(f => document.fonts.load(f))); } catch {} }
+const F = (w, px) => `${w} ${px}px Alexandria, "Noto Kufi Arabic", "Geeza Pro", Tahoma, sans-serif`;
+function cardBase(c, W, H, th) {
+  const [a, b, acc] = THEMES[th] || THEMES.green;
+  const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, a); g.addColorStop(1, b);
+  c.fillStyle = g; rr(c, 0, 0, W, H, 40); c.fill();
+  c.save(); rr(c, 0, 0, W, H, 40); c.clip();
+  c.globalAlpha = .07; c.strokeStyle = acc; c.lineWidth = 2;
+  for (let i = -H; i < W; i += 28) { c.beginPath(); c.moveTo(i, H); c.lineTo(i + H, 0); c.stroke(); }
+  c.globalAlpha = .18; const rg = c.createRadialGradient(W * .15, H * .1, 10, W * .15, H * .1, W * .6); rg.addColorStop(0, acc); rg.addColorStop(1, 'transparent'); c.fillStyle = rg; c.fillRect(0, 0, W, H);
+  c.restore(); c.globalAlpha = 1;
+  c.strokeStyle = acc + '88'; c.lineWidth = 3; rr(c, 14, 14, W - 28, H - 28, 30); c.stroke();
+}
+async function drawId(cv, me) {
+  await fontsReady();
+  const W = 1080, H = 680, c = cv.getContext('2d'); cv.width = W; cv.height = H;
+  const [, , acc, acc2] = THEMES[me.theme] || THEMES.green;
+  c.clearRect(0, 0, W, H); cardBase(c, W, H, me.theme); c.direction = 'rtl';
+  drawLogo(c, W - 140, 50, 90);
+  c.textAlign = 'right'; c.fillStyle = '#fff'; c.font = F(800, 46); c.fillText('البلدة الغامضة', W - 165, 95);
+  c.fillStyle = acc2; c.font = F(600, 26); c.fillText('هوية مواطن · لوس سانتوس', W - 165, 132);
+  // الصورة: أول حرف من الاسم
+  c.save(); c.beginPath(); c.arc(170, 300, 105, 0, 7); c.fillStyle = acc + '33'; c.fill(); c.lineWidth = 6; c.strokeStyle = acc; c.stroke(); c.restore();
+  c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = F(800, 110); c.fillText([...(me.name || '؟')][0], 170, 340);
+  c.textAlign = 'right';
+  const row = (lbl, val, y, big) => { c.fillStyle = acc2; c.font = F(600, 24); c.fillText(lbl, W - 70, y); c.fillStyle = '#fff'; c.font = F(800, big ? 58 : 36); c.fillText(val, W - 70, y + (big ? 62 : 46)); };
+  row('الاسم', me.name, 215, true);
+  row('الجهة', me.job || 'مواطن', 360);
+  c.save(); c.direction = 'ltr'; c.textAlign = 'right'; c.fillStyle = acc2; c.font = F(600, 24); c.fillText('رقم المواطن', W - 70, 465); c.fillStyle = '#fff'; c.font = '700 38px ui-monospace, Menlo, monospace'; c.fillText(me.no, W - 70, 512); c.restore();
+  c.textAlign = 'right'; c.fillStyle = acc2; c.font = F(600, 24); c.fillText('تاريخ الإصدار', W - 480, 465);
+  c.fillStyle = '#fff'; c.font = F(800, 34); c.fillText(new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(me.at || Date.now())), W - 480, 510);
+  // ختم
+  c.save(); c.translate(185, 520); c.rotate(-.2); c.strokeStyle = acc; c.globalAlpha = .75; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 70, 0, 7); c.stroke(); c.beginPath(); c.arc(0, 0, 56, 0, 7); c.stroke();
+  c.fillStyle = acc; c.textAlign = 'center'; c.font = F(800, 22); c.fillText('مواطن', 0, -6); c.fillText('معتمد', 0, 24); c.restore();
+  c.globalAlpha = 1; c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.6)'; c.font = F(400, 21);
+  c.fillText('بطاقة تذكارية من موقع معجبين، مو وثيقة رسمية · سوِّ هويتك: ghamida.my/id', W / 2, H - 42);
+}
+function canvasShare(cv, name, text, url) {
+  return new Promise(ok => cv.toBlob(async blob => {
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: text + '\n' + url }); return ok(); } catch (e) { if (e.name === 'AbortError') return ok(); } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('انحفظت الصورة'); ok();
+  }, 'image/png'));
+}
+
+// ---------- هوية مواطن ----------
+async function pageId() {
+  const me = LS.get('mt_me');
+  if (!me.no) { const r = rnd(4); me.no = 'LS-' + String(1000 + (r[0] << 8 | r[1]) % 9000) + '-' + String(100 + (r[2] << 8 | r[3]) % 900); me.at = new Date().toISOString(); }
+  me.theme ||= 'green'; me.job ||= sessionStorage.getItem('mt_job') || 'مواطن';
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🪪 هويتك</span>${head('هوية مواطن البلدة الغامضة', 'اكتب اسمك، اختار جهتك ولونك، وحمّل كرتك وشاركه')}
+    <div class="idc"><canvas id="idCv" width="1080" height="680"></canvas></div>
+    <form class="idf" id="idF">
+      <label>اسمك في البلدة<input name="name" maxlength="20" placeholder="مثلاً: أبو فهد" value="${esc(me.name || '')}" required></label>
+      <label>الجهة<div class="chips">${JOBS.map(j => `<button type="button" data-job="${esc(j)}" class="${j === me.job ? 'on' : ''}">${esc(j)}</button>`).join('')}</div></label>
+      <label>اللون<div class="chips">${[['green', 'أخضر البلدة'], ['gold', 'ذهبي'], ['night', 'ليلي']].map(([k, t]) => `<button type="button" data-th="${k}" class="${k === me.theme ? 'on' : ''}">${t}</button>`).join('')}</div></label>
+      <div class="pz-b"><button class="btn" type="submit">📲 حمّل وشارك</button><a class="btn ghost" href="/match" data-go>🎭 وين مكانك في البلدة؟</a></div>
+    </form></section></div>`;
+  const cv = $('idCv'), f = $('idF');
+  const redraw = () => { me.name = f.name.value.trim().slice(0, 20) || 'اسمك هني'; drawId(cv, me); };
+  f.name.oninput = redraw;
+  f.onclick = e => {
+    const j = e.target.closest('[data-job]'), t = e.target.closest('[data-th]');
+    if (j) { me.job = j.dataset.job; f.querySelectorAll('[data-job]').forEach(x => x.classList.toggle('on', x === j)); redraw(); }
+    if (t) { me.theme = t.dataset.th; f.querySelectorAll('[data-th]').forEach(x => x.classList.toggle('on', x === t)); redraw(); }
+  };
+  f.onsubmit = async e => {
+    e.preventDefault(); const nm = f.name.value.trim();
+    if (nm.length < 2) return toast('اكتب اسمك أول');
+    me.name = nm; LS.set('mt_me', me); bdSet('id'); await drawId(cv, me);
+    refSync(nm).catch(() => {});
+    await canvasShare(cv, 'hawiya-albalda.png', `🪪 هويتي في البلدة الغامضة: ${nm} · ${me.job}\nسوِّ هويتك أنت بعد:`, refLink().replace('/?', '/id?'));
+  };
+  redraw();
+}
+
+// ---------- اختبار: وين مكانك في البلدة؟ ----------
+const MR = {
+  intel: ['🕵️', 'مشرف استخبارات', 'السيكرت سيرفس', 'تشوف اللي محد يشوفه. تجمع المعلومات بهدوء، وتربط الخيوط قبل الكل. القرار عندك ما يطلع إلا وأنت متأكد.'],
+  field: ['🕶️', 'عميل ميداني', 'السيكرت سيرفس', 'أول واحد يتحرك لما يصير شي. سريع، شجاع، وما تحب الكلام الكثير. مكانك في الميدان مو ورا المكتب.'],
+  coder: ['💻', 'مبرمج القطاع', 'السيكرت سيرفس', 'العقل اللي ورا الأنظمة. تحل المشاكل بطريقتك، وتحب كل شي يكون مرتب ويشتغل بدون أخطاء.'],
+  doctor: ['🩺', 'دكتور', 'الصحة', 'قلبك على الناس. أول ما أحد يطيح تكون عنده، وأعصابك باردة في أصعب اللحظات.'],
+  judge: ['⚖️', 'قاضي', 'العدل', 'العدل عندك فوق كل شي. تسمع من الطرفين، وما تحكم إلا بالدليل. كلمتك تمشي على الكل.'],
+  prosecutor: ['📜', 'مدعي عام', 'العدل', 'ما يفوتك غلط. تجمع الأدلة وترتبها، وتوقف قدام المحكمة وتطالب بحق البلدة.'],
+};
+const MQ = [
+  ['صار حادث قدامك في الشارع، وش أول شي تسويه؟', [['أركض أساعد المصاب', 'doctor'], ['ألاحق اللي سبب الحادث', 'field'], ['أصوّر وأجمع الأدلة', 'prosecutor'], ['أراقب من بعيد وأفهم وش صار', 'intel']]],
+  ['ربعك يوصفونك بأنك…', [['الهادي اللي يفكر', 'intel'], ['المتحمس اللي ما يوقف', 'field'], ['العادل اللي يسمع الكل', 'judge'], ['الذكي اللي يصلّح كل شي', 'coder']]],
+  ['وش أكثر شي تكرهه؟', [['الظلم', 'judge'], ['الفوضى وقلة الترتيب', 'coder'], ['إن أحد يتأذى وأنا أقدر أساعد', 'doctor'], ['إن المجرم يفلت', 'prosecutor']]],
+  ['عندك يوم فاضي في البلدة، وين تروح؟', [['دورية في الشوارع', 'field'], ['أقرأ ملفات القضايا', 'prosecutor'], ['أطوّر نظام جديد', 'coder'], ['أتمشى وأراقب الناس', 'intel']]],
+  ['أحد كذب عليك، وش ردة فعلك؟', [['أجمع الدليل وأواجهه', 'prosecutor'], ['أسكت وأعرف كل شي عنه', 'intel'], ['أسمع منه أول، يمكن له عذر', 'judge'], ['أتجاوزه، أهم شي ما أحد يتضرر', 'doctor']]],
+  ['اختار سلاحك المفضل:', [['الكلمة', 'judge'], ['المعلومة', 'intel'], ['الكيبورد', 'coder'], ['السرعة', 'field']]],
+  ['في الاجتماع، وين تقعد؟', [['على راس الطاولة', 'judge'], ['جنب الباب، جاهز أتحرك', 'field'], ['في الزاوية أسمع كل شي', 'intel'], ['مع الملفات والأوراق', 'prosecutor']]],
+  ['وش الشي اللي يخليك فخور بنفسك؟', [['أنقذت حياة أحد', 'doctor'], ['حليت مشكلة محد قدر عليها', 'coder'], ['رجّعت الحق لصاحبه', 'judge'], ['كنت أول واحد في المهمة', 'field']]],
+];
+async function pageMatch() {
+  let i = 0; const sc = {};
+  const step = () => {
+    if (i >= MQ.length) return result();
+    const [q, opts] = MQ[i];
+    view.innerHTML = `<div class="wrap"><section class="sec mq"><span class="kicker">🎭 وين مكانك في البلدة؟</span>
+      <div class="mq-bar"><u style="width:${i / MQ.length * 100}%"></u></div><small class="mq-n">سؤال ${nf.format(i + 1)} من ${nf.format(MQ.length)}</small>
+      <h2>${esc(q)}</h2><div class="pz-o">${opts.map(([t, k]) => `<button data-mk="${k}">${esc(t)}</button>`).join('')}</div></section></div>`;
+    view.querySelector('.pz-o').onclick = e => { const b = e.target.closest('[data-mk]'); if (!b) return; sc[b.dataset.mk] = (sc[b.dataset.mk] || 0) + 1; b.classList.add('pick'); i++; setTimeout(step, 220); };
+  };
+  const result = () => {
+    const k = Object.keys(MR).sort((a, b) => (sc[b] || 0) - (sc[a] || 0))[0], [ic, t, sec, d] = MR[k];
+    LS.set('mt_match', { k, at: Date.now() }); bdSet('match');
+    view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎭 نتيجتك</span>
+      <div class="mres"><span class="mres-i">${ic}</span><small>مكانك في البلدة</small><h2>${esc(t)}</h2><em>${esc(sec)}</em><p>${esc(d)}</p></div>
+      <div class="pz-b"><button class="btn" id="mShare">شارك نتيجتك</button><button class="btn ghost" id="mId">🪪 سوِّ هويتك بهالجهة</button><button class="btn ghost" id="mAgain">أعد الاختبار</button></div>
+      <p class="hint">${sec === 'السيكرت سيرفس' ? '<a href="/sectors" data-go>شوف رجال السيكرت سيرفس الحقيقيين ‹</a>' : sec === 'العدل' ? '<a href="/dostour" data-go>اقرأ دستور العدل ‹</a>' : '<a href="/sectors" data-go>شوف القطاعات ‹</a>'}</p></section></div>`;
+    $('mShare').onclick = async () => {
+      const text = `🎭 طلعت «${t}» في ${sec} ${ic}\nوأنت وين مكانك في البلدة الغامضة؟`, url = refLink().replace('/?', '/match?');
+      if (navigator.share) { try { await navigator.share({ text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(text + '\n' + url); toast('انسخ، الصقه وين ما تبي'); } catch {}
+    };
+    $('mId').onclick = () => { try { sessionStorage.setItem('mt_job', sec); const me = LS.get('mt_me'); me.job = sec; LS.set('mt_me', me); } catch {} history.pushState(null, '', '/id'); render(); scrollTo(0, 0); };
+    $('mAgain').onclick = () => { i = 0; for (const x in sc) delete sc[x]; step(); };
+  };
+  step();
+}
+
+// ---------- ادعُ ربعك ----------
+async function pageInvite() {
+  const me = LS.get('mt_me');
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">📨 ادعُ ربعك</span>${head('جيب ربعك للبلدة', 'كل واحد يدخل من رابطك ينحسب لك، وتطلع في ترتيب «أكثر واحد جاب ناس»')}
+    <div class="inv"><div class="inv-n"><b id="invN">…</b><span>دخلوا من رابطك</span><em id="invR"></em></div>
+      <label>اسمك في الترتيب<div class="inv-f"><input id="invName" maxlength="20" placeholder="اكتب اسمك" value="${esc(me.name || '')}"><button class="btn ghost" id="invSave">حفظ</button></div></label>
+      <div class="inv-l" dir="ltr" id="invLink">${esc(refLink())}</div>
+      <div class="pz-b"><button class="btn" id="invShare">📲 شارك رابطك</button><button class="btn ghost" id="invCopy">انسخ الرابط</button></div></div>
+    <h3 class="inv-h">🏆 أكثر واحد جاب ناس للبلدة</h3><ol class="inv-top" id="invTop"><li class="hint">…</li></ol></section></div>`;
+  const load = async () => {
+    try { const r = await refSync(); $('invN').textContent = nf.format(r.n); $('invR').textContent = r.rank ? `ترتيبك: ${nf.format(r.rank)}` : r.name ? '' : 'اكتب اسمك عشان تطلع في الترتيب';
+      const d = LS.get('mt_bd'); if ((d.inv || 0) !== r.n) { d.inv = r.n; LS.set('mt_bd', d); bdCheck(); } } catch (e) { $('invN').textContent = '٠'; }
+    try { const t = await get('ref/top?t=' + Date.now()); $('invTop').innerHTML = t.top.map(x => `<li><b>${x.i <= 3 ? ['🥇', '🥈', '🥉'][x.i - 1] : nf.format(x.i)}</b><span>${esc(x.name)}</span><em>${nf.format(x.n)}</em></li>`).join('') || '<li class="hint">للحين محد جاب أحد، كن أنت الأول 🔥</li>'; } catch {}
+  };
+  $('invSave').onclick = async () => { const nm = $('invName').value.trim(); try { await refSync(nm); const m = LS.get('mt_me'); if (nm) { m.name = nm; LS.set('mt_me', m); } toast('انحفظ ✔'); load(); } catch (e) { toast(e.message); } };
+  $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); toast('انسخ الرابط ✔'); } catch { toast('ما قدرت أنسخ'); } };
+  $('invShare').onclick = async () => {
+    const text = '🕵️ تعال شوف البلدة الغامضة: كل شي عن ميستري تاون، البث المباشر، الأخبار، ولغز كل يوم';
+    if (navigator.share) { try { await navigator.share({ text, url: refLink() }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text + '\n' + refLink()); toast('انسخ، الصقه وين ما تبي'); } catch {}
+  };
+  load();
+}
+
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();
 }

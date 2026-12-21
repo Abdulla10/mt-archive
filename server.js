@@ -738,6 +738,7 @@ const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const sec = require('./sectors.js')({ db, save });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
+const soc = require('./social.js')({ db, save });
 // سجل البثوث: كل بث ميستري بدأ (عشان «جديد من آخر زيارة»)
 db.streamLog ??= {};
 function logStreams(items) {
@@ -902,6 +903,30 @@ const server = http.createServer(async (req, res) => {
       const r = pz.answer(ip, (await readBody(req)).i);
       return send(res, r.error ? 400 : 200, r);
     }
+    // ---- التفاعلات ----
+    if (p === '/api/reacts' && req.method === 'GET') return send(res, 200, soc.counts(String(Q.k || '').split(',')), undefined, { 'Cache-Control': 'no-cache' });
+    if (p === '/api/react' && req.method === 'POST') {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const b = await readBody(req), r = soc.react(ip, String(b.k || ''), String(b.e || ''));
+      return send(res, r.error ? 400 : 200, r);
+    }
+    if (p === '/api/hot' && req.method === 'GET') {
+      const items = soc.hot().map(x => {
+        const id = x.k.slice(2);
+        if (x.k[0] === 'n') { const n = db.news.find(y => y.id === id); return n && { ...x, type: 'news', id, title: n.title, url: '/news/' + id }; }
+        const k = db.kickClips?.[id]; return k && k.status === 'ready' && !k.hidden && { ...x, type: 'reel', id, title: k.title, url: '/r/' + id };
+      }).filter(Boolean);
+      return send(res, 200, { items }, undefined, { 'Cache-Control': 'public, max-age=30' });
+    }
+    // ---- الدعوات ----
+    if (p.startsWith('/api/ref/') && req.method === 'POST') {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const b = await readBody(req);
+      if (p === '/api/ref/register') { const r = soc.refRegister(ip, String(b.code || ''), String(b.key || ''), b.name); return send(res, r.error ? (r.code || 400) : 200, r); }
+      if (p === '/api/ref/visit') return send(res, 200, soc.refVisit(ip, String(b.code || '')));
+      if (p === '/api/ref/me') return send(res, 200, soc.refMe(String(b.code || ''), String(b.key || '')));
+    }
+    if (p === '/api/ref/top' && req.method === 'GET') return send(res, 200, { top: soc.top() }, undefined, { 'Cache-Control': 'public, max-age=30' });
     // ---- جديد من آخر زيارة ----
     if (p === '/api/since' && req.method === 'GET') {
       const t = Math.floor(+Q.t / 60e3) * 60e3;
@@ -1097,6 +1122,8 @@ const server = http.createServer(async (req, res) => {
       if (route === 'security') return send(res, 200, { log: db.secLog.slice(0, 100) });
       if (route === 'security-clear') { db.secLog = []; save(); return send(res, 200, { ok: true }); }
       if (route === 'kclip-status') return send(res, 200, kclips.status());
+      if (route === 'refs') return send(res, 200, { list: soc.adminList() });
+      if (route === 'ref-hide' && req.method === 'POST') return send(res, soc.adminHide(String(body.code || ''), body.hide) ? 200 : 404, { ok: true });
       // ---- اللقطات التلقائية ----
       if (route.startsWith('hl-file/') && (req.method === 'GET' || req.method === 'HEAD')) return hl.serve(req, res, route.slice(8), SEC);
       if (route === 'hl-status') return send(res, 200, hl.status(db.kickLive?.items || []));
@@ -1121,7 +1148,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {

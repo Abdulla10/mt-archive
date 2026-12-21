@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -551,5 +551,15 @@ document.addEventListener('click', async e => {
   if (p) { const id = p.dataset.hlpub, t = document.querySelector(`[data-hlt="${id}"]`)?.value; try { await api('hl-publish', { id, title: t }); toast('انشرت في الريلز ✔'); hlSig = ''; loadHl(); loadKc(); } catch (err) { toast(err.message); } return; }
   const d = e.target.closest('[data-hlrej]');
   if (d) { if (!confirm('تحذف هذي اللقطة؟')) return; try { await api('hl-reject', { id: d.dataset.hlrej }); toast('انحذفت'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); } }
+});
+
+// ---- ترتيب الدعوات ----
+async function loadRefs() {
+  let r; try { r = await api('refs'); } catch { return; }
+  $('refList').innerHTML = r.list.map(x => `<li><span>${x.hidden ? '🚫 ' : ''}${esc(x.name || '(بدون اسم)')}<span class="smp">${nf.format(x.n)} دخلوا من رابطه</span></span>${x.name ? `<button class="mini" data-refh="${esc(x.code)}" data-h="${x.hidden ? 0 : 1}">${x.hidden ? 'إظهار' : 'إخفاء'}</button>` : ''}</li>`).join('') || '<li class="sub">للحين محد دعا أحد</li>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-refh]'); if (!b) return;
+  try { await api('ref-hide', { code: b.dataset.refh, hide: b.dataset.h === '1' }); toast('تم'); loadRefs(); } catch (err) { toast(err.message); }
 });
 }
