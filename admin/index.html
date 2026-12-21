@@ -236,6 +236,16 @@
       <div id="dtList"></div>
     </section>
 
+    <section class="panel" style="margin-bottom:18px" id="sttPanel">
+      <div class="ph"><h2>🗣️ التفريغ الصوتي (البحث في كلام البثوث)</h2><span id="sttBadge" class="sub"></span></div>
+      <p class="sub">السيرفر يحوّل كلام البثوث المحفوظة لنص، بث بث بالخلفية وبأولوية منخفضة، عشان الزوار يبحثون فيه من صفحة «مين قال؟». مفتوح المصدر (whisper.cpp) وبدون أي خدمة مدفوعة.</p>
+      <div id="sttInfo"></div>
+      <div class="arrow" style="margin:10px 0"><label class="sub">النموذج <select id="sttModel"></select></label><label class="sub">عدد الأنوية <input type="number" id="sttThreads" min="1" max="16" style="width:70px"></label><button class="btn outline sm" type="button" id="sttDl">⬇️ نزّل النموذج</button><button class="btn primary sm" type="button" id="sttOn"></button></div>
+      <ul class="chlist" id="sttList"></ul>
+      <details style="margin-top:12px"><summary class="sub" style="cursor:pointer;font-weight:700">✏️ صحّح نص بث</summary>
+        <div class="arrow" style="margin:8px 0"><select id="sttVod"></select><input id="sttFind" placeholder="ابحث في نص البث"></div><div id="sttSegs"></div></details>
+    </section>
+
     <section class="panel" style="margin-bottom:18px" id="trPanel">
       <h2>🧐 حقيقة أم إشاعة · 🎞️ الوثائقيات</h2>
       <p class="sub">ما ينعرض للزوار إلا اللي تعلّم عليه «منشور». <b>«مؤكد» و«خاطئ» لازم لهم مصدر أو مقطع.</b> المصادر: سطر لكل مصدر — <code>العنوان | https://…</code>. المقاطع: سطر لكل رابط يوتيوب أو رابط ريل من الموقع.</p>

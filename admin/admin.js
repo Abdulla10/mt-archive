@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); trInit(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); trInit(); sttLoad(); setInterval(() => { if (!document.hidden) sttLoad(); }, 15000); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -773,6 +773,46 @@ document.addEventListener('click', async e => {
     else if (D.che) { const d = DC.items.find(x => x.id === $('dcWhich').value); chFill(d.raw.find(c => c.id === D.che)); $('chTitle').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     else if (D.chd) { if (confirm('تحذف هالفصل؟')) { await api('tr-ch-delete', { doc: $('dcWhich').value, id: D.chd }); dcLoad(); } }
     else if (D.chm) { await api('tr-ch-move', { doc: $('dcWhich').value, id: D.chm, dir: D.dir }); dcLoad(); }
+  } catch (err) { toast(err.message); }
+});
+
+// ---- التفريغ الصوتي ----
+let STT = null;
+const fmtD = s => { s = Math.floor(+s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} س ${m} د` : `${m} د`; };
+async function sttLoad() {
+  try { STT = await api('stt-status'); } catch { return; }
+  const c = STT.cfg, m = STT.models[c.model];
+  $('sttBadge').textContent = c.enabled ? (STT.busy ? '⏳ شغّال الحين' : '✓ مفعّل') : '⏸️ موقف';
+  const warn = [];
+  if (!STT.engine) warn.push(`⚠️ <b>محرك التفريغ مو مركّب في السيرفر للحين.</b> يحتاج موافقتك عشان نركّبه (يكبر بناء الموقع شوي، ويستهلك المعالج وقت التفريغ).`);
+  if (STT.engine && !m.have) warn.push(`⚠️ النموذج «${esc(c.model)}» مو منزّل. اضغط «نزّل النموذج» (${m.mb} ميغا).`);
+  if (STT.ramMB && m.ram > STT.ramMB * 0.5) warn.push(`⚠️ النموذج هذا يحتاج تقريباً ${m.ram} ميغا رام، والسيرفر كله ${STT.ramMB} ميغا. الأحسن نموذج أصغر.`);
+  $('sttInfo').innerHTML = `<p class="sub">السيرفر: ${STT.cpus} أنوية · رام ${STT.ramMB} ميغا (فاضي ${STT.freeMB}). ${STT.current ? `يفرّغ الحين: <b>${esc(STT.current.name)}</b>` : ''}</p>${warn.map(w => `<p class="sub">${w}</p>`).join('')}
+    ${STT.dl ? `<p class="sub">⬇️ ينزّل ${esc(STT.dl.model)}: ${Math.round(STT.dl.got / 1e6)} من ${Math.round(STT.dl.total / 1e6)} ميغا${STT.dl.err ? ` · <b style="color:#ef5b5b">${esc(STT.dl.err)}</b>` : ''}</p>` : ''}${STT.lastErr ? `<p class="sub">آخر خطأ: ${esc(STT.lastErr)}</p>` : ''}`;
+  if (document.activeElement !== $('sttModel')) $('sttModel').innerHTML = Object.entries(STT.models).map(([k, v]) => `<option value="${k}"${k === c.model ? ' selected' : ''}>${esc(v.label)} · ${v.mb} ميغا${v.have ? ' ✓' : ''}</option>`).join('');
+  if (document.activeElement !== $('sttThreads')) $('sttThreads').value = c.threads;
+  $('sttOn').textContent = c.enabled ? '⏸️ وقّف التفريغ' : '▶ شغّل التفريغ'; $('sttDl').hidden = !STT.engine || m.have || !!STT.dl;
+  const ST = { done: '✅ خلص', working: '⏳ جاري', queued: '⌛ بالدور', failed: '❌ فشل', none: '⌛ بالدور' };
+  $('sttList').innerHTML = STT.items.map(v => `<li><span>${ST[v.status] || v.status} · <b>${esc(v.name)}</b> ${v.status === 'working' || (v.next && v.status !== 'done') ? `(${Math.min(100, Math.round((v.next || 0) / (v.dur || 1) * 100))}٪)` : ''}<span class="smp">${esc((v.title || '').slice(0, 60))} · ${fmtD(v.dur)} · ${v.segs} جملة${v.err ? ' · ' + esc(v.err) : ''}</span></span><span style="display:flex;gap:4px">${v.status === 'failed' || v.status === 'done' ? `<button class="mini" data-sttre="${esc(v.uuid)}">أعد التفريغ</button>` : `<button class="mini" data-sttskip="${esc(v.uuid)}">تخطّى</button>`}</span></li>`).join('') || '<li><span class="sub">ما في بثوث محفوظة</span></li>';
+  const cur = $('sttVod').value, have = STT.items.filter(v => v.segs);
+  $('sttVod').innerHTML = '<option value="">اختار بث…</option>' + have.map(v => `<option value="${esc(v.uuid)}">${esc(v.name)} · ${new Date(v.date).toLocaleDateString('ar-AE')}</option>`).join(''); $('sttVod').value = cur;
+}
+const sttCfg = async b => { try { await api('stt-cfg', b); sttLoad(); } catch (err) { toast(err.message); } };
+$('sttOn').onclick = () => sttCfg({ enabled: !STT?.cfg.enabled });
+$('sttModel').onchange = e => sttCfg({ model: e.target.value });
+$('sttThreads').onchange = e => sttCfg({ threads: +e.target.value });
+$('sttDl').onclick = async () => { try { await api('stt-download', { model: $('sttModel').value }); toast('بدأ التنزيل'); sttLoad(); } catch (err) { toast(err.message); } };
+async function sttSegs() {
+  const u = $('sttVod').value; if (!u) { $('sttSegs').innerHTML = ''; return; }
+  try { const d = await api('stt-segs', { uuid: u, q: $('sttFind').value }); $('sttSegs').innerHTML = d.segs.map(x => `<div class="trreq"><span class="smp">${fmtD(x.s)} (${Math.floor(x.s)} ث)${x.ed ? ' · ✓ مصحّح' : ''}</span><textarea rows="2" data-sttseg="${x.i}">${esc(x.t)}</textarea><button class="btn outline sm" type="button" data-sttsave="${x.i}">حفظ التصحيح</button></div>`).join('') || '<p class="sub">ما لقينا</p>'; } catch (err) { toast(err.message); }
+}
+$('sttVod').onchange = sttSegs; let sttFT = 0; $('sttFind').oninput = () => { clearTimeout(sttFT); sttFT = setTimeout(sttSegs, 400); };
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  try {
+    if (D.sttre) { if (confirm('تعيد تفريغ هالبث من البداية؟ (التصحيحات اليدوية بتنمسح)')) { await api('stt-requeue', { uuid: D.sttre, fresh: true }); sttLoad(); } }
+    else if (D.sttskip) { await api('stt-skip', { uuid: D.sttskip }); sttLoad(); }
+    else if (D.sttsave !== undefined) { const ta = document.querySelector(`[data-sttseg="${D.sttsave}"]`); await api('stt-seg-save', { uuid: $('sttVod').value, i: +D.sttsave, text: ta.value }); toast('انحفظ التصحيح ✓'); }
   } catch (err) { toast(err.message); }
 });
 }

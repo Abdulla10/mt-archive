@@ -762,6 +762,7 @@ syncPromos();
 const ins = require('./insight.js')({ db, save, log, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList, kickClips: () => db.kickClips });
 const tr = require('./truth.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), kickClips: () => db.kickClips, mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents() });
 const mine = require('./me.js')({ db, save, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList });
+let sttM = null; setImmediate(() => { sttM = require('./stt.js')({ db, save, log, DATA_DIR, audit: (a, d) => ar.audit(a, d) }); });
 const srch = require('./search.js')({ db, portal, sectors: () => sec.list(), moments: () => hl.moments(), PUB, ALIAS: { majah92: ['أبو عكفة'] } });
 srch.setPub(v => v && publicVideo(v));
 portal.setMoments(() => { try { return hl.moments(); } catch { return []; } });
@@ -945,6 +946,9 @@ const server = http.createServer(async (req, res) => {
     // ---- الأرشيف الموثّق ----
     if (p === '/api/dossier' && req.method === 'GET') { const d = ar.dossier(String(Q.key || '')); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'مو موجود' }); }
     if (p === '/api/promos' && req.method === 'GET') return send(res, 200, ar.promos(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
+    if (p === '/api/stt/search' && req.method === 'GET') { if (!sttM) return send(res, 503, { error: 'جاري التشغيل' }); const u = String(Q.vod || ''); const r = sttM.search(String(Q.q || '').slice(0, 120), /^[0-9a-f-]{36}$/.test(u) ? u : ''); return send(res, r.error ? 400 : 200, r, undefined, { 'Cache-Control': 'public, max-age=60' }); }
+    if (p === '/api/stt/status' && req.method === 'GET') return sttM ? send(res, 200, sttM.status(), undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 503, { error: 'جاري التشغيل' });
+    if (/^\/api\/stt\/vod\/[0-9a-f-]{36}$/.test(p) && req.method === 'GET') { const d = sttM?.segment(p.slice(13), Math.max(0, +Q.from || 0), Math.max(0, +Q.to || 0) || 1e9); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'هالبث ما له نص' }); }
     if (p === '/api/myfeed' && req.method === 'GET') return send(res, 200, mine.feed(Q), undefined, { 'Cache-Control': 'public, max-age=120' });
     if (/^\/api\/sync\/(new|pull|push|delete)$/.test(p) && req.method === 'POST') { if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' }); const r = mine.sync(p.slice(10), ip, await readBody(req)); return send(res, r.error ? 400 : 200, r, undefined, { 'Cache-Control': 'no-store' }); }
     if (p === '/api/facts' && req.method === 'GET') return send(res, 200, tr.claims({ status: String(Q.status || '') }), undefined, { 'Cache-Control': 'public, max-age=60' });
@@ -1174,6 +1178,7 @@ const server = http.createServer(async (req, res) => {
       { const r = ar.admin(route, body, send, res); if (r !== false) return; }
       { const r = ins.admin(route, body, send, res); if (r !== false) return; }
       { const r = tr.admin(route, body, send, res); if (r !== false) return; }
+      if (sttM) { const r = sttM.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -1225,7 +1230,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|said)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
   } catch (e) {
