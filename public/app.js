@@ -76,6 +76,7 @@ const SECTIONS = [
     ['/wiki', '👤', 'الموسوعة', 'الشخصيات والعصابات'],
     ['/search', '🔍', 'البحث', 'دوّر على أي اسم أو حدث'],
     ['/news', '📰', 'الأخبار', 'وش صار في المدينة'],
+    ['/gazette', '🗞️', 'جريدة البلدة', 'عدد جديد كل يوم الساعة ٨ الصبح'],
     ['/dostour', '⚖️', 'دستور العدل', 'الدستور كامل، تقلّبه مثل الكتاب'],
     ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
   ]],
@@ -147,6 +148,7 @@ async function pageHome() {
   function homeRest() { return `
   <div class="wrap xv">
     <div id="since"></div>
+    <div id="gzHome"></div>
     ${live.length || yl.length ? `<section class="xrv">${hd('<i class="ldot"></i> مباشر', 'يبثون الحين', ['/live', 'الكل'])}
       <div class="xon">${live.map(m => `<button class="xon-c" data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">
         <span class="xon-r">${avMk(m)}</span><b>${esc(m.name)}</b>${m.rank ? `<em>${esc(m.rank)}</em>` : '<em class="o">ميستري تاون</em>'}<small><i class="ldot"></i>${nf.format(m.viewers)}</small></button>`).join('')}
@@ -182,7 +184,7 @@ async function pageHome() {
     }
   }
   reveal(); countUp();
-  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome(); momHome();
+  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome(); momHome(); gzHome();
 }
 // الأرقام تعد من صفر لين توصل للرقم الحقيقي
 function countUp() {
@@ -1555,6 +1557,8 @@ const routes = [
   [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
   [/^\/p\/([a-z0-9_-]{2,40})$/, 'more', pagePerson],
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
+  [/^\/gazette$/, 'news', pageGazette, 'جريدة البلدة الغامضة'],
+  [/^\/gazette\/(\d{4}-\d{2}-\d{2})$/, 'news', pageGazette, 'جريدة البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
   [/^\/id$/, 'more', pageId, 'هوية مواطن — البلدة الغامضة'],
@@ -2095,6 +2099,74 @@ async function momHome() {
   box.innerHTML = `<section class="momh"><div class="xh"><div><span>🎥 ما في أحد عنده هذا</span><h2>نفس اللحظة من كل الزوايا</h2></div><a href="/moments" data-go>الكل ‹</a></div><div class="mlist">${d.items.slice(0, 2).map(momCard).join('')}</div></section>`;
 }
 const durS = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+
+// ---------- جريدة البلدة ----------
+function gzFonts() { if (document.getElementById('gzF')) return; const l = document.createElement('link'); l.id = 'gzF'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Reem+Kufi:wght@700&display=swap'; document.head.append(l); }
+const gzDate = d => new Intl.DateTimeFormat('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T12:00:00Z'));
+const gzH = h => h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : h <= 10 ? `${nf.format(h)} ساعات` : `${nf.format(h)} ساعة`;
+const gzHrs = m => m >= 60 ? `${gzH(Math.floor(m / 60))}${m % 60 >= 15 ? ` و${nf.format(m % 60)} دقيقة` : ''}` : `${nf.format(m)} دقيقة`;
+async function pageGazette(day = '') {
+  gzFonts();
+  const r = await get('gazette' + (day ? '?d=' + day : ''));
+  const g = r.issue;
+  if (!g) { view.innerHTML = `<div class="wrap"><section class="sec"><div class="gz gz-empty"><div class="gz-mast"><small>تصدر كل يوم الساعة ٨ الصبح</small><h1>جريدة البلدة الغامضة</h1></div><p>أول عدد ينزل بكرة الساعة ٨ الصبح، وفيه كل اللي صار في البلدة اليوم.</p></div></section></div>`; return; }
+  const sect = (t, body) => body ? `<section class="gz-s"><h3>${t}</h3>${body}</section>` : '';
+  const leadImg = g.lead && g.lead.img ? `<img class="gz-li" src="${esc(g.lead.img)}" alt="">` : '';
+  const leadUrl = g.lead ? (g.lead.type === 'moment' ? '/m/' + g.lead.id : g.lead.type === 'news' ? '/news/' + g.lead.id : '/p/' + g.lead.slug) : '';
+  view.innerHTML = `<div class="wrap"><section class="sec">
+    <article class="gz" id="gzPaper">
+      <header class="gz-mast"><div class="gz-meta"><span>العدد ${nf.format(g.no)}</span><span>${gzDate(g.day)}</span></div>
+        <h1>جريدة البلدة الغامضة</h1><div class="gz-meta"><span>كل شي صار في ميستري تاون${g.draft ? ' · طبعة اليوم لين الحين' : ' · عدد أمس'}</span><span>ghamida.my</span></div></header>
+      <div class="gz-lead">${leadImg}<h2>${leadUrl ? `<a href="${leadUrl}" data-go>${esc(g.headline)}</a>` : esc(g.headline)}</h2>${g.lead && g.lead.sub ? `<p>${esc(g.lead.sub)}</p>` : ''}</div>
+      <div class="gz-cols">
+      ${sect('البلدة بالأرقام', `<div class="gz-num">${g.town ? `<div><b>${nf.format(g.town.peak)}</b><span>أعلى عدد مشاهدين في البلدة كلها، الساعة ${new Intl.DateTimeFormat('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dubai' }).format(new Date(g.town.at))}</span></div>` : ''}
+        <div><b>${nf.format(g.streamersTotal)}</b><span>ستريمر بثوا ميستري</span></div><div><b>${nf.format(g.news.length)}</b><span>خبر</span></div><div><b>${nf.format(g.reels.n)}</b><span>لقطة جديدة في الريلز</span></div></div>`)}
+      ${sect('أطول البثوث', g.streamers.length ? `<ol class="gz-tb">${g.streamers.map(s => `<li><a href="/p/${esc(s.slug)}" data-go><b>${esc(s.name)}</b>${s.rank ? `<em>${esc(s.rank)}</em>` : ''}</a><span>${gzHrs(s.mins)}</span><small>أعلى ${nf.format(s.peak)} مشاهد</small></li>`).join('')}</ol>` : '')}
+      ${sect('من كل الزوايا', g.moments.slice(g.lead && g.lead.type === 'moment' ? 1 : 0).map(m => `<a class="gz-it" href="/m/${esc(m.id)}" data-go>🎥 ${esc(m.title)} <small>(${nf.format(m.n)} زوايا)</small></a>`).join(''))}
+      ${sect('الأخبار', g.news.slice(g.lead && g.lead.type === 'news' ? 1 : 0).map(n => `<a class="gz-it" href="/news/${esc(n.id)}" data-go>${esc(n.title)}</a>`).join(''))}
+      ${sect('أكثر شي تفاعلوا معه', g.hot.map(h => `<a class="gz-it" href="${esc(h.url)}" data-go>${esc(h.title)} <small>(${nf.format(h.n)} تفاعل)</small></a>`).join(''))}
+      ${sect('لغز ' + (g.draft ? 'اليوم' : 'أمس'), g.puzzle ? `<p class="gz-q">${esc(g.puzzle.q)}</p>${g.draft ? '' : `<p>الجواب: <b>${esc(g.puzzle.answer)}</b></p>`}<p>${nf.format(g.puzzle.plays)} شخص جاوبوا، و${nf.format(g.puzzle.pct)}٪ منهم صح</p>` : '')}
+      </div>
+      <footer class="gz-foot">جريدة البلدة الغامضة · تصدر كل يوم الساعة ٨ الصبح · كل الأرقام من بثوث كيك والموقع</footer>
+    </article>
+    <div class="pz-b"><button class="btn" id="gzShare">📲 شارك العدد صورة</button>${g.draft ? '' : ''}</div>
+    ${r.issues.length > 1 ? `<h3 class="inv-h">الأعداد السابقة</h3><div class="gz-arch">${r.issues.filter(x => x.day !== g.day).map(x => `<a href="/gazette/${x.day}" data-go><b>العدد ${nf.format(x.no)}</b><small>${gzDate(x.day)}</small><span>${esc(x.headline)}</span></a>`).join('')}</div>` : ''}
+  </section></div>`;
+  $('gzShare').onclick = async () => { const cv = document.createElement('canvas'); await drawGazette(cv, g); await canvasShare(cv, `jareedat-albalda-${g.day}.png`, `📰 جريدة البلدة الغامضة · العدد ${g.no}\n${g.headline}`, location.origin + '/gazette' + (g.draft ? '' : '/' + g.day)); };
+}
+async function drawGazette(cv, g) {
+  try { await Promise.all(['700 80px Amiri', '700 60px "Reem Kufi"', '400 30px Amiri'].map(f => document.fonts.load(f))); } catch {}
+  const W = 1080, H = 1350, c = cv.getContext('2d'); cv.width = W; cv.height = H; c.direction = 'rtl';
+  c.fillStyle = '#efe6d2'; c.fillRect(0, 0, W, H);
+  c.globalAlpha = .05; c.fillStyle = '#5a4a2a'; for (let i = 0; i < 2500; i++) c.fillRect(Math.random() * W, Math.random() * H, 2, 2); c.globalAlpha = 1;
+  const ink = '#1d1a14', A = (w, px) => `${w} ${px}px Amiri, "Times New Roman", serif`, K = px => `700 ${px}px "Reem Kufi", Amiri, serif`;
+  c.fillStyle = ink; c.textAlign = 'center';
+  c.font = A(400, 26); c.fillText(`العدد ${g.no} · ${gzDate(g.day)}`, W / 2, 70);
+  c.font = K(86); c.fillText('جريدة البلدة الغامضة', W / 2, 175);
+  c.fillRect(60, 205, W - 120, 5); c.fillRect(60, 216, W - 120, 2);
+  // العنوان الرئيسي (يلتف على أكثر من سطر)
+  const wrap = (txt, x, y, maxW, lh, maxL) => { const words = String(txt).split(' '); let line = '', n = 0; for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { c.fillText(line, x, y); y += lh; line = w; if (++n >= maxL - 1) { line = words.slice(words.indexOf(w)).join(' '); break; } } else line = t; } c.fillText(line, x, y); return y + lh; };
+  c.font = A(700, 62); let y = wrap(g.headline, W / 2, 310, W - 140, 82, 3);
+  if (g.lead && g.lead.sub) { c.font = A(400, 30); y = wrap(g.lead.sub, W / 2, y + 4, W - 160, 44, 2); }
+  c.fillRect(60, y + 6, W - 120, 2); y += 60;
+  // الأرقام
+  const nums = [g.town && [g.town.peak, 'أعلى مشاهدين'], [g.streamersTotal, 'ستريمر بثوا'], [g.news.length, 'خبر'], [g.reels.n, 'لقطة']].filter(Boolean);
+  const cw = (W - 120) / nums.length;
+  nums.forEach(([v, t], i) => { const x = W - 60 - cw * i - cw / 2; c.font = K(58); c.fillText(Number(v).toLocaleString('en'), x, y + 30); c.font = A(400, 26); c.fillText(t, x, y + 72); });
+  y += 120; c.fillRect(60, y, W - 120, 2); y += 60;
+  if (g.streamers.length) {
+    c.textAlign = 'right'; c.font = K(36); c.fillText('أطول البثوث', W - 70, y); y += 56;
+    for (const s of g.streamers.slice(0, 5)) { c.textAlign = 'right'; c.font = A(700, 36); c.fillText(s.name, W - 70, y); c.textAlign = 'left'; c.font = A(400, 32); c.fillText(gzHrs(s.mins) + ' · أعلى ' + s.peak.toLocaleString('en'), 70, y); y += 54; }
+  }
+  if (g.puzzle && y < H - 230) { y += 20; c.textAlign = 'center'; c.font = K(34); c.fillText('لغز ' + (g.draft ? 'اليوم' : 'أمس'), W / 2, y); y += 52; c.font = A(400, 32); y = wrap(g.puzzle.q, W / 2, y, W - 160, 44, 2); c.font = A(700, 32); c.fillText(`${g.puzzle.pct}٪ جاوبوا صح من ${g.puzzle.plays} شخص`, W / 2, y + 6); }
+  c.textAlign = 'center'; c.fillRect(60, H - 110, W - 120, 2); c.font = A(700, 34); c.fillText('اقرأ العدد كامل في ghamida.my/gazette', W / 2, H - 55);
+}
+async function gzHome() {
+  const box = $('gzHome'); if (!box) return;
+  let r; try { r = await get('gazette'); } catch { return; }
+  const g = r.issue; if (!g) return;
+  box.innerHTML = `<a class="gz-card" href="/gazette${g.draft ? '' : '/' + g.day}" data-go><span>📰 جريدة البلدة · العدد ${nf.format(g.no)}${g.draft ? ' · طبعة اليوم' : ''}</span><b>${esc(g.headline)}</b><small>اقرأ العدد ‹</small></a>`;
+}
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();

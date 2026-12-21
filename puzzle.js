@@ -76,5 +76,11 @@ module.exports = function puzzle({ db, save, sec, buildQuiz, PUB }) {
     for (const d of Object.keys(db.puzzle)) if (d < dayOf(Date.now() - 14 * 864e5)) delete db.puzzle[d];
     return { day, correct: i === q.a, a: q.a, more: q.more || '', ...stats(day) };
   }
-  return { get, answer, today };
+  // لغز يوم معيّن مع جوابه ونتيجته (للجريدة)
+  function ofDay(day) {
+    const q = question(day); if (!q) return null;
+    const s = db.puzzle[day] || { n: 0, ok: 0 };
+    return { q: q.q, answer: q.opts[q.a], kind: q.kind, plays: s.n, pct: s.n ? Math.round(s.ok / s.n * 100) : 0 };
+  }
+  return { get, answer, today, ofDay };
 };
