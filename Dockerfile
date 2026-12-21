@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg python3 
  && pip3 install "yt-dlp[default,curl-cffi]" \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY server.js portal.js kick.js push.js clips.js kclips.js stats.js detective.js blackfiles.js newsvid.js sectors.js ./
+COPY *.js ./
 COPY media ./media
 COPY public ./public
 COPY admin ./admin
