@@ -768,6 +768,7 @@ const dupM = require('./dup.js')({ db, save, log, DATA_DIR, rawVideos: () => por
 const evx = require('./events.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents(), people: peopleList, hl, publicVideo, detected: () => db.detected, fpGroup: ref => dupM.groupOf(ref) });
 const strm = require('./streams.js')({ db, save, ar, sec, evx, DATA_DIR, cutOf: ref => dupM.cutOf(ref) });
 const obsM = require('./obs.js')({ db, save, ins, evx, log, kickLast: () => kick.status().lastRun });
+const teamsM = require('./teams.js')({ db, save, buildQuiz: (sd, n) => portal.buildQuiz(sd, n), SALT });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
 const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d) => ar.audit(a, d), jobs: () => {
@@ -974,6 +975,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/puzzle' && req.method === 'POST') {
       if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
       const r = pz.answer(ip, (await readBody(req)).i);
+      if (!r.error) { const u = teamsM.who(cookies(req).mt_u); if (u) r.team = teamsM.onPuzzle(u, ip, r); }
       return send(res, r.error ? 400 : 200, r);
     }
     // ---- لحظات من كل الزوايا ----
@@ -991,6 +993,26 @@ const server = http.createServer(async (req, res) => {
       const per = ['day', 'week', 'month', 'year'].includes(Q.period) ? Q.period : 'week', f = { ch: String(Q.ch || '').slice(0, 80), sector: String(Q.sector || '').slice(0, 60) };
       if (p.endsWith('.csv')) { const c = obsM.csv(per, f, String(Q.type || '')); return c ? send(res, 200, c, 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="ghamida-${encodeURIComponent(String(Q.type))}-${per}.csv"`, 'Cache-Control': 'no-cache' }) : send(res, 400, { error: 'نوع التقرير غلط' }); }
       return send(res, 200, fCached('obs:' + per + ':' + f.ch + ':' + f.sector, 60e3, () => obsM.report(per, f)), undefined, { 'Cache-Control': 'public, max-age=60' });
+    }
+    // ---- حسابات الزوار والفصائل الجماعية ----
+    if (p.startsWith('/api/u/') || p.startsWith('/api/teams')) {
+      const NS = { 'Cache-Control': 'no-store' }, me = teamsM.who(cookies(req).mt_u);
+      const ck = t => `mt_u=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${t ? 60 * 86400 : 0}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
+      if (req.method === 'POST' && req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const b = req.method === 'POST' ? await readBody(req) : {}, out = (x, h = {}) => send(res, x.error ? 400 : 200, x, undefined, { ...NS, ...h });
+      if (p === '/api/u/me' && req.method === 'GET') return out({ user: teamsM.pubUser(me), icons: teamsM.ICONS, colors: teamsM.COLORS });
+      if ((p === '/api/u/signup' || p === '/api/u/login') && req.method === 'POST') { const r = p.endsWith('signup') ? teamsM.signup(ip, b) : teamsM.login(ip, b); if (r.error) return out(r); return out({ ok: true, user: r.user }, { 'Set-Cookie': ck(r.token) }); }
+      if (p === '/api/u/logout' && req.method === 'POST') { teamsM.logout(cookies(req).mt_u); return out({ ok: true }, { 'Set-Cookie': ck('') }); }
+      if (p === '/api/teams' && req.method === 'GET') return out(teamsM.ranking(Q.scope === 'all' ? 'all' : 'week'));
+      if (/^\/api\/teams\/[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const d = teamsM.page(p.slice(11), me); return d ? out(d) : send(res, 404, { error: 'الفريق مو موجود' }, undefined, NS); }
+      if (p === '/api/teams/report' && req.method === 'POST') return out(teamsM.report(me, ip, b));
+      if (!me) return send(res, 401, { error: 'سجّل دخول أول' }, undefined, NS);
+      if (p === '/api/u/delete' && req.method === 'POST') { const chk = teamsM.login(ip, { user: me.name, pass: b.pass }); if (chk.error) return out({ error: 'كلمة السر غلط' }); teamsM.logout(chk.token); teamsM.deleteMe(me); return out({ ok: true }, { 'Set-Cookie': ck('') }); }
+      if (p === '/api/teams/quiz' && req.method === 'GET') return out(teamsM.quizStart(me));
+      if (p === '/api/teams/quiz' && req.method === 'POST') return out(teamsM.quizAnswer(me, ip, b));
+      const act = { '/api/teams/create': 'create', '/api/teams/join': 'join', '/api/teams/leave': 'leave', '/api/teams/manage': 'manage' }[p];
+      if (act && req.method === 'POST') return out(teamsM[act](me, b));
+      return send(res, 404, { error: 'مو موجود' }, undefined, NS);
     }
     if (p === '/api/events' && req.method === 'GET') return send(res, 200, { items: evx.list() }, undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/events\/[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const e = evx.one(p.slice(12)); return e ? send(res, 200, e, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'الحدث مو موجود' }); }
@@ -1234,6 +1256,7 @@ const server = http.createServer(async (req, res) => {
       { const r = evx.admin(route, body, send, res); if (r !== false) return; }
       { const r = strm.admin(route, body, send, res); if (r !== false) return; }
       { const r = dupM.admin(route, body, send, res); if (r !== false) return; }
+      { const r = teamsM.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -1285,7 +1308,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams|observatory)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams|observatory|teams|team)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');

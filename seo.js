@@ -20,6 +20,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
     '/studio': ['استوديو التصاميم', 'صمّم بطاقات عن شخصيات وأخبار ميستري تاون للسناب والتيك توك والإكس.'],
     '/reels': ['ريلز ميستري تاون', 'لقطات قصيرة من بثوث ستريمرز ميستري تاون على كيك.'],
     '/observatory': ['المرصد الإعلامي للبلدة', 'إحصائيات نشاط أرشيف ميستري تاون: المقاطع والمشاهدات والقنوات والقطاعات والأحداث والبثوث، يومي وأسبوعي وشهري وسنوي، مع مقارنة الفترات وتصدير CSV.'],
+    '/teams': ['فصائل جمهور البلدة', 'فرق جمهور موقع البلدة الغامضة: تحديات وألغاز يومية وأسبوعية وترتيب الفرق. للترفيه داخل الموقع بس، مو فصائل رسمية في السيرفر.'],
     '/streams': ['أرشيف البثوث', 'بثوث ستريمرز ميستري تاون المحفوظة: فصول، لحظات مهمة، وبحث وفلاتر حسب الستريمر والقطاع والتاريخ والمدة.'],
     '/live': ['البث المباشر', 'مين يبث الحين من ستريمرز ميستري تاون، وأرشيف البثوث المحفوظة.'],
     '/sectors': ['قطاعات البلدة', 'أعضاء قطاعات ميستري تاون ورتبهم.'],
@@ -30,7 +31,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
     '/privacy': ['سياسة الخصوصية', 'كيف يتعامل موقع البلدة الغامضة مع بياناتك.'],
     '/terms': ['شروط الاستخدام وطلبات الإزالة', 'شروط استخدام موقع البلدة الغامضة، وطريقة طلب إزالة محتوى.'],
   };
-  const NOINDEX = /^\/(me|search|theme|id|match|badges|invite|puzzle|watch)(\/|$)/;
+  const NOINDEX = /^\/(me|search|theme|id|match|badges|invite|puzzle|watch|team)(\/|$)/;
   function meta(p) {
     const o = { path: p, noindex: NOINDEX.test(p) };
     let m;
@@ -65,7 +66,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
       o.ld = [crumbs([['مؤشر النفوذ', '/influence'], [h.name, p]])];
-    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
+    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|teams|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
     if (!o.title) { o.title = SITE; o.desc = STATIC['/'][1]; o.generic = true; }
     return o;
   }

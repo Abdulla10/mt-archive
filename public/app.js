@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/teams', '🏴', 'فصائل الجمهور', 'سوّ فريق مع ربعك وتنافسوا'],
     ['/observatory', '🛰️', 'المرصد الإعلامي', 'نشاط البلدة بالأرقام والرسوم'],
     ['/streams', '🔴', 'أرشيف البثوث', 'كل البثوث المحفوظة بفصولها ولحظاتها'],
     ['/events', '🧩', 'أحداث البلدة', 'كل حدث بمراحله ومن كل الزوايا'],
@@ -1679,6 +1680,9 @@ const routes = [
   [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', pageVod, 'بث محفوظ — البلدة الغامضة'],
+  [/^\/teams$/, 'play', pageTeams, 'فصائل الجمهور — البلدة الغامضة'],
+  [/^\/teams\/quiz$/, 'play', pageTeamQuiz, 'مسابقة الفرق — البلدة الغامضة'],
+  [/^\/team\/([a-f0-9]{10})$/, 'play', pageTeam, 'فصائل الجمهور — البلدة الغامضة'],
   [/^\/observatory$/, 'wiki', pageObservatory, 'المرصد الإعلامي — البلدة الغامضة'],
   [/^\/streams$/, 'live', pageStreams, 'أرشيف البثوث — البلدة الغامضة'],
   [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
@@ -1783,6 +1787,7 @@ async function puzzleBox(box, compact) {
     const b = e.target.closest('[data-pz]'); if (!b || b.disabled) return;
     box.querySelectorAll('[data-pz]').forEach(x => x.disabled = true); b.classList.add('pick');
     let r; try { r = await post('puzzle', { i: +b.dataset.pz }); } catch (er) { toast(er.message); box.querySelectorAll('[data-pz]').forEach(x => x.disabled = false); return; }
+    if (r.team?.pts) setTimeout(() => toast(`🏴 +${r.team.pts} نقاط لفريقك`), 900); else if (r.team?.note) setTimeout(() => toast(r.team.note), 900);
     const s2 = pzLoad(); s2.days ||= {};
     if (!s2.days[q.day]) {
       s2.streak = s2.last === dayAdd(q.day, -1) ? (s2.streak || 0) + 1 : s2.last === q.day ? s2.streak || 1 : 1;
@@ -2564,7 +2569,7 @@ async function pageMe() {
   const me = LS.get('mt_me'), fav = LS.get('mt_fav'), fl = follows(), si = syncInfo();
   const badges = new Set(LS.get('mt_bd').got || []);
   view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🏠 بلدتي</span>${head(me.name ? `أهلاً ${esc(me.name)} 👋` : 'بلدتي الخاصة', 'كل اللي يخصك في البلدة بمكان واحد. محفوظ في جهازك، ومحد يشوفه غيرك')}
-    <nav class="mnav">${[['mcont', '▶ كمل'], ['mfeed', '📰 يهمك'], ['mfol', '⭐ متابعاتي'], ['msave', '🔖 المحفوظات'], ['mhist', '🕘 السجل'], ['mlive', '🔴 البثوث'], ['mbd', '🏅 الشارات'], ['mnot', '🔔 الإشعارات'], ['msync', '🔄 المزامنة'], ['mdata', '🗂️ بياناتي']].map(([i, t]) => `<a href="#${i}">${t}</a>`).join('')}</nav>
+    <nav class="mnav">${[['mcont', '▶ كمل'], ['mfeed', '📰 يهمك'], ['mfol', '⭐ متابعاتي'], ['msave', '🔖 المحفوظات'], ['mhist', '🕘 السجل'], ['mlive', '🔴 البثوث'], ['mbd', '🏅 الشارات'], ['macc', '👤 حسابك'], ['mnot', '🔔 الإشعارات'], ['msync', '🔄 المزامنة'], ['mdata', '🗂️ بياناتي']].map(([i, t]) => `<a href="#${i}">${t}</a>`).join('')}</nav>
     <div id="mcont" class="mblk"></div>
     <div id="mfeed" class="mblk"><h3 class="sh3">📰 أخبار ومقاطع تهمك</h3><div id="mfeedB"><div class="sk-w"><div class="sk-r"></div></div></div></div>
     <div id="mfol" class="mblk"><h3 class="sh3">⭐ الشخصيات اللي تتابعها</h3>${fl.length ? `<div class="wchips">${fl.map(f => `<span class="wchip"><a href="/wiki/${esc(f.id)}" data-go>${esc(f.name)}</a><button data-follow="${esc(f.id)}" data-fname="${esc(f.name)}" class="on" aria-label="الغِ المتابعة">✕</button></span>`).join('')}</div>` : '<p class="hint">ما تتابع أحد للحين. افتح أي شخصية في <a href="/wiki" data-go>الموسوعة</a> واضغط «☆ تابع».</p>'}
@@ -2572,7 +2577,7 @@ async function pageMe() {
     <div id="msave" class="mblk"></div><div id="mhist" class="mblk"></div>
     <div id="mlive" class="mblk"><h3 class="sh3">🔴 بثوثك المفضلة</h3><div id="mliveB"><span class="hint">…</span></div></div>
     <div id="mbd" class="mblk"><h3 class="sh3">🏅 شاراتك <small>${nf.format(badges.size)} من ${nf.format(BADGES.length)}</small></h3><div class="mbdg">${BADGES.map(([id, ic, t, d]) => `<span class="${badges.has(id) ? 'on' : ''}" title="${esc(d)}">${ic}<small>${esc(t)}</small></span>`).join('')}</div><a class="more" href="/badges" data-go>كل الشارات وكيف تاخذها ‹</a></div>
-    <div id="mnot" class="mblk"></div><div id="msync" class="mblk"></div>
+    <div id="macc" class="mblk"></div><div id="mnot" class="mblk"></div><div id="msync" class="mblk"></div>
     <div id="mdata" class="mblk"><h3 class="sh3">🗂️ بياناتك</h3>
       <p class="hint">كل بياناتك (متابعاتك، محفوظاتك، سجلك، شاراتك) محفوظة في متصفح جهازك بس. ما نطلب اسمك الحقيقي ولا إيميلك ولا رقمك. لو شغّلت المزامنة، تنحفظ نسخة عندنا مربوطة برمزك السري بس.</p>
       <div class="mbtns"><button class="btn ghost" id="mExp">⬇️ نزّل نسخة من بياناتك</button><button class="btn ghost" id="mHistDel">🧹 امسح سجل المشاهدة</button><button class="btn ghost danger" id="mAllDel">🗑️ امسح كل بياناتي</button></div></div>
@@ -2612,6 +2617,16 @@ async function pageMe() {
       + (rest.length ? `<details class="fpanel"><summary>➕ أضف بث</summary><div class="chips" style="padding:0 14px 14px">${rest.map(k => `<button class="chip" data-addstream="${esc(k.slug)}">${k.live ? '🔴 ' : ''}${esc(k.name)}</button>`).join('')}</div></details>` : '');
   };
   paintLive();
+  // الحساب (للفصائل الجماعية)
+  const paintAcc = async () => {
+    const u = await meU(true);
+    $('macc').innerHTML = `<h3 class="sh3">👤 حسابك</h3>` + (u ? `<p class="hint">داخل باسم <b>${esc(u.name)}</b>${u.team ? ` · <a href="/team/${esc(u.team)}" data-go>فريقك</a>` : ' · <a href="/teams" data-go>ادخل فريق</a>'}</p><div class="mbtns"><button class="btn ghost" id="mOut">خروج</button><button class="btn ghost danger" id="mDelAcc">🗑️ احذف حسابي</button></div>`
+      : `<p class="hint">الحساب للفصائل الجماعية بس (اسم وكلمة سر، بدون إيميل). باقي «بلدتي» يشتغل بدون حساب.</p><button class="btn ghost" id="mIn">دخول / حساب جديد</button>`);
+    if ($('mIn')) $('mIn').onclick = () => authBox(paintAcc);
+    if ($('mOut')) $('mOut').onclick = async () => { await post('u/logout', {}).catch(() => {}); ME_U = null; paintAcc(); };
+    if ($('mDelAcc')) $('mDelAcc').onclick = async () => { const pw = prompt('عشان نحذف حسابك نهائياً (ويطلع من فريقه)، اكتب كلمة السر:'); if (!pw) return; try { await post('u/delete', { pass: pw }); ME_U = null; toast('انحذف حسابك'); paintAcc(); } catch (err) { toast(err.message); } };
+  };
+  paintAcc();
   // الإشعارات
   const paintNot = () => {
     const n = LS.get('mt_notif'), on = notifOn(), can = 'Notification' in window && 'serviceWorker' in navigator;
@@ -3099,6 +3114,96 @@ async function pageObservatory() {
   $('obP').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.period = b.dataset.p; $('obP').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); load(); };
   view.onclick = e => { const g = e.target.closest('.ob'); if (!g) return; const w = g.closest('.ocw'); w.querySelectorAll('.ob.on').forEach(x => x.classList.remove('on')); g.classList.add('on'); w.querySelector('.ocv').textContent = g.dataset.v; };
   load();
+}
+
+// ================= حسابات الزوار + الفصائل الجماعية =================
+let ME_U;   // undefined = ما جبناه، null = مو مسجّل
+async function meU(force) { if (ME_U === undefined || force) { try { const r = await get('u/me'); ME_U = r.user; meU.icons = r.icons; meU.colors = r.colors; } catch { ME_U = null; } } return ME_U; }
+function authBox(after) {
+  sheet(`<h3>👤 حسابك في البلدة الغامضة</h3><p class="hint">اسم مستخدم وكلمة سر بس. ما نطلب إيميل ولا رقم.</p>
+    <div class="ftypes" id="auT"><button class="on" data-m="login">دخول</button><button data-m="signup">حساب جديد</button></div>
+    <form id="auF" class="rqform" style="padding:0"><label>اسم المستخدم (إنجليزي)<input name="user" autocomplete="username" autocapitalize="none" dir="ltr" required></label><label>كلمة السر<input name="pass" type="password" autocomplete="current-password" required minlength="8"></label>
+    <button class="btn primary" type="submit">دخول</button><p class="hint" id="auE"></p><p class="hint" id="auN" hidden>⚠️ احفظ كلمة السر عندك. ما نقدر نرجّعها لأن ما عندنا إيميلك.</p></form>`);
+  let mode = 'login';
+  $('auT').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; $('auT').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('auF').querySelector('button').textContent = mode === 'login' ? 'دخول' : 'سوّ الحساب'; $('auF').pass.autocomplete = mode === 'login' ? 'current-password' : 'new-password'; $('auN').hidden = mode === 'login'; };
+  $('auF').onsubmit = async e => { e.preventDefault(); $('auE').textContent = ''; try { const r = await post('u/' + mode, { user: e.target.user.value.trim(), pass: e.target.pass.value }); ME_U = r.user; $('sheet').hidden = true; toast(mode === 'login' ? `أهلاً ${r.user.name} 👋` : 'انسوى حسابك ✓'); after?.(); } catch (err) { $('auE').textContent = err.message; } };
+}
+const teamBadge = t => `<span class="tbadge" style="--tc:${esc(t.color)}">${esc(t.icon)}</span>`;
+async function pageTeams() {
+  const P = new URLSearchParams(location.search); let scope = P.get('scope') === 'all' ? 'all' : 'week';
+  const u = await meU();
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🏴 فصائل الجمهور</span>${head('فرق جمهور البلدة', 'سوّ فريق مع ربعك، حلّوا لغز اليوم ومسابقة الأسبوع، وتنافسوا على الترتيب. للترفيه داخل الموقع بس، مو فصائل رسمية في السيرفر، وما فيها عملات ولا مشتريات')}
+    <div id="tmMe"></div><div class="ftypes" id="tmS"><button data-s="week" class="${scope === 'week' ? 'on' : ''}">ترتيب هالأسبوع</button><button data-s="all" class="${scope === 'all' ? 'on' : ''}">الترتيب العام</button></div><div id="tmL"><div class="sk-w"><div class="sk-r"></div></div></div>
+    <details class="fpanel"><summary>🧮 كيف تنجمع النقاط؟</summary><div class="legal" style="padding:0 14px 14px" id="tmPts"></div></details></section></div>`;
+  const myBox = async () => {
+    const me = await meU();
+    if (!me) { $('tmMe').innerHTML = `<div class="tmcta"><b>تبي تنافس؟</b><span>سوّ حساب (اسم وكلمة سر بس)، وبعدها سوّ فريق أو ادخل فريق ربعك برمز الدعوة</span><button class="btn primary" id="tmLog">دخول / حساب جديد</button></div>`; $('tmLog').onclick = () => authBox(myBox); return; }
+    if (me.team) { $('tmMe').innerHTML = `<a class="hslink" href="/team/${esc(me.team)}" data-go>🏴 فريقك: افتح صفحة الفريق ‹</a><a class="hslink" href="/teams/quiz" data-go>🧠 مسابقة الأسبوع للفرق ‹</a>`; return; }
+    const ic = meU.icons || [], co = meU.colors || [];
+    $('tmMe').innerHTML = `<div class="tmcta"><b>أهلاً ${esc(me.name)} 👋 أنت للحين مو في فريق</b>
+      <form id="tmJ" class="mcodein"><input name="c" placeholder="عندك رمز دعوة؟ اكتبه هني" autocapitalize="none" dir="ltr"><button class="btn ghost">ادخل</button></form>
+      <details class="fpanel"><summary>➕ سوّ فريق جديد</summary><form id="tmC" class="rqform"><label>اسم الفريق<input name="name" maxlength="24" required></label><label>وصف قصير<input name="desc" maxlength="200"></label>
+        <label>الشعار</label><div class="tmic" id="tmIc">${ic.map((x, i) => `<button type="button" data-ic="${x}" class="${i ? '' : 'on'}">${x}</button>`).join('')}</div>
+        <label>اللون</label><div class="stcol" id="tmCo">${co.map((x, i) => `<button type="button" data-co="${x}" style="--c:${x}" class="${i ? '' : 'on'}"></button>`).join('')}</div>
+        <button class="btn primary">سوّ الفريق</button></form></details></div>`;
+    let icon = ic[0], color = co[0];
+    $('tmIc').onclick = e => { const b = e.target.closest('[data-ic]'); if (!b) return; icon = b.dataset.ic; $('tmIc').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    $('tmCo').onclick = e => { const b = e.target.closest('[data-co]'); if (!b) return; color = b.dataset.co; $('tmCo').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    $('tmC').onsubmit = async e => { e.preventDefault(); try { const r = await post('teams/create', { name: e.target.name.value, desc: e.target.desc.value, icon, color }); await meU(true); history.pushState(null, '', '/team/' + r.id); render(); } catch (err) { toast(err.message); } };
+    $('tmJ').onsubmit = async e => { e.preventDefault(); try { const r = await post('teams/join', { code: e.target.c.value }); await meU(true); history.pushState(null, '', '/team/' + r.id); render(); } catch (err) { toast(err.message); } };
+  };
+  async function load() {
+    history.replaceState(null, '', '/teams' + (scope === 'all' ? '?scope=all' : ''));
+    let d; try { d = await get('teams?scope=' + scope); } catch { $('tmL').innerHTML = '<div class="empty">ما قدرنا نجيب الفرق</div>'; return; }
+    $('tmPts').innerHTML = `<ul><li>حل <b>لغز اليوم</b> صح: ${d.points.puzzle} نقاط للفريق (مرة وحدة لكل عضو باليوم).</li><li><b>تحدي اليوم الجماعي:</b> إذا ٣ أعضاء أو أكثر حلّوا لغز اليوم: ${d.points.groupDay} نقطة.</li><li><b>تحدي الأسبوع:</b> إذا الفريق حل اللغز في ٥ أيام مختلفة: ${d.points.activeWeek} نقطة.</li><li><b>مسابقة الأسبوع:</b> ${d.points.quizQ} نقاط لكل جواب صح (مرة وحدة لكل عضو بالأسبوع).</li></ul><p>كل النتائج يتحقق منها السيرفر. النتيجة ما تنحسب للفريق إذا: الحساب عمره أقل من ساعة، أو العضو انضم للفريق نفس اليوم، أو أكثر من ٣ حسابات من نفس الجهاز.</p>`;
+    $('tmL').innerHTML = d.items.length ? `<ol class="inl">${d.items.map((t, i) => `<li><a href="/team/${esc(t.id)}" data-go><span class="inr">${nf.format(i + 1)}</span>${teamBadge(t)}<span class="inb"><b>${esc(t.name)}</b><small>${nf.format(t.n)} عضو${t.desc ? ' · ' + esc(t.desc.slice(0, 60)) : ''}</small></span><span class="inm"><b>${nf.format(scope === 'all' ? t.total : t.week)}</b><small>نقطة</small></span></a></li>`).join('')}</ol>` : '<div class="empty">للحين ما في فرق. كن أول واحد يسوي فريق!</div>';
+  }
+  $('tmS').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; scope = b.dataset.s; $('tmS').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); load(); };
+  myBox(); load();
+}
+async function pageTeam(tid) {
+  const d = await get('teams/' + tid); document.title = d.name + ' — فصائل الجمهور';
+  const lead = d.my === 'leader', mng = d.my === 'leader' || d.my === 'deputy';
+  view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="/teams" data-go>${I.back} الفرق</a>
+    <div class="tmhead" style="--tc:${esc(d.color)}">${teamBadge(d)}<div><h1>${esc(d.name)}</h1>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${nf.format(d.n)} من ${nf.format(d.maxMembers)} عضو · ترتيبه هالأسبوع #${nf.format(d.rank)}</small></div></div>
+    <div class="sc-sum"><div><b>${nf.format(d.week)}</b><span>نقاط هالأسبوع</span></div><div><b>${nf.format(d.total)}</b><span>كل النقاط</span></div><div><b>#${nf.format(d.rank)}</b><span>الترتيب</span></div></div>
+    <h3 class="sh3">🎯 التحديات</h3><div class="tmch"><div class="${d.challenges.today.done ? 'ok' : ''}"><b>تحدي اليوم الجماعي</b><span>${nf.format(d.challenges.today.solved)} من ${nf.format(d.challenges.today.need)} أعضاء حلّوا <a href="/puzzle" data-go>لغز اليوم</a></span>${d.challenges.today.done ? '<i>✓ تم +' + d.points.groupDay + '</i>' : ''}</div>
+      <div class="${d.challenges.week.done ? 'ok' : ''}"><b>تحدي الأسبوع</b><span>الفريق حل اللغز في ${nf.format(d.challenges.week.days)} من ${nf.format(d.challenges.week.need)} أيام</span>${d.challenges.week.done ? '<i>✓ تم +' + d.points.activeWeek + '</i>' : ''}</div>
+      <div><b>مسابقة الأسبوع</b><span>كل عضو يجاوب مرة وحدة، و${d.points.quizQ} نقاط لكل جواب صح</span>${d.my ? '<a class="btn primary" href="/teams/quiz" data-go>ادخل المسابقة</a>' : ''}</div></div>
+    ${d.code ? `<h3 class="sh3">📨 دعوة ربعك</h3><div class="mcode"><code>${esc(d.code)}</code><button class="btn ghost" id="tmCopy">📋 انسخ رابط الدعوة</button><button class="btn ghost" id="tmNewC">🔄 رمز جديد</button></div><p class="hint">اللي عنده الرمز يقدر يدخل الفريق. لو انتشر غيّره.</p>` : ''}
+    <h3 class="sh3">👥 الأعضاء</h3><ul class="tmmem">${d.members.map(m => `<li><b>${esc(m.name)}</b><small>${esc(m.roleName)}${m.today ? ' · ✓ حل لغز اليوم' : ''}${m.quiz !== null ? ' · المسابقة: ' + nf.format(m.quiz) : ''}</small>${d.my && m.id !== ME_U?.id && (lead || (d.my === 'deputy' && m.role === 'member')) ? `<span class="tmact">${lead ? `<button class="mini" data-tm="deputy" data-u="${esc(m.id)}">${m.role === 'deputy' ? 'شيل النائب' : 'خلّه نائب'}</button><button class="mini" data-tm="transfer" data-u="${esc(m.id)}">سلّمه القيادة</button>` : ''}${m.role !== 'leader' ? `<button class="mini" data-tm="kick" data-u="${esc(m.id)}">اطرده</button>` : ''}</span>` : ''}</li>`).join('')}</ul>
+    ${lead ? `<details class="fpanel"><summary>✏️ عدّل الفريق</summary><form id="tmE" class="rqform"><label>الاسم<input name="name" maxlength="24" value="${esc(d.name)}"></label><label>الوصف<input name="desc" maxlength="200" value="${esc(d.desc)}"></label><button class="btn primary">حفظ</button></form></details>` : ''}
+    <h3 class="sh3">🏅 سجل الإنجازات</h3><ol class="dtl">${d.log.map(l => `<li><time>${date(l.at)}</time><b>${esc(l.text)}</b>${l.pts ? `<span class="hint">+${nf.format(l.pts)} نقطة</span>` : ''}</li>`).join('') || '<li><p class="hint">للحين ما في إنجازات</p></li>'}</ol>
+    ${d.my ? '<button class="btn ghost danger" id="tmLeave">اطلع من الفريق</button>' : ''}
+    <details class="fpanel" style="margin-top:14px"><summary>🚩 بلّغ عن الفريق (اسم أو وصف مسيء)</summary><form id="tmR" class="rqform"><label>السبب<textarea name="why" rows="2" maxlength="300" required></textarea></label><button class="btn ghost">أرسل البلاغ</button></form></details></section></div>`;
+  const re = () => { meU(true).then(() => pageTeam(tid)); };
+  view.onclick = async e => { const b = e.target.closest('[data-tm]'); if (!b) return; if (b.dataset.tm !== 'deputy' && !confirm('متأكد؟')) return; try { await post('teams/manage', { action: b.dataset.tm, uid: b.dataset.u }); re(); } catch (err) { toast(err.message); } };
+  if ($('tmCopy')) $('tmCopy').onclick = () => share('ادخل فريقي «' + d.name + '» في البلدة الغامضة. رمز الدعوة: ' + d.code, '/teams');
+  if ($('tmNewC')) $('tmNewC').onclick = async () => { try { await post('teams/manage', { action: 'code' }); re(); } catch (err) { toast(err.message); } };
+  if ($('tmE')) $('tmE').onsubmit = async e => { e.preventDefault(); try { await post('teams/manage', { action: 'edit', name: e.target.name.value, desc: e.target.desc.value }); toast('انحفظ ✓'); re(); } catch (err) { toast(err.message); } };
+  if ($('tmLeave')) $('tmLeave').onclick = async () => { if (!confirm(d.my === 'leader' && d.n > 1 ? 'أنت القائد. لو طلعت، النائب أو أقدم عضو يصير القائد. متأكد؟' : 'تطلع من الفريق؟ ما تقدر تدخل فريق ثاني إلا بعد ٢٤ ساعة')) return; try { await post('teams/leave', {}); await meU(true); history.pushState(null, '', '/teams'); render(); } catch (err) { toast(err.message); } };
+  $('tmR').onsubmit = async e => { e.preventDefault(); try { await post('teams/report', { tid, why: e.target.why.value }); e.target.innerHTML = '<p class="rqok">✓ وصل البلاغ للإدارة</p>'; } catch (err) { toast(err.message); } };
+}
+async function pageTeamQuiz() {
+  const me = await meU();
+  view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="/teams" data-go>${I.back} الفرق</a><span class="kicker">🧠 مسابقة الأسبوع</span>${head('مسابقة الفرق الأسبوعية', 'نفس الأسئلة للكل، من أرشيف مقاطع البلدة. تجاوب مرة وحدة بالأسبوع')}<div id="qzB"></div></section></div>`;
+  if (!me) { $('qzB').innerHTML = '<div class="empty">سجّل دخول أول عشان تدخل المسابقة</div><button class="btn primary" id="qzL">دخول / حساب جديد</button>'; $('qzL').onclick = () => authBox(pageTeamQuiz); return; }
+  let d; try { d = await get('teams/quiz'); } catch (e) { $('qzB').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (d.done) { $('qzB').innerHTML = `<div class="empty">جاوبت مسابقة هالأسبوع وجبت ${nf.format(d.score)}. تعال الأسبوع الجاي 💪</div>`; return; }
+  let n = 0, score = 0;
+  const show = () => {
+    const q = d.questions[n];
+    $('qzB').innerHTML = `<p class="hint">سؤال ${nf.format(n + 1)} من ${nf.format(d.total)}${me.team ? '' : ' · أنت مو في فريق، نتيجتك ما تنحسب لفريق'}</p><div class="qzq"><b>${esc(q.q)}</b>${q.sub ? `<small>«${esc(q.sub)}»</small>` : ''}${q.img ? `<img src="${esc(thumbOk(q.img))}" alt="" loading="lazy">` : ''}<div class="qzo">${q.opts.map((o, i) => `<button class="btn ghost" data-i="${i}">${esc(o)}</button>`).join('')}</div></div>`;
+    $('qzB').querySelector('.qzo').onclick = async e => {
+      const b = e.target.closest('[data-i]'); if (!b) return; $('qzB').querySelectorAll('.qzo button').forEach(x => x.disabled = true);
+      try {
+        const r = await post('teams/quiz', { sid: d.sid, n, i: +b.dataset.i }); if (r.correct) score++;
+        b.classList.add(r.correct ? 'ok' : 'no'); $('qzB').querySelectorAll('.qzo button')[r.a]?.classList.add('ok');
+        setTimeout(() => { n++; if (r.done) $('qzB').innerHTML = `<div class="empty">🏁 خلصت! جبت ${nf.format(r.score ?? score)} من ${nf.format(d.total)}${r.pts ? ` و+${nf.format(r.pts)} نقطة لفريقك 🎉` : ''}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}</div><a class="btn primary" href="${me.team ? '/team/' + esc(me.team) : '/teams'}" data-go>رجوع</a>`; else show(); }, 1300);
+      } catch (err) { toast(err.message); $('qzB').querySelectorAll('.qzo button').forEach(x => x.disabled = false); }
+    };
+  };
+  show();
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)

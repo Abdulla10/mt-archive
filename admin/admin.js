@@ -250,7 +250,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); dupLoad(); setInterval(() => { if (!document.hidden) dupLoad(); }, 20000); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); dupLoad(); setInterval(() => { if (!document.hidden) dupLoad(); }, 20000); tmLoad(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -907,6 +907,24 @@ document.addEventListener('click', async e => {
   try {
     if (D.dups) { await api('dup-set', { id: D.dups, status: D.st }); dupLoad(); }
     else if (D.dupp) { await api('dup-primary', { ref: D.dupp }); toast('تمام ✓'); dupLoad(); }
+  } catch (err) { toast(err.message); }
+});
+
+// ---- فصائل الجمهور ----
+async function tmLoad() {
+  let d; try { d = await api('tm-list', {}); } catch { return; }
+  $('tmRep').innerHTML = d.reports.length ? `<p class="sub" style="font-weight:700">🚩 بلاغات (${d.reports.length})</p>` + d.reports.map(r => `<div class="trreq"><b>${esc(r.name)}</b><span>${esc(r.why)}</span><span class="smp">${r.by ? 'من ' + esc(r.by) + ' · ' : ''}${new Date(r.at).toLocaleString('ar-AE')}</span><button class="btn outline sm" type="button" data-tmrep="${esc(r.id)}">تمت المراجعة</button></div>`).join('') : '';
+  $('tmAdm').innerHTML = `<li><span class="sub">${d.teams.length} فريق · ${d.users} حساب</span></li>` + d.teams.map(t => `<li><span>${esc(t.icon)} <b>${esc(t.name)}</b>${t.hidden ? ' (مخفي)' : ''}<span class="smp">${t.n} عضو · ${t.total} نقطة · القائد ${esc(t.leader || '')}</span><span class="smp">${t.members.map(m => `${esc(m.name)}${m.banned ? ' (موقوف)' : ''} <button class="mini" data-tmk="${esc(t.id)}" data-u="${esc(m.id)}">طرد</button><button class="mini" data-tmb="${esc(m.id)}">${m.banned ? 'فك الإيقاف' : 'أوقف الحساب'}</button>`).join(' · ')}</span></span><span style="display:flex;gap:4px"><button class="mini" data-tmh="${esc(t.id)}">${t.hidden ? 'أظهر' : 'أخفِ'}</button><button class="mini" data-tmn="${esc(t.id)}">غيّر الاسم</button><button class="mini" data-tmd="${esc(t.id)}">حذف</button></span></li>`).join('');
+}
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  try {
+    if (D.tmrep) { await api('tm-report', { id: D.tmrep }); tmLoad(); }
+    else if (D.tmh) { await api('tm-hide', { tid: D.tmh }); tmLoad(); }
+    else if (D.tmn) { const n = prompt('الاسم الجديد للفريق:'); if (n) { await api('tm-rename', { tid: D.tmn, name: n, clearDesc: confirm('تمسح الوصف بعد؟') }); tmLoad(); } }
+    else if (D.tmd) { if (confirm('تحذف الفريق؟ أعضاؤه يطلعون منه')) { await api('tm-delete', { tid: D.tmd }); tmLoad(); } }
+    else if (D.tmk) { if (confirm('تطرده من الفريق؟')) { await api('tm-kick', { tid: D.tmk, uid: D.u }); tmLoad(); } }
+    else if (D.tmb) { await api('tm-ban', { uid: D.tmb }); tmLoad(); }
   } catch (err) { toast(err.message); }
 });
 }
