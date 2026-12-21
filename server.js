@@ -1225,7 +1225,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
   } catch (e) {

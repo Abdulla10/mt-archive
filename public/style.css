@@ -1455,3 +1455,11 @@ button.chip{font:inherit;cursor:pointer;min-height:38px}
 .mcodein{display:flex;gap:8px;margin-top:10px}.mcodein input{flex:1;min-width:0;font:700 16px ui-monospace,Menlo,monospace;color:var(--ink);background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:10px;text-transform:uppercase}
 .rsave{bottom:80px;font-size:20px}.rsave.on{background:rgba(var(--goC),.55)}
 .savebtn{background:var(--s2);color:var(--ink);border:1px solid var(--line)}.savebtn.on{background:rgba(var(--goC),.25)}
+/* ===== الاستوديو ===== */
+.stu{display:grid;gap:16px;margin-top:8px}@media(min-width:900px){.stu{grid-template-columns:minmax(0,1fr) 380px;align-items:start}}
+.stprev{background:repeating-conic-gradient(var(--s1) 0 25%,var(--s2) 0 50%) 0 0/22px 22px;border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;place-items:center}
+.stprev canvas{max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.stctl{display:grid;gap:10px}.stctl label{display:grid;gap:5px;font-size:13px;color:var(--mute)}
+.stctl select,.stctl input,.stctl textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:10px}
+.stg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stcol{display:flex;gap:10px}.stcol button{width:40px;height:40px;border-radius:50%;background:var(--c);border:3px solid transparent;cursor:pointer}.stcol button.on{border-color:#fff;box-shadow:0 0 0 2px var(--c)}

@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/studio', '🎨', 'استوديو التصاميم', 'صمّم بطاقة للسناب والتيك توك والإكس'],
     ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك وشاراتك'],
     ['/docs', '🎞️', 'وثائقيات البلدة', 'قصص البلدة فصول من مصادرها'],
     ['/facts', '🧐', 'حقيقة أم إشاعة؟', 'أخبار البلدة بعد التحقق منها'],
@@ -1647,6 +1648,7 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/studio$/, 'wiki', pageStudio, 'استوديو التصاميم — البلدة الغامضة'],
   [/^\/me$/, 'wiki', pageMe, 'بلدتي — البلدة الغامضة'],
   [/^\/facts$/, 'wiki', pageFacts, 'حقيقة أم إشاعة — البلدة الغامضة'],
   [/^\/facts\/([a-f0-9]{10})$/, 'wiki', pageFact, 'حقيقة أم إشاعة — البلدة الغامضة'],
@@ -2649,6 +2651,186 @@ async function pageMe() {
     else if (D.addstream) { const f = LS.get('mt_fav'); f.streams = [...new Set([...(f.streams || []), D.addstream])].slice(0, 40); LS.set('mt_fav', f); syncSoon(); paintLive(); }
     else if (D.unstream) { const f = LS.get('mt_fav'); f.streams = (f.streams || []).filter(x => x !== D.unstream); LS.set('mt_fav', f); if (liveF().includes(D.unstream)) { try { localStorage.setItem('mt_livef', JSON.stringify(liveF().filter(x => x !== D.unstream))); } catch {} syncLive(); } syncSoon(); paintLive(); }
   };
+}
+
+// ================= استوديو صناع المحتوى =================
+// التصميم ينرسم في جهازك (canvas) من بيانات الموقع الموثقة. الصورة اللي ترفعها ما تطلع من جهازك أبد
+const ST_SIZES = { story: ['سناب / تيك توك / ستوري', 1080, 1920], post: ['إنستغرام (طولي)', 1080, 1350], square: ['مربع', 1080, 1080], x: ['إكس (عرضي)', 1600, 900] };
+const ST_COLORS = { green: ['أخضر البلدة', '#0e9f6e', '#e9b949', '#06140f'], gold: ['ذهبي', '#c99a2e', '#f5d27a', '#120e05'], red: ['أحمر', '#d64545', '#ffb4a2', '#160707'], blue: ['أزرق', '#2f7fe0', '#9cd0ff', '#060d18'], purple: ['بنفسجي', '#8b5cf6', '#e0ccff', '#0e0818'] };
+const ST_FONTS = { kufi: ['كوفي عريض', '"Noto Kufi Arabic"'], alex: ['الإسكندرية', '"Alexandria"'], plex: ['بلكس هادي', '"IBM Plex Sans Arabic"'] };
+const ST_TPL = { classic: 'كلاسيكي', bold: 'جريء (الصورة كاملة)', clean: 'بسيط' };
+const ST_TYPES = { char: ['👤', 'بطاقة شخصية'], news: ['📰', 'بطاقة خبر'], stats: ['📈', 'بطاقة إحصائيات'], promo: ['📋', 'ترقية أو تعيين'], event: ['🎬', 'بطاقة حدث'] };
+const stImg = src => new Promise(ok => { if (!src) return ok(null); const im = new Image(); if (/^https?:/.test(src)) im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+function stWrap(ctx, text, maxW, maxLines) {
+  const words = String(text || '').split(/\s+/).filter(Boolean), lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; let l = lines[maxLines - 1]; while (l && ctx.measureText(l + '…').width > maxW) l = l.split(' ').slice(0, -1).join(' '); lines[maxLines - 1] = l + '…'; }
+  return lines;
+}
+function stFit(ctx, text, font, weight, maxW, maxLines, big, small) {
+  for (let s = big; s >= small; s -= 4) { ctx.font = `${weight} ${s}px ${font}`; const L = stWrap(ctx, text, maxW, 99); if (L.length <= maxLines) return { s, L }; }
+  ctx.font = `${weight} ${small}px ${font}`; return { s: small, L: stWrap(ctx, text, maxW, maxLines) };
+}
+function stRR(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function stCover(ctx, im, x, y, w, h) { const r = Math.max(w / im.width, h / im.height), iw = im.width * r, ih = im.height * r; ctx.drawImage(im, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); }
+async function stDraw(cv, o) {
+  const [, W, H] = ST_SIZES[o.size], [, ac, ac2, bg] = ST_COLORS[o.color], F = ST_FONTS[o.font][1];
+  cv.width = W; cv.height = H; const ctx = cv.getContext('2d'); ctx.direction = 'rtl'; ctx.textBaseline = 'alphabetic';
+  try { await Promise.all([900, 700, 500].map(w => document.fonts.load(`${w} 40px ${F}`, 'البلدة'))); } catch {}
+  const wide = W / H > 1.2, P = Math.round(W * (wide ? .05 : .07)), R = W - P, im = o.img;
+  // الخلفية
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, bg); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W * .85, H * .1, 0, W * .85, H * .1, W * .9); glow.addColorStop(0, ac + '55'); glow.addColorStop(1, ac + '00'); ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  let top = P;
+  if (im && o.tpl === 'bold') {
+    stCover(ctx, im, 0, 0, W, H);
+    const sh = ctx.createLinearGradient(0, H * .25, 0, H); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(.55, 'rgba(0,0,0,.78)'); sh.addColorStop(1, 'rgba(0,0,0,.95)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
+    top = wide ? H * .38 : H * .5;
+  } else if (im && o.tpl === 'classic') {
+    const ih = wide ? H - 2 * P - 120 : Math.round(H * (o.size === 'story' ? .36 : .4)), iw = wide ? Math.round(W * .42) : W - 2 * P;
+    ctx.save(); stRR(ctx, wide ? P : P, P, iw, ih, 34); ctx.clip(); stCover(ctx, im, wide ? P : P, P, iw, ih); ctx.restore();
+    ctx.lineWidth = 4; ctx.strokeStyle = ac2 + 'aa'; stRR(ctx, P, P, iw, ih, 34); ctx.stroke();
+    if (wide) { o._left = P + iw + P * .8; } else top = P + ih + P * .7;
+  } else top = wide ? P * 1.6 : H * (o.size === 'story' ? .2 : .12);
+  const L0 = o._left || P, TW = R - L0, fy0 = H - (wide ? 92 : 128);
+  // نرسم مرة مخفية عشان نعرف طول المحتوى، وبعدين نوسّطه في المساحة الفاضية
+  const content = top => {
+  // الشارة الصغيرة فوق العنوان
+    ctx.font = `800 ${Math.round(W * (wide ? .022 : .034))}px ${F}`; const kw = ctx.measureText(o.kicker).width + 50, kh = Math.round(W * (wide ? .045 : .066));
+    ctx.fillStyle = ac; stRR(ctx, R - kw, top, kw, kh, kh / 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText(o.kicker, R - 25, top + kh * .7);
+    top += kh + P * .45;
+    // العنوان
+    const big = o.tpl === 'clean' ? (wide ? 96 : 120) : (wide ? 80 : 96), T = stFit(ctx, o.title, F, 900, TW, o.tpl === 'clean' ? 5 : 3, big, wide ? 44 : 56);
+    ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 18;
+    for (const l of T.L) { top += T.s * 1.18; ctx.fillText(l, R, top); }
+    ctx.shadowBlur = 0; top += T.s * .5;
+    // سطر وصف
+    if (o.sub) { const S = stFit(ctx, o.sub, F, 500, TW, wide ? 2 : 4, wide ? 34 : 42, 28); ctx.fillStyle = 'rgba(255,255,255,.82)'; for (const l of S.L) { top += S.s * 1.45; ctx.fillText(l, R, top); } top += S.s * .7; }
+    // الأرقام (بطاقات صغيرة)
+    const stats = (o.stats || []).slice(0, 4);
+    if (stats.length) {
+      const gap = 18, cols = wide ? Math.min(stats.length, 4) : Math.min(stats.length, 2), bw = (TW - gap * (cols - 1)) / cols, bh = wide ? 120 : 150;
+      stats.forEach((s, i) => {
+        const c = i % cols, r = Math.floor(i / cols), x = R - (c + 1) * bw - c * gap, y = top + 20 + r * (bh + gap);
+        ctx.fillStyle = 'rgba(255,255,255,.07)'; stRR(ctx, x, y, bw, bh, 24); ctx.fill(); ctx.strokeStyle = ac2 + '55'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = ac2; ctx.font = `900 ${wide ? 46 : 56}px ${F}`; ctx.fillText(String(s[0]), x + bw / 2, y + bh * .52);
+        ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `500 ${wide ? 24 : 28}px ${F}`; ctx.fillText(s[1], x + bw / 2, y + bh * .82); ctx.textAlign = 'right';
+      });
+      top += 20 + Math.ceil(stats.length / cols) * (bh + gap);
+    }
+    // قائمة (ترتيب المؤشر)
+    if (o.rows && o.rows.length) {
+      const rh = wide ? 72 : 96, n = Math.min(o.rows.length, Math.max(1, Math.floor((H - top - 230) / (rh + 12))));
+      o.rows.slice(0, n).forEach((r, i) => {
+        const y = top + 20 + i * (rh + 12); ctx.fillStyle = i < 3 ? ac + '33' : 'rgba(255,255,255,.06)'; stRR(ctx, L0, y, TW, rh, 20); ctx.fill();
+        ctx.fillStyle = ac2; ctx.font = `900 ${wide ? 34 : 44}px ${F}`; ctx.fillText(String(i + 1), R - 26, y + rh * .68);
+        ctx.fillStyle = '#fff'; ctx.font = `800 ${wide ? 30 : 38}px ${F}`; ctx.fillText(stWrap(ctx, r[0], TW * .55, 1)[0], R - (wide ? 80 : 96), y + rh * .66);
+        ctx.textAlign = 'left'; ctx.fillStyle = r[2] === 'up' ? '#5ee08f' : r[2] === 'down' ? '#ff7b7b' : 'rgba(255,255,255,.7)'; ctx.font = `700 ${wide ? 26 : 32}px ${F}`; ctx.direction = 'rtl'; ctx.fillText(r[1], L0 + 26, y + rh * .66); ctx.textAlign = 'right';
+      });
+    }
+    return top;
+  };
+  ctx.save(); ctx.globalAlpha = 0; const end = content(top); ctx.restore();
+  const used = end - top, bottom = fy0 - P * .6;
+  let start = top;
+  if (im && o.tpl === 'bold') start = Math.max(top, bottom - used);                       // النص تحت فوق الصورة
+  else if (im && o.tpl === 'classic') start = top + Math.max(0, (bottom - end) / 2);       // تحت الصورة في النص
+  else start = Math.max(P, P + (bottom - P - used) / 2);                                  // بدون صورة: بالنص تماماً
+  content(start);
+  // التذييل: اسم الموقع + إنه موقع معجبين غير رسمي (ثابت ما ينشال)
+  const fh = wide ? 92 : 128, fy = H - fh;
+  ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(0, fy, W, fh); ctx.fillStyle = ac; ctx.fillRect(0, fy, W, 6);
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${wide ? 34 : 42}px ${F}`; ctx.fillText('البلدة الغامضة', R, fy + fh * .5);
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `500 ${wide ? 22 : 26}px ${F}`; ctx.fillText('موقع معجبين غير رسمي · مو تابع لإدارة ميستري تاون', R, fy + fh * .82);
+  ctx.textAlign = 'left'; ctx.direction = 'ltr'; ctx.fillStyle = ac2; ctx.font = `800 ${wide ? 32 : 40}px ${F}`; ctx.fillText('ghamida.my', P, fy + fh * .62);
+  if (o.date) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = `500 ${wide ? 22 : 26}px ${F}`; ctx.direction = 'rtl'; ctx.textAlign = 'left'; ctx.fillText(o.date, P, fy - 24); }
+}
+async function pageStudio() {
+  const P = new URLSearchParams(location.search);
+  const st = { type: ST_TYPES[P.get('t')] ? P.get('t') : 'char', id: P.get('id') || '', size: 'story', color: 'green', font: 'kufi', tpl: 'classic', imgMode: 'auto', upload: null, title: '', sub: '', items: [], period: 'week' };
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎨 استوديو صناع المحتوى</span>${head('صمّم بطاقة عن البلدة', 'كل الأرقام والمعلومات من بيانات الموقع الموثقة. اختار، عدّل، ونزّل الصورة جاهزة للنشر')}
+    <div class="ftypes" id="stT">${Object.entries(ST_TYPES).map(([k, [ic, t]]) => `<button data-t="${k}" class="${k === st.type ? 'on' : ''}">${ic} ${t}</button>`).join('')}</div>
+    <div class="stu"><div class="stprev"><canvas id="stCv" aria-label="معاينة التصميم"></canvas></div>
+    <div class="stctl">
+      <label>اختار<select id="stPick"><option>…</option></select></label>
+      <label id="stPerL" hidden>الفترة<select id="stPer"><option value="day">اليوم</option><option value="week" selected>هالأسبوع</option><option value="month">هالشهر</option></select></label>
+      <label>العنوان<input id="stTitle" maxlength="120"></label>
+      <label>سطر تحته<textarea id="stSub" rows="2" maxlength="220"></textarea></label>
+      <div class="stg"><label>المقاس<select id="stSize">${Object.entries(ST_SIZES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
+      <label>القالب<select id="stTpl">${Object.entries(ST_TPL).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+      <label>الخط<select id="stFont">${Object.entries(ST_FONTS).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
+      <label>الصورة<select id="stImg"><option value="auto">من الموقع</option><option value="up">صورة من جهازي</option><option value="none">بدون صورة</option></select></label></div>
+      <input type="file" id="stFile" accept="image/png,image/jpeg,image/webp" hidden>
+      <div class="stcol" id="stCol">${Object.entries(ST_COLORS).map(([k, v]) => `<button data-c="${k}" style="--c:${v[1]}" class="${k === st.color ? 'on' : ''}" aria-label="${v[0]}"></button>`).join('')}</div>
+      <p class="hint" id="stNote"></p>
+      <div class="mbtns"><button class="btn primary" id="stPng">⬇️ PNG</button><button class="btn ghost" id="stJpg">⬇️ JPEG</button><button class="btn ghost" id="stShare" hidden>📤 شارك</button></div>
+      <p class="hint">كل تصميم ينكتب تحته «موقع معجبين غير رسمي» ورابط الموقع. الصورة اللي ترفعها تبقى في جهازك وما تنرفع للموقع.</p>
+    </div></div></section></div>`;
+  const cv = $('stCv'); let cur = null, drawT = 0;
+  const fmtN = n => nc.format(n || 0);
+  async function loadType() {
+    $('stPerL').hidden = st.type !== 'stats'; $('stPick').innerHTML = '<option>جاري التحميل…</option>';
+    let L = [];
+    try {
+      if (st.type === 'char') {
+        const [w, s] = await Promise.all([get('wiki'), get('sectors').catch(() => ({ sectors: [] }))]);
+        L = [...w.characters, ...w.factions].map(e => ({ id: e.id, label: e.name + (e.kind === 'fac' ? ' · عصابة' : ''), key: e.id, name: e.name, bio: e.bio || '', count: e.count, views: e.views, first: e.firstSeen, img: '' }))
+          .concat(s.sectors.flatMap(x => x.members.map(m => ({ id: 'p-' + m.slug, label: m.name + ' · ' + x.name, key: 'p-' + m.slug, name: m.name, bio: [m.rank, x.name].filter(Boolean).join(' · '), img: '' }))));
+      } else if (st.type === 'news') L = (await get('news')).map(n => ({ id: n.id, label: n.title, name: n.title, bio: n.body || '', date: n.date, img: n.file ? `/nvid/${n.file.id}.webp` : n.video ? thumbOk(n.video.thumb) : '' }));
+      else if (st.type === 'stats') L = [{ id: 'top', label: 'أكثر الشخصيات انتشاراً' }];
+      else if (st.type === 'promo') L = (await get('promos')).items.map(p => ({ id: p.id, label: `${p.name} · ${p.typeName}`, p }));
+      else if (st.type === 'event') {
+        const [m, f, d] = await Promise.all([get('moments').catch(() => ({ items: [] })), get('facts').catch(() => ({ items: [] })), get('docs').catch(() => ({ items: [] }))]);
+        L = m.items.map(x => ({ id: 'm' + x.id, label: '🎬 ' + x.title, ev: { k: 'لحظة من كل الزوايا', title: x.title, sub: `نفس اللحظة من ${nf.format((x.angles || []).length)} زوايا (بثوث مختلفة)`, date: x.at, img: x.angles?.[0] ? `/kclip/${x.angles[0].id}.jpg` : '' } }))
+          .concat(f.items.map(x => ({ id: 'f' + x.id, label: `🧐 ${x.title} (${x.label})`, ev: { k: 'حقيقة أم إشاعة؟ · ' + x.label, title: x.title, sub: x.reason, date: x.checkedAt } })))
+          .concat(d.items.map(x => ({ id: 'd' + x.id, label: '🎞️ ' + x.title, ev: { k: 'وثائقي · ' + x.catLabel, title: x.title, sub: x.summary, date: x.from, img: x.cover } })));
+      }
+    } catch {}
+    st.items = L;
+    $('stPick').innerHTML = L.length ? L.map(x => `<option value="${esc(x.id)}">${esc(x.label.slice(0, 80))}</option>`).join('') : '<option value="">ما في بيانات لهالنوع للحين</option>';
+    if (L.some(x => x.id === st.id)) $('stPick').value = st.id; else st.id = L[0]?.id || '';
+    await pick();
+  }
+  async function pick() {
+    const it = st.items.find(x => x.id === st.id); cur = null;
+    if (!it) { st.title = ''; st.sub = ''; $('stTitle').value = ''; $('stSub').value = ''; $('stNote').textContent = 'ما في بيانات موثقة لهالنوع للحين، فما نقدر نسوي بطاقة.'; draw(); return; }
+    $('stNote').textContent = '';
+    let o = { kicker: ST_TYPES[st.type][1], title: '', sub: '', stats: [], rows: [], img: '', date: '' };
+    if (st.type === 'char') {
+      o.kicker = '👤 شخصية من البلدة'; o.title = it.name; o.sub = it.bio;
+      try { const h = await get('influence/' + it.key); o.stats = [[nf.format(h.total), 'مقطع ذكره'], [fmtN(h.views), 'مشاهدة'], ...(h.first ? [[new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'short', year: 'numeric' }).format(new Date(h.first)), 'أول ظهور']] : []), [nf.format(h.channels.length), 'قناة نزّلت عنه']]; o.img = h.top[0]?.thumb || ''; } catch { if (it.count) o.stats = [[nf.format(it.count), 'مقطع'], [fmtN(it.views), 'مشاهدة']]; }
+      try { const r = (await get('influence?period=month')).items.find(x => x.key.replace(/^p:/, 'p-') === it.key); if (r) o.stats.unshift(['#' + nf.format(r.rank), 'مؤشر النفوذ هالشهر']); } catch {}
+    } else if (st.type === 'news') { o.kicker = '📰 خبر من البلدة'; o.title = it.name; o.sub = it.bio; o.img = it.img; o.date = date(it.date); }
+    else if (st.type === 'stats') {
+      const d = await get('influence?period=' + st.period), lbl = { day: 'اليوم', week: 'هالأسبوع', month: 'هالشهر' }[st.period];
+      o.kicker = '📈 مؤشر النفوذ'; o.title = 'أكثر الشخصيات انتشاراً ' + lbl; o.sub = d.items.length ? `محسوب من ${nf.format(d.total)} مقطع. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة` : 'ما نزلت مقاطع عن الشخصيات في هالفترة';
+      o.rows = d.items.slice(0, 8).map(r => { const mv = r.prevRank ? r.prevRank - r.rank : null; return [r.name, `${nf.format(r.cur.score)} نقطة ${mv === null ? '• جديد' : mv > 0 ? '▲' + nf.format(mv) : mv < 0 ? '▼' + nf.format(-mv) : '='}`, mv > 0 || mv === null ? 'up' : mv < 0 ? 'down' : '']; });
+      o.date = date(new Date().toISOString());
+    } else if (st.type === 'promo') { const p = it.p; o.kicker = '📋 ' + p.typeName; o.title = p.name; o.sub = [p.fromRank && 'من «' + p.fromRank + '»', p.toRank && 'إلى «' + p.toRank + '»', p.sector].filter(Boolean).join(' '); o.date = p.date ? date(p.date) : ''; o.stats = p.sources.length ? [['✓', 'موثّق بمصدر']] : []; }
+    else if (st.type === 'event') { const e = it.ev; o.kicker = e.k; o.title = e.title; o.sub = e.sub || ''; o.img = e.img || ''; o.date = e.date ? date(e.date) : ''; }
+    cur = o; o.imgEl = await stImg(o.img); st.title = o.title; st.sub = o.sub; $('stTitle').value = o.title; $('stSub').value = o.sub; draw();
+  }
+  function draw() {
+    clearTimeout(drawT); drawT = setTimeout(async () => {
+      const im = st.imgMode === 'none' ? null : st.imgMode === 'up' ? st.upload : cur?.imgEl;
+      await stDraw(cv, { ...(cur || { kicker: '🎨', stats: [], rows: [] }), title: st.title || ' ', sub: st.sub, size: st.size, color: st.color, font: st.font, tpl: st.tpl, img: im });
+    }, 60);
+  }
+  async function blob(type) { await new Promise(r => setTimeout(r, 120)); return new Promise(ok => cv.toBlob(ok, type, .92)); }
+  const fname = ext => `ghamida-${st.type}-${Date.now().toString(36)}.${ext}`;
+  async function dl(type, ext) { try { const b = await blob(type); if (!b) throw 0; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fname(ext); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('✓ نزل التصميم'); } catch { toast('ما قدرنا نصدّر الصورة. جرّب «بدون صورة»'); } }
+  $('stPng').onclick = () => dl('image/png', 'png'); $('stJpg').onclick = () => dl('image/jpeg', 'jpg');
+  if (navigator.canShare) { $('stShare').hidden = false; $('stShare').onclick = async () => { try { const b = await blob('image/png'), f = new File([b], fname('png'), { type: 'image/png' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: st.title, text: 'من البلدة الغامضة · ghamida.my' }); else dl('image/png', 'png'); } catch {} }; }
+  $('stT').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; st.type = b.dataset.t; st.id = ''; $('stT').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); history.replaceState(null, '', '/studio?t=' + st.type); loadType(); };
+  $('stPick').onchange = e => { st.id = e.target.value; pick(); };
+  $('stPer').onchange = e => { st.period = e.target.value; pick(); };
+  $('stTitle').oninput = e => { st.title = e.target.value; draw(); }; $('stSub').oninput = e => { st.sub = e.target.value; draw(); };
+  for (const [id, k] of [['stSize', 'size'], ['stTpl', 'tpl'], ['stFont', 'font']]) $(id).onchange = e => { st[k] = e.target.value; draw(); };
+  $('stImg').onchange = e => { st.imgMode = e.target.value; if (st.imgMode === 'up' && !st.upload) $('stFile').click(); draw(); };
+  $('stFile').onchange = e => { const f = e.target.files[0]; if (!f) return; if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 15e6) return toast('الصورة لازم PNG أو JPEG وأقل من ١٥ ميغا'); const u = URL.createObjectURL(f); stImg(u).then(im => { st.upload = im; st.imgMode = 'up'; $('stImg').value = 'up'; draw(); }); };
+  $('stCol').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; st.color = b.dataset.c; $('stCol').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  loadType();
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
