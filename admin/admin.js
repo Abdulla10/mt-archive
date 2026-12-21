@@ -790,7 +790,7 @@ $('opsTabs').onclick = e => {
   const b = e.target.closest('[data-ot]'); if (!b) return;
   $('opsTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('[data-op]').forEach(x => x.hidden = x.dataset.op !== b.dataset.ot);
-  ({ jobs: opsJobs, team: opsTeam, bk: opsBk })[b.dataset.ot]();
+  ({ jobs: opsJobs, team: opsTeam, bk: opsBk, sys: opsSys })[b.dataset.ot]();
 };
 const when = t => t ? new Date(t).toLocaleString('ar-AE') : '—';
 async function opsJobs() {
@@ -809,7 +809,7 @@ $('tmNew').onclick = () => tmFill();
 $('tmF').onsubmit = async e => { e.preventDefault(); try { await api('team-save', { id: $('tmId').value, name: $('tmName').value, user: $('tmUser').value, role: $('tmRole').value, password: $('tmPw').value }); toast('انحفظ ✓'); tmFill(); opsTeam(); } catch (err) { toast(err.message); } };
 async function opsBk() {
   let d; try { d = await api('backup-list'); } catch (err) { return toast(err.message); }
-  $('bkList').innerHTML = d.items.map(b => `<li><span>💾 ${when(b.at)}<span class="smp">${(b.size / 1e6).toFixed(1)} ميغا</span></span></li>`).join('') || '<li><span class="sub">ما في نسخ للحين</span></li>';
+  $('bkList').innerHTML = d.items.map(b => `<li><span>💾 ${when(b.at)}<span class="smp">${(b.size / 1e6).toFixed(1)} ميغا</span></span><button class="mini" data-bkr="${esc(b.name)}">♻️ استرجع</button></li>`).join('') || '<li><span class="sub">ما في نسخ للحين</span></li>';
 }
 $('bkNow').onclick = async () => { try { await api('backup-now', {}); toast('انحفظت النسخة ✓'); opsBk(); } catch (err) { toast(err.message); } };
 document.addEventListener('click', async e => {
@@ -949,4 +949,35 @@ document.addEventListener('click', async e => {
     }
   } catch (err) { toast(err.message); }
 });
+
+// ---- استهلاك السيرفر ----
+const GB = b => (b / 1e9).toFixed(b > 1e10 ? 0 : 1) + ' غيغا', MB = b => b < 1e6 ? Math.max(1, Math.round(b / 1e3)) + ' كيلو' : Math.round(b / 1e6) + ' ميغا';
+async function opsSys() {
+  let d; try { d = await api('sys', {}); } catch (err) { return toast(err.message); }
+  const bar = (used, total) => `<div class="sysbar"><i style="width:${Math.min(100, used / total * 100).toFixed(1)}%"></i></div>`;
+  const memUsed = d.memTotal - d.memFree, ld = d.load[0] / d.cpus;
+  $('sysBox').innerHTML = `<ul class="chlist">
+    <li><span>🧠 <b>المعالج</b><span class="smp">${d.cpus} أنوية · الحمل آخر دقيقة ${d.load[0]} (${Math.round(ld * 100)}٪ من طاقة السيرفر) · آخر ١٥ دقيقة ${d.load[2]}</span>${bar(d.load[0], d.cpus)}</span></li>
+    <li><span>💾 <b>الذاكرة (كل السيرفر)</b><span class="smp">مستخدم ${MB(memUsed)} من ${MB(d.memTotal)} · الموقع نفسه يستهلك ${MB(d.rss)}</span>${bar(memUsed, d.memTotal)}</span></li>
+    ${d.disk ? `<li><span>🗄️ <b>المساحة</b><span class="smp">فاضي ${GB(d.disk.free)} من ${GB(d.disk.total)}</span>${bar(d.disk.total - d.disk.free, d.disk.total)}</span></li>` : ''}
+    <li><span>📁 <b>ملفات الموقع</b><span class="smp">قاعدة البيانات ${MB(d.dbBytes)} · ${Object.values(d.folders).map(f => `${f.name} ${f.bytes > 1e9 ? GB(f.bytes) : MB(f.bytes)}`).join(' · ')}</span></span></li>
+    <li><span>⏱️ <b>التشغيل</b><span class="smp">الموقع شغّال من ${Math.round(d.uptime / 3600)} ساعة · السيرفر من ${Math.round(d.osUptime / 86400)} يوم · Node ${esc(d.node)}</span></span></li></ul>
+    ${ld > 0.85 ? '<p class="sub">⚠️ المعالج مشغول واجد. لو الموقع ثقيل، وقّف مؤقتاً «تحليل المقاطع المكررة» أو «القناة على كيك».</p>' : ''}`;
+}
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  if (!D.bkr) return;
+  const c = prompt(`تسترجع نسخة ${D.bkr}؟ كل التغييرات اللي بعدها بتروح (بس بناخذ نسخة من الحالي قبل). اكتب «استرجع» عشان تأكد:`);
+  if (c === null) return;
+  try { const r = await api('backup-restore', { name: D.bkr, confirm: c.trim() }); toast('♻️ تم. الموقع يعيد التشغيل، انتظر ٣٠ ثانية وحدّث الصفحة'); } catch (err) { toast(err.message); }
+});
+// ---- فهرس أقسام اللوحة ----
+function admNav() {
+  const secs = [...document.querySelectorAll('#app section.panel')].filter(s => !s.hidden && s.querySelector('h2'));
+  secs.forEach((s, i) => { s.id ||= 'sec' + i; });
+  const draw = q => { $('admNavU').innerHTML = secs.filter(s => !q || s.querySelector('h2').textContent.includes(q)).map(s => `<li><a href="#${s.id}">${esc(s.querySelector('h2').textContent.trim())}</a></li>`).join('') || '<li class="sub">ما لقينا</li>'; };
+  draw(''); $('admNavQ').oninput = e => draw(e.target.value.trim());
+}
+$('admNavB').onclick = () => { const l = $('admNavL'); l.hidden = !l.hidden; if (!l.hidden) { admNav(); $('admNavQ').focus(); } };
+$('admNavU').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); $('admNavL').hidden = true; document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 }

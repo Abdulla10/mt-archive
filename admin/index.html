@@ -37,11 +37,12 @@
   <main class="wrap">
     <div class="alert" id="alert" hidden></div>
 
+    <div class="admnav" id="admNav"><button type="button" class="btn outline sm" id="admNavB">☰ أقسام اللوحة</button><div id="admNavL" hidden><input id="admNavQ" placeholder="ابحث عن قسم…"><ul id="admNavU"></ul></div></div>
     <section class="cards" id="cards"></section>
 
     <section data-lv="3" class="panel" style="margin-bottom:18px" id="opsPanel">
       <h2>🧰 تشغيل الموقع</h2>
-      <div class="trtabs" id="opsTabs"><button type="button" class="on" data-ot="jobs">المهام الخلفية والأخطاء</button><button type="button" data-ot="team">👥 فريق الإدارة</button><button type="button" data-ot="bk">💾 النسخ الاحتياطية</button></div>
+      <div class="trtabs" id="opsTabs"><button type="button" class="on" data-ot="jobs">المهام الخلفية والأخطاء</button><button type="button" data-ot="team">👥 فريق الإدارة</button><button type="button" data-ot="bk">💾 النسخ الاحتياطية</button><button type="button" data-ot="sys">🖥️ استهلاك السيرفر</button></div>
       <div data-op="jobs"><ul class="chlist" id="jobList"></ul><p class="sub" style="font-weight:700;margin-top:10px">آخر أخطاء جلب البيانات</p><ul class="chlist" id="errList"></ul></div>
       <div data-op="team" hidden>
         <p class="sub">سوّ حساب لكل واحد يساعدك. <b>محرر المحتوى</b>: الأخبار والموسوعة والقضايا والوثائقيات والتحقق. <b>المراجع</b>: يراجع ويعتمد الأخبار المفحوصة والترقيات والأحداث وتصحيح نص البثوث بس. الإعدادات والمفاتيح والفريق والنسخ لك أنت بس.</p>
@@ -52,7 +53,8 @@
           <div style="display:flex;gap:8px"><button class="btn primary sm">حفظ الحساب</button><button type="button" class="btn outline sm" id="tmNew">حساب جديد</button></div></form>
         <ul class="chlist" id="tmList"></ul>
       </div>
-      <div data-op="bk" hidden><p class="sub">السيرفر ياخذ نسخة من قاعدة البيانات كل يوم بروحه، ويحتفظ بآخر ١٤ نسخة داخل السيرفر.</p><button class="btn outline sm" type="button" id="bkNow">💾 خذ نسخة الحين</button><ul class="chlist" id="bkList" style="margin-top:8px"></ul></div>
+      <div data-op="sys" hidden><div id="sysBox"></div></div>
+      <div data-op="bk" hidden><p class="sub">السيرفر ياخذ نسخة من قاعدة البيانات كل يوم بروحه، ويحتفظ بآخر ١٤ نسخة داخل السيرفر.</p><button class="btn outline sm" type="button" id="bkNow">💾 خذ نسخة الحين</button><ul class="chlist" id="bkList" style="margin-top:8px"></ul><p class="sub">⚠️ الاسترجاع يرجّع كل بيانات الموقع لوقت النسخة (الأخبار، الأحداث، الإعدادات، كل شي). قبل ما نسترجع ناخذ نسخة من الحالي، والموقع يعيد التشغيل بروحه خلال ثواني.</p></div>
     </section>
 
     <section data-lv="3" class="panel" style="margin-bottom:18px">

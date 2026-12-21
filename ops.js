@@ -12,7 +12,7 @@ const R1 = /^(status|logout|whoami|ar-(universe|dossier|promos|promo-save|rels|a
 const R2 = /^(news-.+|ar-.+|ev-run|cases|case-.+|det|det-.+|bf|bf-.+|quiz-.+|bio|characters|factions|events?|event-delete|clips|clip-remove|approve|add|hl-moment-create|kclip-status|kclip-remove|sectors|sector-(save|move|delete)|rx-.+|vd-.+|tm-.+|mu-.+)$/;
 const need = route => R1.test(route) ? 1 : R2.test(route) ? 2 : 3;
 
-module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs }) {
+module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs, onRestore = () => {} }) {
   db.team ??= [];
   const BDIR = path.join(DATA_DIR, 'backups'); fs.mkdirSync(BDIR, { recursive: true });
   const hash = (pw, salt) => crypto.scryptSync(String(pw), salt, 64, { N: 16384, r: 8, p: 1 }).toString('hex');
@@ -57,6 +57,33 @@ module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs })
   setInterval(() => { const l = Date.parse(db.state.lastBackup || 0) || 0; if (Date.now() - l > 23 * 3600e3) backupNow(); }, 3600e3).unref();
   setTimeout(() => { if (!db.state.lastBackup) backupNow(); }, 120e3).unref();
 
+  // ---- استهلاك السيرفر ----
+  const os = require('node:os');
+  function dirSize(d, depth = 0) { let n = 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (depth < 2) n += dirSize(f, depth + 1); } else { try { n += fs.statSync(f).size; } catch {} } } } catch {} return n; }
+  let sysC = null, sysAt = 0;
+  function sys() {
+    if (sysC && Date.now() - sysAt < 60e3) return sysC;
+    let disk = null; try { const st = fs.statfsSync(DATA_DIR); disk = { total: st.blocks * st.bsize, free: st.bavail * st.bsize }; } catch {}
+    const folders = {}; for (const [k, n] of Object.entries({ vods: 'البثوث المحفوظة', kclips: 'الريلز واللقطات', news: 'فيديوهات الأخبار', clips: 'لقطات الجمهور', fp: 'بصمات المقاطع', backups: 'النسخ الاحتياطية', mimg: 'صور المتحف', subs: 'الترجمات' })) folders[k] = { name: n, bytes: dirSize(path.join(DATA_DIR, k)) };
+    let dbBytes = 0; try { dbBytes = fs.statSync(DB_FILE).size; } catch {}
+    sysC = { cpus: os.cpus().length, load: os.loadavg().map(x => Math.round(x * 100) / 100), memTotal: os.totalmem(), memFree: os.freemem(), rss: process.memoryUsage().rss, heap: process.memoryUsage().heapUsed, uptime: Math.round(process.uptime()), osUptime: Math.round(os.uptime()), disk, folders, dbBytes, node: process.version };
+    sysAt = Date.now(); return sysC;
+  }
+  // ---- استرجاع نسخة احتياطية: ناخذ نسخة من الحالي أول، وبعدين نكتب النسخة القديمة ونعيد تشغيل الموقع ----
+  let restoring = false;
+  function restore(b) {
+    if (b.confirm !== 'استرجع') return { error: 'اكتب كلمة «استرجع» عشان تأكد' };
+    const f = path.join(BDIR, path.basename(String(b.name || ''))); if (!/^db-.*\.json\.gz$/.test(path.basename(f)) || !fs.existsSync(f)) return { error: 'النسخة مو موجودة' };
+    let data; try { data = JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8')); } catch { return { error: 'النسخة خربانة، ما نقدر نسترجعها' }; }
+    if (!data || typeof data !== 'object' || !data.videos || !data.settings) return { error: 'النسخة ناقصة' };
+    const pre = backupNow('قبل الاسترجاع'); if (pre.error) return pre;
+    audit('استرجاع نسخة احتياطية', path.basename(f));
+    data.auditLog = [{ at: new Date().toISOString(), action: 'استرجاع نسخة احتياطية', detail: path.basename(f) + ' (وقبلها انحفظت نسخة ' + pre.name + ')' }, ...(data.auditLog || [])];
+    restoring = true; onRestore(); fs.writeFileSync(DB_FILE + '.tmp', JSON.stringify(data)); fs.renameSync(DB_FILE + '.tmp', DB_FILE);
+    log('♻️ استرجعنا نسخة احتياطية، الموقع يعيد التشغيل');
+    setTimeout(() => process.exit(0), 800);   // Docker يشغّل الموقع من جديد بروحه
+    return { ok: true, pre: pre.name };
+  }
   function admin(route, b, send, res, who) {
     const r = x => send(res, x.error ? 400 : 200, x);
     if (route === 'whoami') return r({ name: who.name, role: who.role, roleName: who.role === 'owner' ? 'المالك' : ROLE[who.role] });
@@ -66,6 +93,8 @@ module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs })
     if (route === 'team-delete') { const m = db.team.find(x => x.id === b.id); if (!m) return r({ error: 'مو موجود' }); db.team = db.team.filter(x => x.id !== b.id); audit('حذف حساب من الفريق', m.name); save(); return r({ ok: true }); }
     if (route === 'backup-list') return r({ items: backups(), last: db.state.lastBackup || null });
     if (route === 'backup-now') return r(backupNow('يدوي من اللوحة'));
+    if (route === 'backup-restore') return r(restore(b));
+    if (route === 'sys') return r(sys());
     if (route === 'jobs') {
       let J = []; try { J = jobs(); } catch {}
       const errs = (db.state.log || []).filter(x => /⚠️|فشل|خطأ|error|failed/i.test(x.msg)).slice(0, 30);
@@ -73,5 +102,5 @@ module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs })
     }
     return false;
   }
-  return { login, allowed, need, admin, backupNow };
+  return { login, allowed, need, admin, backupNow, isRestoring: () => restoring };
 };

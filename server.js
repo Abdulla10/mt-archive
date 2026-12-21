@@ -76,10 +76,11 @@ const SALT = (() => { db.state.salt ??= crypto.randomBytes(16).toString('hex'); 
 
 let saveTimer = null;
 // الحفظ مرة كل ٥ ثواني بالكثير، عشان السيرفر ما يثقل لما يكثر الزوار
+let RESTORING = false;   // وقت استرجاع نسخة احتياطية ما نحفظ شي فوقها
 function save() {
-  if (saveTimer) return;
+  if (saveTimer || RESTORING) return;
   saveTimer = setTimeout(() => {
-    saveTimer = null;
+    saveTimer = null; if (RESTORING) return;
     try {
       const tmp = DB_FILE + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(db));
@@ -772,7 +773,7 @@ const teamsM = require('./teams.js')({ db, save, buildQuiz: (sd, n) => portal.bu
 const muM = require('./museum.js')({ db, save, ar, ins, evx, hl, DATA_DIR });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
-const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d) => ar.audit(a, d), jobs: () => {
+const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, onRestore: () => { RESTORING = true; }, audit: (a, d) => ar.audit(a, d), jobs: () => {
   const K = kick.status(), C = kclips.status(), H = hl.status(), CH = ch.status();
   const at = x => x ? new Date(x).toISOString() : null;
   return [
@@ -1332,4 +1333,4 @@ server.listen(PORT, () => {
   setTimeout(checkLive, 20e3);
   setInterval(checkLive, 60 * 60e3);
 });
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch {} process.exit(0); });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { if (!RESTORING) { try { fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch {} } process.exit(0); });
