@@ -254,6 +254,23 @@
       <div id="dtList"></div>
     </section>
 
+    <section data-lv="2" class="panel" style="margin-bottom:18px" id="vdPanel">
+      <h2>🎞️ فصول البثوث والترجمة</h2>
+      <p class="sub">قسّم البث الطويل لفصول عشان الزوار ينتقلون للحظة اللي يبونها. اللحظات المهمة (الريلز، «من كل الزوايا»، مراحل الأحداث) تتعلّم بروحها.</p>
+      <label class="field"><select id="vdWho"><option value="">اختار بث…</option></select></label>
+      <div id="vdBox" hidden>
+        <ul class="chlist" id="vdCh"></ul>
+        <form id="vdF" class="stack"><input type="hidden" id="vdCid">
+          <div class="arrow"><input id="vdT" dir="ltr" placeholder="الوقت مثل 1:23:45" style="max-width:150px"><input id="vdTitle" maxlength="120" placeholder="عنوان الفصل (مثلاً: بداية المداهمة)"></div>
+          <label class="sub">الشخصيات في هالفصل<select id="vdEnts" multiple class="trms"></select></label>
+          <div style="display:flex;gap:8px"><button class="btn primary sm">حفظ الفصل</button><button class="btn outline sm" type="button" id="vdNew">فصل جديد</button></div></form>
+        <p class="sub" style="font-weight:700;margin-top:12px">لحظات انعلمت تلقائياً</p><ul class="chlist" id="vdMk"></ul>
+        <details style="margin-top:12px"><summary class="sub" style="cursor:pointer;font-weight:700">💬 ترجمة نصية للبث</summary>
+          <p class="sub">إذا عندك ملف ترجمة للبث (SRT أو VTT)، افتحه والصق محتواه هني. يطلع للزوار تحت الفيديو. خلّه فاضي واحفظ عشان تشيل الترجمة.</p>
+          <textarea id="vdSub" rows="6" dir="auto" placeholder="1&#10;00:00:01,000 --> 00:00:04,000&#10;..."></textarea><button class="btn outline sm" type="button" id="vdSubSave">حفظ الترجمة</button></details>
+      </div>
+    </section>
+
     <section data-lv="1" class="panel" style="margin-bottom:18px" id="trPanel">
       <h2>🧐 حقيقة أم إشاعة · 🎞️ الوثائقيات</h2>
       <p class="sub">ما ينعرض للزوار إلا اللي تعلّم عليه «منشور». <b>«مؤكد» و«خاطئ» لازم لهم مصدر أو مقطع.</b> المصادر: سطر لكل مصدر — <code>العنوان | https://…</code>. المقاطع: سطر لكل رابط يوتيوب أو رابط ريل من الموقع.</p>

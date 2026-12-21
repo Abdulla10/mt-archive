@@ -765,6 +765,7 @@ const ins = require('./insight.js')({ db, save, log, rawVideos: () => portal.raw
 const tr = require('./truth.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), kickClips: () => db.kickClips, mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents() });
 const mine = require('./me.js')({ db, save, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList });
 const evx = require('./events.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents(), people: peopleList, hl, publicVideo, detected: () => db.detected });
+const strm = require('./streams.js')({ db, save, ar, sec, evx, DATA_DIR });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
 const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d) => ar.audit(a, d), jobs: () => {
@@ -909,6 +910,7 @@ const server = http.createServer(async (req, res) => {
     if (/^\/k\/[0-9a-f-]{36}$/.test(p)) {
       const v = (db.kickVods || {})[p.slice(3)];
       if (v && v.status === 'saved' && !v.hidden) return sharePage(req, res, { title: v.title, desc: `بث ${v.name} على كيك · محفوظ في أرشيف البلدة الغامضة`, image: `/vod/${v.uuid}.jpg`, path: p });
+      return sharePage(req, res, { title: 'البث هذا مو موجود', desc: 'البث هذا مو محفوظ في الموقع، ممكن انشال بطلب صاحبه أو انحذف عشان المساحة.', path: p, noindex: true, status: 404 });
     }
     if (/^\/c\/\w{8}$/.test(p)) {
       const c = clips.get(p.slice(3));
@@ -979,6 +981,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/dossier' && req.method === 'GET') { const d = ar.dossier(String(Q.key || '')); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'مو موجود' }); }
     if (p === '/api/promos' && req.method === 'GET') return send(res, 200, ar.promos(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/history\/([cf]\d{1,5}|p-[a-z0-9_-]{2,40})$/.test(p) && req.method === 'GET') { const k = p.slice(13).replace(/^p-/, 'p:'); const d = fCached('hist:' + k, 60e3, () => memM.build(k)); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'الشخصية مو موجودة' }); }
+    if (p === '/api/streams' && req.method === 'GET') return send(res, 200, strm.list(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
+    if (/^\/api\/streams\/[0-9a-f-]{36}$/.test(p) && req.method === 'GET') { const d = strm.one(p.slice(13)); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'البث هذا مو موجود أو انشال' }); }
+    if (p.startsWith('/vodsub/') && req.method === 'GET') return strm.serveSub(res, p.slice(8));
     if (p === '/api/events' && req.method === 'GET') return send(res, 200, { items: evx.list() }, undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/events\/[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const e = evx.one(p.slice(12)); return e ? send(res, 200, e, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'الحدث مو موجود' }); }
     if (p === '/api/myfeed' && req.method === 'GET') return send(res, 200, mine.feed(Q), undefined, { 'Cache-Control': 'public, max-age=120' });
@@ -1219,6 +1224,7 @@ const server = http.createServer(async (req, res) => {
       { const r = tr.admin(route, body, send, res); if (r !== false) return; }
       { const r = ops.admin(route, body, send, res, who); if (r !== false) return; }
       { const r = evx.admin(route, body, send, res); if (r !== false) return; }
+      { const r = strm.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -1270,7 +1276,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');

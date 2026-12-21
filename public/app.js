@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/streams', '🔴', 'أرشيف البثوث', 'كل البثوث المحفوظة بفصولها ولحظاتها'],
     ['/events', '🧩', 'أحداث البلدة', 'كل حدث بمراحله ومن كل الزوايا'],
     ['/studio', '🎨', 'استوديو التصاميم', 'صمّم بطاقة للسناب والتيك توك والإكس'],
     ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك وشاراتك'],
@@ -858,7 +859,7 @@ async function pageKick() {
     <div class="bellrow">${bellHtml()}</div>
     ${cl.length ? `<section class="sec"><span class="kicker">✂️ لقطات</span>${head('لقطات قصّها الجمهور', 'أحلى لحظات من بثوث ميستري المحفوظة', ['/clips', 'كل اللقطات'])}<div class="row">${cl.slice(0, 10).map(clipCard).join('')}</div></section>` : ''}
     <section class="sec"><span class="kicker">أرشيف كيك</span>${head('بثوث ميستري المحفوظة من كيك', 'بثوث ستريمرز ميستري محفوظة في الموقع للأبد، حتى لو انحذفت من كيك. كل بث مع اسم صاحبه')}
-      ${vods.length ? `<div class="grid">${vods.slice(0, 24).map(vodCard).join('')}</div>` : '<div class="empty">الحفظ شغّال — أول ما يخلص حفظ أول بث بيطلع هني</div>'}</section>
+      ${vods.length ? `<a class="hslink" href="/streams" data-go>🔴 أرشيف البثوث الكامل: فلاتر، فصول، وكمّل من وين وقفت ‹</a><div class="grid">${vods.slice(0, 24).map(vodCard).join('')}</div>` : '<div class="empty">الحفظ شغّال — أول ما يخلص حفظ أول بث بيطلع هني</div>'}</section>
     ${Object.keys(by).map(n => `<section class="sec">${head('بثوث ' + esc(n), nf.format(by[n].length) + ' بث محفوظ')}<div class="row">${by[n].map(vodCard).join('')}</div></section>`).join('')}
     <section class="sec">${head('ستريمرز ميستري على كيك', 'اضغط وتشوف بثه المباشر داخل الموقع')}<div class="kgrid">${list.map(kickCard).join('')}</div></section>
   </div>`;
@@ -1676,7 +1677,8 @@ const routes = [
   [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
-  [/^\/k\/([0-9a-f-]{36})$/, 'live', async id => { await pageKick(); const b = view.querySelector(`[data-vod="${id}"]`); if (b) playVod(b, Math.max(0, +new URLSearchParams(location.search).get('t') || 0)); }],
+  [/^\/k\/([0-9a-f-]{36})$/, 'live', pageVod, 'بث محفوظ — البلدة الغامضة'],
+  [/^\/streams$/, 'live', pageStreams, 'أرشيف البثوث — البلدة الغامضة'],
   [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
   [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
   [/^\/blackfiles$/, 'play', pageBlack, 'الملفات السوداء — البلدة الغامضة'],
@@ -1722,7 +1724,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-bell]')) { e.preventDefault(); return toggleBell(); }
   const rv = e.target.closest('[data-rsave]'); if (rv) { const sl = rv.closest('.reel'); rv.classList.toggle('on', toggleSave({ id: 'k:' + sl.dataset.id, title: sl.dataset.title, thumb: '/kclip/' + sl.dataset.id + '.jpg', ch: 'ريلز' })); return; }
   const rs = e.target.closest('[data-rshare]'); if (rs) { const sl = rs.closest('.reel'); return share(sl.dataset.title, '/r/' + sl.dataset.id); }
-  const vb = e.target.closest('[data-vod]'); if (vb) { e.preventDefault(); return playVod(vb); }
+  const vb = e.target.closest('[data-vod]'); if (vb) { e.preventDefault(); if (vb.classList.contains('card')) { history.pushState(null, '', '/k/' + vb.dataset.vod); return render(); } return playVod(vb); }
   const kb = e.target.closest('[data-kick]'); if (kb) { e.preventDefault(); return playKick(kb.dataset.kick, kb.dataset.kname); }
   const a = e.target.closest('a[data-go]');
   if (a && !e.metaKey && !e.ctrlKey) {
@@ -2516,7 +2518,7 @@ function itRow(it, del) {
 }
 
 // ---- المزامنة ----
-const SYNC_KEYS = ['mt_follow', 'mt_livef', 'mt_fav', 'mt_saved', 'mt_hist', 'mt_docprog', 'mt_bd', 'mt_pz', 'mt_theme', 'mt_me', 'mt_notif', 'mt_histoff'];
+const SYNC_KEYS = ['mt_follow', 'mt_livef', 'mt_fav', 'mt_saved', 'mt_hist', 'mt_docprog', 'mt_vodpos', 'mt_bd', 'mt_pz', 'mt_theme', 'mt_me', 'mt_notif', 'mt_histoff'];
 const syncInfo = () => LS.get('mt_sync', null);
 function snapshot() { const o = {}; for (const k of SYNC_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = k === 'mt_theme' ? v : JSON.parse(v); } catch {} } return o; }
 function byId(a, b, key = 'id') { const m = new Map(); for (const x of [...(b || []), ...(a || [])]) { const k = typeof x === 'object' ? x[key] : x; const o = m.get(k); if (!o || (x.at || 0) > (o.at || 0)) m.set(k, x); } return [...m.values()]; }
@@ -2527,6 +2529,7 @@ function mergeData(L, R) {
   o.mt_saved = byId(L.mt_saved, R.mt_saved).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 300);
   o.mt_hist = byId(L.mt_hist, R.mt_hist).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 150);
   const dp = { ...(R.mt_docprog || {}) }; for (const [k, v] of Object.entries(L.mt_docprog || {})) if (!dp[k] || (v.at || 0) > (dp[k].at || 0)) dp[k] = v; o.mt_docprog = dp;
+  const vp = { ...(R.mt_vodpos || {}) }; for (const [k, v] of Object.entries(L.mt_vodpos || {})) if (!vp[k] || (v.at || 0) > (vp[k].at || 0)) vp[k] = v; o.mt_vodpos = vp;
   const fv = { ...(R.mt_fav || {}), ...(L.mt_fav || {}) }; for (const k of ['sectors', 'streams']) fv[k] = [...new Set([...((R.mt_fav || {})[k] || []), ...((L.mt_fav || {})[k] || [])])]; o.mt_fav = fv;
   const bl = L.mt_bd || {}, br = R.mt_bd || {}, bd = { ...br, ...bl };
   for (const k of new Set([...Object.keys(bl), ...Object.keys(br)])) { const a = bl[k], b = br[k]; if (Array.isArray(a) || Array.isArray(b)) bd[k] = [...new Set([...(b || []), ...(a || [])])]; else if (typeof a === 'number' || typeof b === 'number') bd[k] = Math.max(+a || 0, +b || 0); }
@@ -2577,7 +2580,8 @@ async function pageMe() {
   (async () => {
     let docsL = []; const ids = Object.keys(pr);
     if (ids.length) { try { const d = await get('docs'); docsL = d.items.filter(x => pr[x.id]).sort((a, b) => pr[b.id].at - pr[a.id].at).slice(0, 3); } catch {} }
-    $('mcont').innerHTML = `<h3 class="sh3">▶ كمل من وين وقفت</h3>` + (docsL.length || hist.length ? `${docsL.length ? `<div class="dcl">${docsL.map(x => docCard(x, pr[x.id])).join('')}</div>` : ''}${hist.length ? `<div class="slist" style="margin-top:10px">${hist.slice(0, 3).map(x => itRow(x)).join('')}</div>` : ''}` : '<p class="hint">أول ما تشوف مقطع أو تبدأ وثائقي، بيطلع لك هني عشان تكمل.</p>');
+    const vp = Object.entries(vodPos()).sort((a, b) => b[1].at - a[1].at).slice(0, 2);
+    $('mcont').innerHTML = `<h3 class="sh3">▶ كمل من وين وقفت</h3>` + (vp.length ? `<div class="dcl" style="margin-bottom:10px">${vp.map(([u, p]) => strCard({ uuid: u, title: p.title, name: p.name, duration: p.dur, date: new Date(p.at).toISOString() }, p)).join('')}</div>` : '') + (docsL.length || hist.length ? `${docsL.length ? `<div class="dcl">${docsL.map(x => docCard(x, pr[x.id])).join('')}</div>` : ''}${hist.length ? `<div class="slist" style="margin-top:10px">${hist.slice(0, 3).map(x => itRow(x)).join('')}</div>` : ''}` : '<p class="hint">أول ما تشوف مقطع أو تبدأ وثائقي، بيطلع لك هني عشان تكمل.</p>');
   })();
   // اللي يهمك
   (async () => {
@@ -2976,6 +2980,78 @@ async function pageHistory(k) {
   };
   paint(''); $('hsQ0').oninput = e => paint(e.target.value);
   view.querySelector('.mnav').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+}
+
+// ================= أرشيف البثوث التفاعلي =================
+const vodPos = () => LS.get('mt_vodpos', {});
+function setVodPos(v, t) { const p = vodPos(); if (t < 20 || t > v.duration - 30) delete p[v.uuid]; else p[v.uuid] = { t: Math.floor(t), at: Date.now(), title: v.title, name: v.name, dur: v.duration }; const k = Object.keys(p); if (k.length > 40) delete p[k.sort((a, b) => p[a].at - p[b].at)[0]]; LS.set('mt_vodpos', p); }
+const LENS = { s: 'أقل من ساعة', m: 'من ساعة لـ ٣ ساعات', l: 'أكثر من ٣ ساعات' };
+const strCard = (v, pos) => `<a class="dcc" href="/k/${esc(v.uuid)}" data-go><span class="dcv"><img src="/vod/${esc(v.uuid)}.jpg" alt="" loading="lazy"><em class="vdur">${hmsT(v.duration)}</em>${pos ? `<em class="vprog" style="width:${Math.min(100, pos.t / v.duration * 100).toFixed(1)}%"></em>` : ''}</span><span class="dcb"><small class="stp">🔴 ${esc(v.name)}${v.person ? ' · ' + esc(v.person.sector) : ''}</small><b>${esc(v.title)}</b><small>${date(v.date)}${v.chN ? ' · ' + nf.format(v.chN) + ' فصل' : ''}${v.subs ? ' · ترجمة' : ''}</small>${pos ? `<small class="dpr">▶ كمل من ${hmsT(pos.t)}</small>` : ''}</span></a>`;
+async function pageStreams() {
+  const P = new URLSearchParams(location.search), st = { ch: P.get('ch') || '', sector: P.get('sector') || '', from: P.get('from') || '', to: P.get('to') || '', len: P.get('len') || '', sort: P.get('sort') || '', q: P.get('q') || '' };
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🔴 أرشيف البثوث</span>${head('بثوث ميستري المحفوظة', 'كل بث محفوظ في الموقع، بفصوله ولحظاته المهمة. البثوث ملك أصحابها')}
+    <div id="stC"></div>
+    <div class="fgrid fbox" id="stF"><label>ابحث<input data-f="q" type="search" placeholder="عنوان البث"></label><label>الستريمر<select data-f="ch"><option value="">الكل</option></select></label><label>القطاع<select data-f="sector"><option value="">الكل</option></select></label>
+      <label>المدة<select data-f="len"><option value="">الكل</option>${Object.entries(LENS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>من تاريخ<input type="date" data-f="from"></label><label>إلى تاريخ<input type="date" data-f="to"></label>
+      <label>الترتيب<select data-f="sort"><option value="">الأحدث</option><option value="old">الأقدم</option><option value="long">الأطول</option><option value="views">الأكثر مشاهدة على كيك</option></select></label></div>
+    <div id="stL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div></section></div>`;
+  let first = true;
+  async function load() {
+    const qs = Object.entries(st).filter(([, v]) => v).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    history.replaceState(null, '', '/streams' + (qs ? '?' + qs : ''));
+    let d; try { d = await get('streams' + (qs ? '?' + qs : '')); } catch { $('stL').innerHTML = '<div class="empty">ما قدرنا نجيب البثوث، جرّب مرة ثانية</div>'; return; }
+    if (first) {
+      first = false; const f = $('stF');
+      f.querySelector('[data-f=ch]').insertAdjacentHTML('beforeend', d.channels.map(c => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join(''));
+      f.querySelector('[data-f=sector]').insertAdjacentHTML('beforeend', d.sectors.map(s => `<option>${esc(s)}</option>`).join(''));
+      f.querySelectorAll('[data-f]').forEach(el => { el.value = st[el.dataset.f]; el[el.tagName === 'INPUT' && el.type === 'search' ? 'oninput' : 'onchange'] = () => { st[el.dataset.f] = el.value.trim(); clearTimeout(load.t); load.t = setTimeout(load, el.type === 'search' ? 350 : 0); }; });
+      const pos = vodPos(), cont = Object.entries(pos).sort((a, b) => b[1].at - a[1].at).slice(0, 4);
+      if (cont.length) $('stC').innerHTML = `<h3 class="sh3">▶ كمل المشاهدة</h3><div class="dcl">${cont.map(([u, p]) => strCard({ uuid: u, title: p.title, name: p.name, duration: p.dur, date: new Date(p.at).toISOString() }, p)).join('')}</div>`;
+    }
+    const pos = vodPos();
+    $('stL').innerHTML = d.items.length ? `<p class="hint">${nf.format(d.total)} بث</p><div class="dcl">${d.items.map(v => strCard(v, pos[v.uuid])).join('')}</div>` : `<div class="empty">${qs ? 'ما في بثوث بهالفلاتر' : 'ما في بثوث محفوظة للحين'}</div>`;
+  }
+  load();
+}
+async function pageVod(u) {
+  let d; try { d = await get('streams/' + u); } catch (e) { view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="/streams" data-go>${I.back} أرشيف البثوث</a><div class="empty">😕 ${esc(e.message || 'البث هذا مو متوفر')}. ممكن انشال بطلب صاحبه أو انحذف عشان المساحة.</div></section></div>`; return; }
+  document.title = d.title + ' — بث ' + d.name;
+  const qt = +new URLSearchParams(location.search).get('t') || 0, saved = vodPos()[u];
+  const M = [...d.chapters.map(c => ({ ...c, kind: 'ch' })), ...d.markers].sort((a, b) => a.t - b.t);
+  view.innerHTML = `<div class="wrap"><section class="sec vodp"><a class="back" href="/streams" data-go>${I.back} أرشيف البثوث</a>
+    <div class="vbox"><video id="vV" controls playsinline webkit-playsinline preload="metadata" poster="/vod/${esc(u)}.jpg" src="/vod/${esc(u)}.mp4">${d.subs ? `<track kind="subtitles" srclang="ar" label="العربية" src="/vodsub/${esc(u)}.vtt" default>` : ''}</video><div class="verr" id="vErr" hidden></div></div>
+    <div class="vbar" id="vBar" title="العلامات">${M.map(m => `<button style="right:${(m.t / d.duration * 100).toFixed(2)}%" class="vtk vt-${m.kind}" data-t="${m.t}" aria-label="${esc(m.title)} ${hmsT(m.t)}"></button>`).join('')}</div>
+    <div class="vctl"><button class="btn ghost" data-sk="-10">⏪ ١٠ث</button><button class="btn ghost" data-sk="10">١٠ث ⏩</button><select id="vSp" aria-label="سرعة التشغيل">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(x => `<option value="${x}"${x === 1 ? ' selected' : ''}>${x === 1 ? 'سرعة عادية' : x + 'x'}</option>`).join('')}</select><button class="btn ghost" id="vFs">⛶ ملء الشاشة</button><button class="btn ghost" id="vSh">🔗 شارك من هاللحظة</button><button class="btn ghost" id="vCut">✂️ قص لقطة</button></div>
+    ${saved && !qt ? `<button class="btn primary" id="vRes">▶ كمل من وين وقفت (${hmsT(saved.t)})</button>` : ''}
+    <h1 class="vt">${esc(d.title)}</h1><p class="hint">بث <b>${esc(d.name)}</b> على كيك (kick.com/${esc(d.slug)})${d.person ? ` · <a href="/history/${esc(ikey(d.person.key))}" data-go>${esc(d.person.name)}</a> · ${esc(d.person.sector)}${d.person.rank ? ' · ' + esc(d.person.rank) : ''}` : ''} · ${date(d.date)} · ${hmsT(d.duration)} · الحقوق لصاحب البث</p>
+    ${d.events.length ? `<div class="chips">${d.events.map(e => `<a class="chip" href="/e/${esc(e.id)}" data-go>🧩 ${esc(e.title)}</a>`).join('')}</div>` : ''}
+    <h3 class="sh3">الفصول واللحظات المهمة</h3>
+    ${M.length ? `<input id="vQ" class="hsq" type="search" placeholder="ابحث في الفصول واللحظات"><ol class="vch" id="vCh">${M.map(m => `<li data-t="${m.t}" class="${m.kind === 'ch' ? 'is-ch' : ''}"><button class="sdt" data-t="${m.t}">${hmsT(m.t)}${m.approx ? ' ≈' : ''}</button><div><b>${m.kind === 'ch' ? '📖 ' : m.kind === 'event' ? '🧩 ' : m.kind === 'moment' ? '🎥 ' : '⚡ '}${esc(m.title)}</b>${m.why ? `<small>${esc(m.why)}${m.approx ? ' · التوقيت تقريبي' : ''}${m.url ? ` · <a href="${esc(m.url)}" data-go>افتح</a>` : ''}</small>` : ''}${m.people && m.people.length ? peopleChips(m.people) : ''}</div></li>`).join('')}</ol>`
+      : '<p class="hint">ما في فصول أو لحظات معلّمة في هالبث للحين.</p>'}
+    ${d.more.length ? `<h3 class="sh3">بثوث ثانية لـ ${esc(d.name)}</h3><div class="dcl">${d.more.map(v => strCard(v, vodPos()[v.uuid])).join('')}</div>` : ''}
+    ${reqForm('remove', '/k/' + u).replace('🔎 سمعت خبر وتبي نتحقق منه؟', '🗑️ أنت صاحب البث وتبيه ينشال؟').replace('وش الخبر؟', 'اكتب اسم حسابك في كيك وليش تبيه ينشال')}</section></div>`;
+  const V = $('vV');
+  const seek = t => { try { V.currentTime = Math.max(0, Math.min(d.duration, t)); V.play().catch(() => {}); } catch {} };
+  V.addEventListener('loadedmetadata', () => { if (qt) V.currentTime = qt; }, { once: true });
+  V.addEventListener('error', () => { $('vErr').hidden = false; $('vErr').textContent = '😕 ما قدرنا نشغّل البث. ممكن الإنترنت ضعيف أو الملف مو متوفر الحين. جرّب بعد شوي'; });
+  let lastSave = 0, curLi = null;
+  V.addEventListener('timeupdate', () => {
+    const t = V.currentTime;
+    if (Date.now() - lastSave > 5000) { lastSave = Date.now(); setVodPos(d, t); }
+    const lis = [...view.querySelectorAll('#vCh li.is-ch')]; let c = null; for (const li of lis) if (+li.dataset.t <= t) c = li;
+    if (c !== curLi) { curLi?.classList.remove('on'); c?.classList.add('on'); curLi = c; }
+  });
+  V.addEventListener('pause', () => setVodPos(d, V.currentTime));
+  view.querySelector('.vodp').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (b && !e.target.closest('a')) { e.preventDefault(); seek(+b.dataset.t); V.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const s = e.target.closest('[data-sk]'); if (s) seek(V.currentTime + +s.dataset.sk);
+  });
+  $('vSp').onchange = e => { V.playbackRate = +e.target.value; };
+  $('vFs').onclick = () => { const el = V; if (el.requestFullscreen) el.requestFullscreen().catch(() => el.webkitEnterFullscreen?.()); else el.webkitEnterFullscreen?.(); };
+  $('vSh').onclick = () => share(d.title, `/k/${u}?t=${Math.floor(V.currentTime)}`);
+  $('vCut').onclick = () => { V.pause(); playVod(Object.assign(document.createElement('b'), { dataset: { vod: u, vname: d.name, vtitle: d.title, vdate: d.date, vslug: d.slug } }), V.currentTime); };
+  if ($('vRes')) $('vRes').onclick = e => { seek(saved.t); e.target.remove(); };
+  if ($('vQ')) $('vQ').oninput = e => { const q = e.target.value.trim().toLowerCase(); view.querySelectorAll('#vCh li').forEach(li => { li.hidden = q && !li.textContent.toLowerCase().includes(q); }); };
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)

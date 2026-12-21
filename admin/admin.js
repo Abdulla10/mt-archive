@@ -250,7 +250,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -860,6 +860,34 @@ document.addEventListener('click', async e => {
       const r = await api('rx-from-detected', { did: D.rxd }); toast('انبنى حدث جديد (مو منشور). كمّله من قسم الأحداث'); loadEv(); await loadEvents();
       const li = document.querySelector(`#evList li[data-id="${r.id}"] [data-edit]`); if (li) li.click();
     }
+  } catch (err) { toast(err.message); }
+});
+
+// ---- فصول البثوث ----
+let VD = null;
+const hmsA = s => { s = Math.max(0, Math.floor(+s || 0)); return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const parseT = v => { const p = String(v || '').trim().split(':').map(Number); if (!p.length || p.some(x => isNaN(x))) return NaN; return p.reduce((a, x) => a * 60 + x, 0); };
+async function vdInit() {
+  let r; try { r = await api('vd-list', {}); } catch { return; }
+  $('vdWho').innerHTML = '<option value="">اختار بث…</option>' + r.items.map(v => `<option value="${esc(v.uuid)}">${esc(v.name)} · ${new Date(v.date).toLocaleDateString('ar-AE')} · ${hmsA(v.duration)}${v.chN ? ' · ' + v.chN + ' فصل' : ''}</option>`).join('');
+  if (!$('vdEnts').options.length) { if (!AR) { try { AR = await api('ar-universe'); } catch {} } if (AR) $('vdEnts').innerHTML = AR.items.map(u => `<option value="${esc(u.key)}">${esc(u.name)}${u.sector ? ' · ' + esc(u.sector) : ''}</option>`).join(''); }
+}
+async function vdLoad() {
+  const u = $('vdWho').value; $('vdBox').hidden = !u; if (!u) return;
+  try { VD = await api('vd-get', { uuid: u }); } catch (err) { return toast(err.message); }
+  $('vdCh').innerHTML = VD.raw.slice().sort((a, b) => a.t - b.t).map(c => `<li><span><b>${hmsA(c.t)}</b> · ${esc(c.title)}</span><span style="display:flex;gap:4px"><button class="mini" data-vde="${esc(c.id)}">تعديل</button><button class="mini" data-vdd="${esc(c.id)}">حذف</button></span></li>`).join('') || '<li><span class="sub">ما في فصول</span></li>';
+  $('vdMk').innerHTML = VD.markers.map(m => `<li><span><b>${hmsA(m.t)}</b>${m.approx ? ' ≈' : ''} · ${esc(m.title)}<span class="smp">${esc(m.why)}</span></span></li>`).join('') || '<li><span class="sub">ما في</span></li>';
+  vdFill();
+}
+const vdFill = (c = {}) => { $('vdCid').value = c.id || ''; $('vdT').value = c.id ? hmsA(c.t) : ''; $('vdTitle').value = c.title || ''; setSel($('vdEnts'), c.ents); };
+$('vdWho').onchange = vdLoad; $('vdNew').onclick = () => vdFill();
+$('vdF').onsubmit = async e => { e.preventDefault(); const t = parseT($('vdT').value); if (isNaN(t)) return toast('اكتب الوقت مثل 1:23:45'); try { await api('vd-ch-save', { uuid: $('vdWho').value, cid: $('vdCid').value, t, title: $('vdTitle').value, ents: selVals($('vdEnts')) }); toast('انحفظ الفصل ✓'); vdLoad(); } catch (err) { toast(err.message); } };
+$('vdSubSave').onclick = async () => { try { const r = await api('vd-subs', { uuid: $('vdWho').value, text: $('vdSub').value }); toast(r.removed ? 'انشالت الترجمة' : 'انحفظت الترجمة ✓'); } catch (err) { toast(err.message); } };
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  try {
+    if (D.vde) vdFill(VD.raw.find(c => c.id === D.vde));
+    else if (D.vdd) { if (confirm('تحذف الفصل؟')) { await api('vd-ch-delete', { uuid: $('vdWho').value, cid: D.vdd }); vdLoad(); } }
   } catch (err) { toast(err.message); }
 });
 }

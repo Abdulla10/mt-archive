@@ -11,7 +11,7 @@ module.exports = function me({ db, save, rawVideos, ents, mentions, people }) {
   const fmt = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^MT/, '').replace(/[O0]/g, 'O').slice(0, 20);
   const norm = c => { const s = fmt(c); return s.length === 20 ? 'MT-' + s.match(/.{4}/g).join('-') : ''; };
   // بيانات المزامنة: بس المفاتيح المعروفة، وكل وحدة لها حد
-  const KEYS = ['mt_follow', 'mt_livef', 'mt_fav', 'mt_saved', 'mt_hist', 'mt_docprog', 'mt_bd', 'mt_pz', 'mt_theme', 'mt_me', 'mt_notif', 'mt_histoff'];
+  const KEYS = ['mt_follow', 'mt_livef', 'mt_fav', 'mt_saved', 'mt_hist', 'mt_docprog', 'mt_vodpos', 'mt_bd', 'mt_pz', 'mt_theme', 'mt_me', 'mt_notif', 'mt_histoff'];
   function cleanData(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
     const out = {};

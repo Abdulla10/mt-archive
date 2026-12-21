@@ -19,6 +19,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
     '/relations': ['شبكة علاقات الشخصيات', 'التحالفات والخلافات بين شخصيات ميستري تاون مع المقاطع اللي تثبتها.'],
     '/studio': ['استوديو التصاميم', 'صمّم بطاقات عن شخصيات وأخبار ميستري تاون للسناب والتيك توك والإكس.'],
     '/reels': ['ريلز ميستري تاون', 'لقطات قصيرة من بثوث ستريمرز ميستري تاون على كيك.'],
+    '/streams': ['أرشيف البثوث', 'بثوث ستريمرز ميستري تاون المحفوظة: فصول، لحظات مهمة، وبحث وفلاتر حسب الستريمر والقطاع والتاريخ والمدة.'],
     '/live': ['البث المباشر', 'مين يبث الحين من ستريمرز ميستري تاون، وأرشيف البثوث المحفوظة.'],
     '/sectors': ['قطاعات البلدة', 'أعضاء قطاعات ميستري تاون ورتبهم.'],
     '/dostour': ['دستور العدل — وزارة العدل', 'دستور وزارة العدل في سيرفر ميستري تاون.'],
@@ -63,7 +64,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
       o.ld = [crumbs([['مؤشر النفوذ', '/influence'], [h.name, p]])];
-    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
+    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
     if (!o.title) { o.title = SITE; o.desc = STATIC['/'][1]; o.generic = true; }
     return o;
   }
