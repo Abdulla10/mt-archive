@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك وشاراتك'],
     ['/docs', '🎞️', 'وثائقيات البلدة', 'قصص البلدة فصول من مصادرها'],
     ['/facts', '🧐', 'حقيقة أم إشاعة؟', 'أخبار البلدة بعد التحقق منها'],
     ['/influence', '📈', 'مؤشر النفوذ', 'أكثر الشخصيات انتشاراً في المقاطع'],
@@ -1276,7 +1277,7 @@ const follows = () => { try { return JSON.parse(localStorage.getItem('mt_follow'
 const isFollow = id => follows().some(f => f.id === id);
 async function syncFollows() {
   if (!notifOn()) return;
-  try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await post('push/follows', { endpoint: sub.endpoint, follows: follows().map(f => f.id) }); } catch {}
+  try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await post('push/follows', { endpoint: sub.endpoint, follows: LS.get('mt_notif').follows === false ? [] : follows().map(f => f.id) }); } catch {}
 }
 // «نبّهني لما يبث»: قنوات كيك محفوظة في الجهاز وتنرسل للسيرفر
 const liveF = () => { try { return JSON.parse(localStorage.getItem('mt_livef') || '[]'); } catch { return []; } };
@@ -1290,7 +1291,7 @@ async function toggleLiveF(b) {
   const on = !f.includes(slug);
   if (on && !notifOn()) { await toggleBell(); if (!notifOn()) return; }
   f = on ? [...f, slug] : f.filter(x => x !== slug);
-  try { localStorage.setItem('mt_livef', JSON.stringify(f.slice(-80))); } catch {}
+  try { localStorage.setItem('mt_livef', JSON.stringify(f.slice(-80))); } catch {} syncSoon();
   b.outerHTML = liveBtn(slug, name);
   await syncLive(); await syncFollows();
   toast(on ? `تمام! أول ما يبدأ ${name} يبث يجيك تنبيه 🔴` : `وقّفنا تنبيهات ${name}`);
@@ -1300,7 +1301,7 @@ async function toggleFollow(b) {
   const id = b.dataset.follow, name = b.dataset.fname; let f = follows();
   const on = !f.some(x => x.id === id);
   f = on ? [...f, { id, name }] : f.filter(x => x.id !== id);
-  try { localStorage.setItem('mt_follow', JSON.stringify(f.slice(-60))); } catch {}
+  try { localStorage.setItem('mt_follow', JSON.stringify(f.slice(-60))); } catch {} syncSoon();
   document.querySelectorAll(`[data-follow="${CSS.escape(id)}"]`).forEach(x => { x.classList.toggle('on', on); x.textContent = on ? '⭐ تتابعه' : '☆ تابع'; });
   if (!on) { syncFollows(); return toast('شلناه من متابعاتك'); }
   if (notifOn()) { await syncFollows(); return toast(`تمام! بننبهك أول ما ينزل مقطع عن ${name} 🎭`); }
@@ -1339,7 +1340,7 @@ async function pageReels(first = '') {
   }), { root: box, threshold: [0, .6, 1] });
   function activate(sl) {
     if (sl.dataset.on) return; sl.dataset.on = '1';
-    const id = sl.dataset.id; bdAdd('reels', id);
+    const id = sl.dataset.id; bdAdd('reels', id); histAdd({ id: 'k:' + id, title: sl.dataset.title, thumb: '/kclip/' + id + '.jpg', ch: 'ريلز' });
     sl.querySelector('.rv').innerHTML = `<video src="/kclip/${esc(id)}.mp4" poster="/kclip/${esc(id)}.jpg" playsinline autoplay loop preload="auto"${reelsMuted ? ' muted' : ''}></video>`;
     const v = sl.querySelector('video'); v.muted = reelsMuted;
     v.play().catch(() => { v.muted = true; reelsMuted = true; $('mute').textContent = '🔇 اضغط للصوت'; v.play().catch(() => {}); });
@@ -1360,7 +1361,8 @@ async function pageReels(first = '') {
         Object.assign(sl.dataset, { id: v.id, title: v.title, i: off++ });
         sl.innerHTML = `<div class="rv"><img src="/kclip/${esc(v.id)}.jpg" alt="" loading="lazy"></div>
           <div class="rinfo"><div class="rx rx-v" data-rx="r:${esc(v.id)}"></div><h3>${esc(v.title)}</h3><p>${v.auto ? '✂️ لحظة قوية · ' : ''}بث ${esc(v.name)} على كيك${v.by ? ' · كلب ' + esc(v.by) : ''} · ${ago(v.created)} · الحقوق لصاحب البث</p></div>
-          <button class="rshare" data-rshare aria-label="مشاركة"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
+          <button class="rshare rsave${isSaved('k:' + v.id) ? ' on' : ''}" data-rsave aria-label="احفظ">🔖</button>
+<button class="rshare" data-rshare aria-label="مشاركة"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>`;
         box.append(sl); io.observe(sl);
       }
       rxLoad(box);
@@ -1532,6 +1534,7 @@ function play(id) {
   $('pTitle').textContent = v.title; setShare(v.title, '/v/' + id);
   $('pMeta').textContent = [v.channelTitle, v.views ? nc.format(v.views) + ' مشاهدة' : '', v.publishedAt ? date(v.publishedAt) : ''].filter(Boolean).join(' · ');
   $('player').hidden = false; document.body.style.overflow = 'hidden';
+  const it = { id, title: v.title, thumb: v.thumb, ch: v.channelTitle || '' }; histAdd(it); saveBtn($('pSave'), it);
 }
 function closePlayer() { $('player').hidden = true; $('pFrame').innerHTML = ''; document.body.style.overflow = ''; noCut(); }
 
@@ -1644,6 +1647,7 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/me$/, 'wiki', pageMe, 'بلدتي — البلدة الغامضة'],
   [/^\/facts$/, 'wiki', pageFacts, 'حقيقة أم إشاعة — البلدة الغامضة'],
   [/^\/facts\/([a-f0-9]{10})$/, 'wiki', pageFact, 'حقيقة أم إشاعة — البلدة الغامضة'],
   [/^\/docs$/, 'wiki', pageDocs, 'وثائقيات البلدة — البلدة الغامضة'],
@@ -1707,6 +1711,7 @@ setInterval(() => { if (document.visibilityState === 'visible') hit({ ping: 1 })
 document.addEventListener('click', e => {
   const pl = e.target.closest('[data-play]'); if (pl) { e.preventDefault(); return play(pl.dataset.play); }
   if (e.target.closest('[data-bell]')) { e.preventDefault(); return toggleBell(); }
+  const rv = e.target.closest('[data-rsave]'); if (rv) { const sl = rv.closest('.reel'); rv.classList.toggle('on', toggleSave({ id: 'k:' + sl.dataset.id, title: sl.dataset.title, thumb: '/kclip/' + sl.dataset.id + '.jpg', ch: 'ريلز' })); return; }
   const rs = e.target.closest('[data-rshare]'); if (rs) { const sl = rs.closest('.reel'); return share(sl.dataset.title, '/r/' + sl.dataset.id); }
   const vb = e.target.closest('[data-vod]'); if (vb) { e.preventDefault(); return playVod(vb); }
   const kb = e.target.closest('[data-kick]'); if (kb) { e.preventDefault(); return playKick(kb.dataset.kick, kb.dataset.kname); }
@@ -1834,7 +1839,7 @@ function intro(d, live) {
   }
 }
 // =================== أنت في البلدة: هوية، اختبار، شارات، دعوات، تفاعلات ===================
-const LS = { get(k, d = {}) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const LS = { get(k, d = {}) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (k !== 'mt_sync' && k !== 'mt_hist') syncSoon(); } };
 const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return a; };
 function myRef() {
   let r = LS.get('mt_ref', null);
@@ -2472,6 +2477,178 @@ async function pageDoc(did) {
   const mark = el => el && setDocProg(d.id, el.dataset.ch, el.dataset.t);
   view.querySelector('.dchs').addEventListener('click', e => { if (e.target.closest('[data-clip]')) mark(e.target.closest('.dchp')); });
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) mark(x.target); }), { rootMargin: '0px 0px -60% 0px' }); view.querySelectorAll('.dchp').forEach(el => io.observe(el)); }
+}
+
+// ================= بلدتي الخاصة =================
+// كل شي محفوظ في جهازك. المزامنة اختيارية برمز سري، وتقدر تمسح كل شي متى ما تبي
+const histOff = () => LS.get('mt_histoff', false) === true;
+function histAdd(it) {
+  if (!it || !it.id || histOff()) return;
+  const h = LS.get('mt_hist', []).filter(x => x.id !== it.id);
+  h.unshift({ id: it.id, title: String(it.title || '').slice(0, 160), thumb: it.thumb || '', ch: it.ch || '', at: Date.now() });
+  LS.set('mt_hist', h.slice(0, 150)); syncSoon();
+}
+const isSaved = id => LS.get('mt_saved', []).some(x => x.id === id);
+function toggleSave(it) {
+  let s = LS.get('mt_saved', []); const on = !s.some(x => x.id === it.id);
+  s = on ? [{ id: it.id, title: String(it.title || '').slice(0, 160), thumb: it.thumb || '', ch: it.ch || '', at: Date.now() }, ...s].slice(0, 300) : s.filter(x => x.id !== it.id);
+  LS.set('mt_saved', s); syncSoon(); toast(on ? '🔖 انحفظ في «بلدتي»' : 'شلناه من المحفوظات'); return on;
+}
+function saveBtn(b, it) {
+  if (!b) return; b.hidden = false;
+  const paint = () => { const on = isSaved(it.id); b.classList.toggle('on', on); b.querySelector('span').textContent = on ? 'محفوظ ✓' : 'احفظ'; };
+  paint(); b.onclick = () => { toggleSave(it); paint(); };
+}
+const itemUrl = it => it.id.startsWith('k:') ? '/r/' + it.id.slice(2) : '/v/' + it.id;
+function itRow(it, del) {
+  const inner = `<span class="sth"><img src="${esc(thOk(it.thumb))}" alt="" loading="lazy"></span><span class="sbd"><b>${esc(it.title)}</b><small>${esc(it.ch)}${it.at ? ' · ' + ago(new Date(it.at).toISOString()) : ''}</small></span>`;
+  const main = it.id.startsWith('k:') ? `<a class="srow" href="${esc(itemUrl(it))}" data-go>${inner}</a>` : (store.set(it.id, { id: it.id, title: it.title, channelTitle: it.ch, thumb: it.thumb }), `<button class="srow" data-play="${esc(it.id)}">${inner}</button>`);
+  return `<div class="mrow">${main}${del ? `<button class="mdel" data-${del}="${esc(it.id)}" aria-label="شيل">✕</button>` : ''}</div>`;
+}
+
+// ---- المزامنة ----
+const SYNC_KEYS = ['mt_follow', 'mt_livef', 'mt_fav', 'mt_saved', 'mt_hist', 'mt_docprog', 'mt_bd', 'mt_pz', 'mt_theme', 'mt_me', 'mt_notif', 'mt_histoff'];
+const syncInfo = () => LS.get('mt_sync', null);
+function snapshot() { const o = {}; for (const k of SYNC_KEYS) { try { const v = localStorage.getItem(k); if (v !== null) o[k] = k === 'mt_theme' ? v : JSON.parse(v); } catch {} } return o; }
+function byId(a, b, key = 'id') { const m = new Map(); for (const x of [...(b || []), ...(a || [])]) { const k = typeof x === 'object' ? x[key] : x; const o = m.get(k); if (!o || (x.at || 0) > (o.at || 0)) m.set(k, x); } return [...m.values()]; }
+function mergeData(L, R) {
+  const o = { ...R, ...L };
+  o.mt_follow = byId(L.mt_follow, R.mt_follow);
+  o.mt_livef = [...new Set([...(R.mt_livef || []), ...(L.mt_livef || [])])];
+  o.mt_saved = byId(L.mt_saved, R.mt_saved).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 300);
+  o.mt_hist = byId(L.mt_hist, R.mt_hist).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 150);
+  const dp = { ...(R.mt_docprog || {}) }; for (const [k, v] of Object.entries(L.mt_docprog || {})) if (!dp[k] || (v.at || 0) > (dp[k].at || 0)) dp[k] = v; o.mt_docprog = dp;
+  const fv = { ...(R.mt_fav || {}), ...(L.mt_fav || {}) }; for (const k of ['sectors', 'streams']) fv[k] = [...new Set([...((R.mt_fav || {})[k] || []), ...((L.mt_fav || {})[k] || [])])]; o.mt_fav = fv;
+  const bl = L.mt_bd || {}, br = R.mt_bd || {}, bd = { ...br, ...bl };
+  for (const k of new Set([...Object.keys(bl), ...Object.keys(br)])) { const a = bl[k], b = br[k]; if (Array.isArray(a) || Array.isArray(b)) bd[k] = [...new Set([...(b || []), ...(a || [])])]; else if (typeof a === 'number' || typeof b === 'number') bd[k] = Math.max(+a || 0, +b || 0); }
+  o.mt_bd = bd;
+  const pl = L.mt_pz || {}, pr = R.mt_pz || {}; o.mt_pz = { ...pr, ...pl, days: { ...(pr.days || {}), ...(pl.days || {}) }, best: Math.max(pl.best || 0, pr.best || 0) };
+  for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
+  return o;
+}
+function applyData(d) { for (const k of SYNC_KEYS) if (k in d) { try { localStorage.setItem(k, k === 'mt_theme' ? String(d[k]) : JSON.stringify(d[k])); } catch {} } }
+let syncT = 0, syncBusy = false;
+function syncSoon() { if (!syncInfo()) return; clearTimeout(syncT); syncT = setTimeout(syncNow, 4000); }
+async function syncNow(pullFirst) {
+  const si = syncInfo(); if (!si || syncBusy) return; syncBusy = true;
+  try {
+    if (pullFirst) { const r = await post('sync/pull', { code: si.code }); applyData(mergeData(snapshot(), r.data || {})); si.rev = r.rev; }
+    for (let i = 0; i < 3; i++) {
+      const r = await post('sync/push', { code: si.code, rev: si.rev, data: snapshot() });
+      if (r.conflict) { applyData(mergeData(snapshot(), r.data || {})); si.rev = r.rev; continue; }
+      si.rev = r.rev; si.at = Date.now(); break;
+    }
+    LS.set('mt_sync', si);
+  } catch (e) { if (/ما لقينا/.test(e.message || '')) { localStorage.removeItem('mt_sync'); } }
+  finally { syncBusy = false; }
+}
+// أول ما يفتح الموقع: نجيب آخر شي من أجهزتك الثانية، وقبل ما تطلع نرسل آخر شي
+if (syncInfo()) setTimeout(() => syncNow(true), 2500);
+document.addEventListener('visibilitychange', () => { if (document.hidden && syncInfo()) { clearTimeout(syncT); syncNow(); } });
+
+async function pageMe() {
+  const me = LS.get('mt_me'), fav = LS.get('mt_fav'), fl = follows(), si = syncInfo();
+  const badges = new Set(LS.get('mt_bd').got || []);
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🏠 بلدتي</span>${head(me.name ? `أهلاً ${esc(me.name)} 👋` : 'بلدتي الخاصة', 'كل اللي يخصك في البلدة بمكان واحد. محفوظ في جهازك، ومحد يشوفه غيرك')}
+    <nav class="mnav">${[['mcont', '▶ كمل'], ['mfeed', '📰 يهمك'], ['mfol', '⭐ متابعاتي'], ['msave', '🔖 المحفوظات'], ['mhist', '🕘 السجل'], ['mlive', '🔴 البثوث'], ['mbd', '🏅 الشارات'], ['mnot', '🔔 الإشعارات'], ['msync', '🔄 المزامنة'], ['mdata', '🗂️ بياناتي']].map(([i, t]) => `<a href="#${i}">${t}</a>`).join('')}</nav>
+    <div id="mcont" class="mblk"></div>
+    <div id="mfeed" class="mblk"><h3 class="sh3">📰 أخبار ومقاطع تهمك</h3><div id="mfeedB"><div class="sk-w"><div class="sk-r"></div></div></div></div>
+    <div id="mfol" class="mblk"><h3 class="sh3">⭐ الشخصيات اللي تتابعها</h3>${fl.length ? `<div class="wchips">${fl.map(f => `<span class="wchip"><a href="/wiki/${esc(f.id)}" data-go>${esc(f.name)}</a><button data-follow="${esc(f.id)}" data-fname="${esc(f.name)}" class="on" aria-label="الغِ المتابعة">✕</button></span>`).join('')}</div>` : '<p class="hint">ما تتابع أحد للحين. افتح أي شخصية في <a href="/wiki" data-go>الموسوعة</a> واضغط «☆ تابع».</p>'}
+      <h3 class="sh3">🏛️ قطاعاتك المفضلة</h3><div class="chips" id="mSec"><span class="hint">…</span></div></div>
+    <div id="msave" class="mblk"></div><div id="mhist" class="mblk"></div>
+    <div id="mlive" class="mblk"><h3 class="sh3">🔴 بثوثك المفضلة</h3><div id="mliveB"><span class="hint">…</span></div></div>
+    <div id="mbd" class="mblk"><h3 class="sh3">🏅 شاراتك <small>${nf.format(badges.size)} من ${nf.format(BADGES.length)}</small></h3><div class="mbdg">${BADGES.map(([id, ic, t, d]) => `<span class="${badges.has(id) ? 'on' : ''}" title="${esc(d)}">${ic}<small>${esc(t)}</small></span>`).join('')}</div><a class="more" href="/badges" data-go>كل الشارات وكيف تاخذها ‹</a></div>
+    <div id="mnot" class="mblk"></div><div id="msync" class="mblk"></div>
+    <div id="mdata" class="mblk"><h3 class="sh3">🗂️ بياناتك</h3>
+      <p class="hint">كل بياناتك (متابعاتك، محفوظاتك، سجلك، شاراتك) محفوظة في متصفح جهازك بس. ما نطلب اسمك الحقيقي ولا إيميلك ولا رقمك. لو شغّلت المزامنة، تنحفظ نسخة عندنا مربوطة برمزك السري بس.</p>
+      <div class="mbtns"><button class="btn ghost" id="mExp">⬇️ نزّل نسخة من بياناتك</button><button class="btn ghost" id="mHistDel">🧹 امسح سجل المشاهدة</button><button class="btn ghost danger" id="mAllDel">🗑️ امسح كل بياناتي</button></div></div>
+  </section></div>`;
+  // كمل من وين وقفت
+  const pr = docProg(), hist = LS.get('mt_hist', []);
+  (async () => {
+    let docsL = []; const ids = Object.keys(pr);
+    if (ids.length) { try { const d = await get('docs'); docsL = d.items.filter(x => pr[x.id]).sort((a, b) => pr[b.id].at - pr[a.id].at).slice(0, 3); } catch {} }
+    $('mcont').innerHTML = `<h3 class="sh3">▶ كمل من وين وقفت</h3>` + (docsL.length || hist.length ? `${docsL.length ? `<div class="dcl">${docsL.map(x => docCard(x, pr[x.id])).join('')}</div>` : ''}${hist.length ? `<div class="slist" style="margin-top:10px">${hist.slice(0, 3).map(x => itRow(x)).join('')}</div>` : ''}` : '<p class="hint">أول ما تشوف مقطع أو تبدأ وثائقي، بيطلع لك هني عشان تكمل.</p>');
+  })();
+  // اللي يهمك
+  (async () => {
+    let secs = []; try { secs = (await get('promos')).sectors || []; } catch {}
+    const fs = new Set(fav.sectors || []);
+    $('mSec').innerHTML = secs.length ? secs.map(s => `<button class="chip ${fs.has(s) ? 'on' : ''}" data-fsec="${esc(s)}">${fs.has(s) ? '★' : '☆'} ${esc(s)}</button>`).join('') : '<span class="hint">ما قدرنا نجيب القطاعات</span>';
+    const q = `ents=${fl.map(f => f.id).filter(x => /^[cf]\d+$/.test(x)).join(',')}&people=${fl.map(f => f.id).filter(x => x.startsWith('p:')).map(x => x.slice(2)).join(',')}&sectors=${encodeURIComponent([...fs].join(','))}`;
+    if (!fl.length && !fs.size) { $('mfeedB').innerHTML = '<p class="hint">تابع شخصيات أو اختار قطاعاتك المفضلة من تحت، وبنجمع لك هني كل خبر ومقطع عنهم.</p>'; return; }
+    try {
+      const d = await get('myfeed?' + q);
+      $('mfeedB').innerHTML = (d.news.length ? `<ol class="dtl">${d.news.slice(0, 4).map(n => `<li><time>${date(n.date)}</time><b><a href="/news/${esc(n.id)}" data-go>${esc(n.title)}</a></b><span class="hint">عن: ${n.why.map(esc).join('، ')}</span></li>`).join('')}</ol>` : '')
+        + (d.clips.length ? `<div class="slist" style="margin-top:10px">${d.clips.slice(0, 5).map(v => clipRow({ id: v.id, title: v.title, ch: v.channelTitle, thumb: v.thumb, views: v.views, t: v.publishedAt })).join('')}</div>${d.clips.length > 5 ? '<a class="more" href="/watch" data-go>كل المقاطع عن متابعاتك ‹</a>' : ''}` : '')
+        + (!d.news.length && !d.clips.length ? '<p class="hint">ما لقينا أخبار أو مقاطع عن متابعاتك للحين.</p>' : '');
+    } catch { $('mfeedB').innerHTML = '<p class="hint">ما قدرنا نجيبها، جرّب بعدين</p>'; }
+  })();
+  // المحفوظات والسجل
+  const paintSaved = () => { const s = LS.get('mt_saved', []); $('msave').innerHTML = `<h3 class="sh3">🔖 المحفوظات <small>${nf.format(s.length)}</small></h3>` + (s.length ? `<div class="slist">${s.slice(0, 10).map(x => itRow(x, 'unsave')).join('')}</div>` : '<p class="hint">اضغط «🔖 احفظ» تحت أي مقطع أو في الريلز، ويطلع هني.</p>'); };
+  const paintHist = () => { const h = LS.get('mt_hist', []), off = histOff(); $('mhist').innerHTML = `<h3 class="sh3">🕘 سجل المشاهدة</h3><label class="mtog"><input type="checkbox" id="mHistOff" ${off ? '' : 'checked'}> سجّل اللي أشوفه</label>` + (h.length ? `<div class="slist">${h.slice(0, 8).map(x => itRow(x, 'unhist')).join('')}</div>` : `<p class="hint">${off ? 'السجل موقف.' : 'السجل فاضي.'}</p>`); $('mHistOff').onchange = e => { LS.set('mt_histoff', !e.target.checked); syncSoon(); paintHist(); }; };
+  paintSaved(); paintHist();
+  // البثوث
+  const paintLive = async () => {
+    let L = []; try { L = await get('kick'); } catch {}
+    const favS = new Set(LS.get('mt_fav').streams || []), lf = new Set(liveF());
+    const mine = L.filter(k => favS.has(k.slug) || lf.has(k.slug)), rest = L.filter(k => !favS.has(k.slug) && !lf.has(k.slug));
+    $('mliveB').innerHTML = (mine.length ? `<div class="mlv">${mine.map(k => `<div class="mlvr"><a href="https://kick.com/${esc(k.slug)}" target="_blank" rel="noopener"><b>${k.live ? '<i class="lvdot"></i>' : ''}${esc(k.name)}</b><small>${k.live ? `يبث الحين · ${nf.format(k.viewers)} مشاهد` : 'مو يبث الحين'}</small></a>${liveBtn(k.slug, k.name)}<button class="mdel" data-unstream="${esc(k.slug)}" aria-label="شيل">✕</button></div>`).join('')}</div>` : '<p class="hint">اختار ستريمرز البلدة اللي تحبهم من تحت.</p>')
+      + (rest.length ? `<details class="fpanel"><summary>➕ أضف بث</summary><div class="chips" style="padding:0 14px 14px">${rest.map(k => `<button class="chip" data-addstream="${esc(k.slug)}">${k.live ? '🔴 ' : ''}${esc(k.name)}</button>`).join('')}</div></details>` : '');
+  };
+  paintLive();
+  // الإشعارات
+  const paintNot = () => {
+    const n = LS.get('mt_notif'), on = notifOn(), can = 'Notification' in window && 'serviceWorker' in navigator;
+    $('mnot').innerHTML = `<h3 class="sh3">🔔 الإشعارات</h3>` + (!can ? '<p class="hint">جهازك أو متصفحك ما يدعم الإشعارات. في الآيفون: ثبّت الموقع على الشاشة الرئيسية من زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها فعّلها من هني.</p>'
+      : `<label class="mtog"><input type="checkbox" id="mNotOn" ${on ? 'checked' : ''}> الإشعارات شغّالة على هالجهاز</label>${on ? `<label class="mtog"><input type="checkbox" id="mNotF" ${n.follows === false ? '' : 'checked'}> مقطع جديد عن شخصية أتابعها</label><p class="hint">تنبيهات البث تتحكم فيها من زر 🔔 جنب كل بث فوق.</p>` : ''}`);
+    if ($('mNotOn')) $('mNotOn').onchange = async () => { await toggleBell(); await syncFollows(); await syncLive(); paintNot(); };
+    if ($('mNotF')) $('mNotF').onchange = async e => { const x = LS.get('mt_notif'); x.follows = e.target.checked; LS.set('mt_notif', x); syncSoon(); await syncFollows(); toast(e.target.checked ? 'بننبهك عن متابعاتك ✓' : 'وقّفنا تنبيهات المتابعات'); };
+  };
+  paintNot();
+  // المزامنة
+  const paintSync = () => {
+    const s = syncInfo();
+    $('msync').innerHTML = `<h3 class="sh3">🔄 المزامنة بين أجهزتك</h3>` + (s
+      ? `<p class="hint">✓ المزامنة شغّالة${s.at ? ' · آخر مزامنة ' + ago(new Date(s.at).toISOString()) : ''}. نفس الرمز تدخله في جوالك الثاني أو الآيباد أو الكمبيوتر، وتصير بياناتك نفسها في الكل.</p>
+        <div class="mcode"><code id="mCode">${esc(s.code.replace(/[A-Z2-9]/g, '•').replace(/^••/, 'MT'))}</code><button class="btn ghost" id="mShow">👁️ اظهر</button><button class="btn ghost" id="mCopy">📋 انسخ</button></div>
+        <p class="mwarn">⚠️ هالرمز مثل المفتاح: اللي عنده يقدر يشوف ويغير بياناتك في الموقع. لا ترسله لأحد ولا تحطه في صورة.</p>
+        <div class="mbtns"><button class="btn ghost" id="mSyncNow">🔄 زامن الحين</button><button class="btn ghost" id="mSyncOff">إيقاف المزامنة في هالجهاز</button><button class="btn ghost danger" id="mSyncDel">🗑️ امسح النسخة من الموقع</button></div>`
+      : `<p class="hint">تبي متابعاتك ومحفوظاتك وشاراتك تكون نفسها في كل أجهزتك؟ سوّ رمز مزامنة، وادخله في جهازك الثاني. بدون إيميل ولا كلمة سر.</p>
+        <div class="mbtns"><button class="btn primary" id="mSyncNew">✨ سوّ رمز مزامنة</button></div>
+        <form id="mSyncIn" class="mcodein"><input name="c" placeholder="عندك رمز؟ اكتبه هني: MT-XXXX-…" autocomplete="off" autocapitalize="characters" dir="ltr"><button class="btn ghost">اربط</button></form>`);
+    if (!s) {
+      $('mSyncNew').onclick = async e => { e.target.disabled = true; try { const r = await post('sync/new', { data: snapshot() }); LS.set('mt_sync', { code: r.code, rev: r.rev, at: Date.now() }); paintSync(); $('mShow').click(); toast('✓ سوينا الرمز. خزّنه بمكان آمن'); } catch (err) { toast(err.message); e.target.disabled = false; } };
+      $('mSyncIn').onsubmit = async e => { e.preventDefault(); const c = e.target.c.value.trim(); if (!c) return; try { const r = await post('sync/pull', { code: c }); applyData(mergeData(snapshot(), r.data || {})); LS.set('mt_sync', { code: r.code, rev: r.rev, at: Date.now() }); await syncNow(); toast('✓ انربط الجهاز وجبنا بياناتك'); pageMe(); } catch (err) { toast(err.message); } };
+    } else {
+      $('mShow').onclick = () => { $('mCode').textContent = s.code; };
+      $('mCopy').onclick = async () => { try { await navigator.clipboard.writeText(s.code); toast('انسخ ✓ لا ترسله لأحد'); } catch { $('mCode').textContent = s.code; toast('ما قدرنا ننسخ، انسخه بيدك'); } };
+      $('mSyncNow').onclick = async () => { await syncNow(true); toast('✓ تمت المزامنة'); pageMe(); };
+      $('mSyncOff').onclick = () => { if (!confirm('توقف المزامنة في هالجهاز؟ بياناتك تبقى هني، والنسخة اللي في الموقع تبقى لأجهزتك الثانية')) return; localStorage.removeItem('mt_sync'); paintSync(); };
+      $('mSyncDel').onclick = async () => { if (!confirm('تمسح النسخة من الموقع نهائياً؟ الرمز بيوقف يشتغل في كل أجهزتك. بياناتك اللي في هالجهاز تبقى')) return; try { await post('sync/delete', { code: s.code }); } catch {} localStorage.removeItem('mt_sync'); paintSync(); toast('انمسحت النسخة من الموقع'); };
+    }
+  };
+  paintSync();
+  $('mExp').onclick = () => { const b = new Blob([JSON.stringify({ site: 'ghamida.my', at: new Date().toISOString(), data: snapshot() }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'baldati-data.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  $('mHistDel').onclick = () => { if (!confirm('تمسح سجل المشاهدة كامل؟')) return; LS.set('mt_hist', []); syncSoon(); paintHist(); toast('انمسح السجل'); };
+  $('mAllDel').onclick = async () => {
+    if (!confirm('تمسح كل بياناتك في الموقع؟ (المتابعات، المحفوظات، السجل، الشارات، الهوية، والمزامنة). ما ينفع ترجع')) return;
+    const s = syncInfo(); if (s) { try { await post('sync/delete', { code: s.code }); } catch {} }
+    try { if (notifOn()) await toggleBell(); } catch {}
+    for (const k of Object.keys(localStorage)) if (/^(mt_|bf_)/.test(k)) localStorage.removeItem(k);
+    try { localStorage.setItem('mt_intro', '1'); } catch {}
+    toast('انمسح كل شي ✓'); pageMe();
+  };
+  view.querySelector('.mnav').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  view.onclick = e => {
+    const t = e.target.closest('[data-unsave],[data-unhist],[data-fsec],[data-addstream],[data-unstream]'); if (!t) return;
+    const D = t.dataset;
+    if (D.unsave) { LS.set('mt_saved', LS.get('mt_saved', []).filter(x => x.id !== D.unsave)); syncSoon(); paintSaved(); }
+    else if (D.unhist) { LS.set('mt_hist', LS.get('mt_hist', []).filter(x => x.id !== D.unhist)); syncSoon(); paintHist(); }
+    else if (D.fsec) { const f = LS.get('mt_fav'), S = new Set(f.sectors || []); S.has(D.fsec) ? S.delete(D.fsec) : S.add(D.fsec); f.sectors = [...S].slice(0, 12); LS.set('mt_fav', f); syncSoon(); pageMe(); }
+    else if (D.addstream) { const f = LS.get('mt_fav'); f.streams = [...new Set([...(f.streams || []), D.addstream])].slice(0, 40); LS.set('mt_fav', f); syncSoon(); paintLive(); }
+    else if (D.unstream) { const f = LS.get('mt_fav'); f.streams = (f.streams || []).filter(x => x !== D.unstream); LS.set('mt_fav', f); if (liveF().includes(D.unstream)) { try { localStorage.setItem('mt_livef', JSON.stringify(liveF().filter(x => x !== D.unstream))); } catch {} syncLive(); } syncSoon(); paintLive(); }
+  };
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
