@@ -133,3 +133,20 @@ textarea,select{width:100%;font:inherit;color:inherit;background:transparent;bor
 .orfeed{max-height:420px;overflow:auto;padding:10px;border-radius:12px;background:#0f0d0b;border:1px solid rgba(255,255,255,.1);line-height:1.9}.orfeed p{margin:0 0 6px;cursor:pointer}.orfeed b{color:#e9b949;font-size:12px;margin-inline-end:6px}
 #orPanel textarea,#orPanel input:not([type=checkbox]){width:100%;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#1a1715;color:inherit}#orPanel .inline input{width:auto}
 #orTest .chlist{max-height:320px;overflow:auto}
+/* تبويبات اللوحة */
+.tabx{display:none!important}
+.admtabs{position:sticky;top:var(--topH,64px);z-index:9;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px)) 14px;padding:10px max(4vw,16px);background:rgba(10,10,11,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.admtabs::-webkit-scrollbar{display:none}
+.admtabs button{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:inherit;font:700 14.5px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.admtabs button span{font-size:17px}
+.admtabs button[aria-current="true"]{background:#0b7a55;border-color:#0b7a55;color:#fff}
+.admtabs em:empty{display:none}
+.admnav{position:relative;top:auto}
+@media(min-width:1000px){.admtabs{justify-content:center}}
+.panel.col:not(.open)>:not(.colh){display:none!important}
+.panel.col{margin-bottom:10px!important}
+.colh{cursor:pointer;position:relative;padding-inline-end:34px;user-select:none;-webkit-user-select:none}
+.colh::after{content:"";position:absolute;inset-inline-end:6px;top:50%;width:10px;height:10px;margin-top:-7px;border-inline-start:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);opacity:.6;transition:transform .2s}
+.panel.col.open>.colh::after{transform:rotate(135deg);margin-top:-2px}
+.panel.col:not(.open){padding-top:14px;padding-bottom:14px}
+.panel.col:not(.open) .colh h2,.panel.col:not(.open)>h2.colh{margin:0}

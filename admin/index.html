@@ -8,7 +8,7 @@
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link href="/fonts/fonts.css?v=2" rel="stylesheet">
 <link rel="stylesheet" href="assets/base.css">
-<link rel="stylesheet" href="assets/admin.css?v=ing1">
+<link rel="stylesheet" href="assets/admin.css?v=tabs2">
 </head>
 <body class="adm">
 
@@ -37,7 +37,8 @@
   <main class="wrap">
     <div class="alert" id="alert" hidden></div>
 
-    <div class="admnav" id="admNav"><button type="button" class="btn outline sm" id="admNavB">☰ أقسام اللوحة</button><div id="admNavL" hidden><input id="admNavQ" placeholder="ابحث عن قسم…"><ul id="admNavU"></ul></div></div>
+    <nav class="admtabs" id="admTabs" aria-label="أقسام اللوحة"></nav>
+    <div class="admnav" id="admNav"><button type="button" class="btn outline sm" id="admNavB">🔍 ابحث عن قسم</button><div id="admNavL" hidden><input id="admNavQ" placeholder="ابحث عن قسم…"><ul id="admNavU"></ul></div></div>
     <section class="cards" id="cards"></section>
 
     <section data-lv="2" class="panel" style="margin-bottom:18px" id="orPanel">
@@ -589,6 +590,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="assets/admin.js?v=ing1"></script>
+<script src="assets/admin.js?v=tabs3"></script>
 </body>
 </html>

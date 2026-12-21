@@ -784,6 +784,7 @@ async function whoInit() {
   const lv = { owner: 3, editor: 2, reviewer: 1 }[ME.role] || 0;
   $('whoAmI').textContent = ME.name === ME.roleName ? ME.name : `${ME.name} · ${ME.roleName}`;
   document.querySelectorAll('[data-lv]').forEach(el => { if (+el.dataset.lv > lv) el.hidden = true; });
+  admTabsBuild();
   if (lv >= 3) { opsJobs(); setInterval(() => { if (!document.hidden) opsJobs(); }, 30000); }
 }
 $('opsTabs').onclick = e => {
@@ -971,15 +972,66 @@ document.addEventListener('click', async e => {
   if (c === null) return;
   try { const r = await api('backup-restore', { name: D.bkr, confirm: c.trim() }); toast('♻️ تم. الموقع يعيد التشغيل، انتظر ٣٠ ثانية وحدّث الصفحة'); } catch (err) { toast(err.message); }
 });
-// ---- فهرس أقسام اللوحة ----
+// ---- ترتيب اللوحة: تبويبات فوق، وكل تبويب يعرض أقسامه بس (بدل صفحة طويلة) ----
+const ATABS = [
+  ['home', '🏠', 'نظرة عامة', /زوّار الموقع|آخر العمليات/],
+  ['news', '📰', 'الأخبار', /اكتب خبر|مفتاح نشر|غرفة العمليات|أحداث مكتشفة|حقيقة أم إشاعة|الأرشيف الموثّق|حدث جديد|evFormTitle/],
+  ['streams', '🎬', 'البثوث والمقاطع', /ستريمرز ميستري على كيك|أرشيف بثوث كيك|فصول البثوث|الريلز|لقطات تلقائية|لقطات الجمهور|المقاطع المكررة|قناة البلدة|جمع المقاطع|أضف مقطع|قنوات الستريمرز|^المقاطع$/],
+  ['wiki', '👤', 'الموسوعة', /مباشر القطاعات|نبذة الموسوعة|العصابات|الشخصيات|المتحف/],
+  ['games', '🎮', 'الألعاب', /أسئلة التحدّي|القضايا|الملفات السوداء|المحققين|فصائل الجمهور|الدعوات/],
+  ['set', '⚙️', 'الإعدادات', /تشغيل الموقع|سجل الحماية|زر الدعم|إعدادات البحث/],
+];
+const panelTab = sec => { const t = (sec.querySelector('h2')?.textContent || '').trim(), id = sec.querySelector('h2')?.id || ''; return (ATABS.find(([, , , re]) => re.test(t) || re.test(id)) || ATABS[5])[0]; };
+function admTabsBuild() {
+  const panels = [...document.querySelectorAll('#app main section.panel')];
+  panels.forEach(p => { p.dataset.tab = panelTab(p); });
+  const has = k => panels.some(p => p.dataset.tab === k && !p.hidden);
+  $('admTabs').innerHTML = ATABS.filter(([k]) => has(k) || k === 'home').map(([k, ic, t]) => `<button type="button" data-at="${k}"><span>${ic}</span>${t}<em data-atn="${k}"></em></button>`).join('');
+  let cur = (location.hash.match(/^#t-(\w+)/) || [])[1] || localStorage.getItem('mt_adm_tab') || 'home';
+  if (!ATABS.some(([k]) => k === cur) || (!has(cur) && cur !== 'home')) cur = 'home';
+  admTab(cur, true);
+}
+// كل قسم داخل التبويب ينطوي: يطلع عنوانه بس، وتضغطه يفتح (واللي فتحته يتذكره)
+let AOPEN = {}; try { AOPEN = JSON.parse(localStorage.getItem('mt_adm_open') || '{}'); } catch {}
+function admFold() {
+  document.querySelectorAll('#app main section.panel').forEach((p, i) => {
+    const h = p.firstElementChild; if (!h || p.dataset.fold) return;
+    p.dataset.fold = (h.querySelector('h2') || h).textContent.trim().slice(0, 40) || 'p' + i;
+    p.classList.add('col'); h.classList.add('colh');
+    if (AOPEN[p.dataset.fold]) p.classList.add('open');
+    h.addEventListener('click', e => {
+      const ctl = e.target.closest('button, input, select, label, a');
+      if (ctl) { if (!p.classList.contains('open')) { p.classList.add('open'); AOPEN[p.dataset.fold] = 1; localStorage.setItem('mt_adm_open', JSON.stringify(AOPEN)); } return; }
+      const on = p.classList.toggle('open'); if (on) AOPEN[p.dataset.fold] = 1; else delete AOPEN[p.dataset.fold];
+      try { localStorage.setItem('mt_adm_open', JSON.stringify(AOPEN)); } catch {}
+    });
+  });
+}
+function admTab(k, first) {
+  admFold();
+  try { localStorage.setItem('mt_adm_tab', k); } catch {}
+  history.replaceState(null, '', '#t-' + k);
+  $('admTabs').querySelectorAll('[data-at]').forEach(b => b.setAttribute('aria-current', b.dataset.at === k ? 'true' : 'false'));
+  document.querySelectorAll('#app main section.panel').forEach(p => p.classList.toggle('tabx', p.dataset.tab !== k));
+  // البطاقات (أرقام الموقع) بس في «نظرة عامة»
+  $('cards').classList.toggle('tabx', k !== 'home');
+  // الصفوف اللي فيها قسمين: تنخفي إذا ما فيها شي ظاهر
+  document.querySelectorAll('#app main .two').forEach(w => w.classList.toggle('tabx', ![...w.querySelectorAll('section.panel')].some(p => !p.hidden && !p.classList.contains('tabx'))));
+  const vis = [...document.querySelectorAll('#app main section.panel')].filter(p => !p.hidden && !p.classList.contains('tabx'));
+  if (vis.length === 1) vis.forEach(p => p.classList.add('open'));
+  $('admTabs').querySelector(`[data-at="${k}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (!first) scrollTo({ top: 0 });
+}
+$('admTabs').onclick = e => { const b = e.target.closest('[data-at]'); if (b) admTab(b.dataset.at); };
+// فهرس البحث: يفتح التبويب اللي فيه القسم وينزل له
 function admNav() {
   const secs = [...document.querySelectorAll('#app section.panel')].filter(s => !s.hidden && s.querySelector('h2'));
   secs.forEach((s, i) => { s.id ||= 'sec' + i; });
-  const draw = q => { $('admNavU').innerHTML = secs.filter(s => !q || s.querySelector('h2').textContent.includes(q)).map(s => `<li><a href="#${s.id}">${esc(s.querySelector('h2').textContent.trim())}</a></li>`).join('') || '<li class="sub">ما لقينا</li>'; };
+  const draw = q => { $('admNavU').innerHTML = secs.filter(s => !q || s.querySelector('h2').textContent.includes(q)).map(s => `<li><a href="#${s.id}"><small>${esc(ATABS.find(t => t[0] === s.dataset.tab)?.[2] || '')}</small> ${esc(s.querySelector('h2').textContent.trim())}</a></li>`).join('') || '<li class="sub">ما لقينا</li>'; };
   draw(''); $('admNavQ').oninput = e => draw(e.target.value.trim());
 }
 $('admNavB').onclick = () => { const l = $('admNavL'); l.hidden = !l.hidden; if (!l.hidden) { admNav(); $('admNavQ').focus(); } };
-$('admNavU').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); $('admNavL').hidden = true; document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('admNavU').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); $('admNavL').hidden = true; const el = document.querySelector(a.getAttribute('href')); if (!el) return; admTab(el.dataset.tab); el.classList.add('open'); setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
 
 // ================= غرفة العمليات =================
 let OR = null, orTab = 'st', orCdS = 'pending', orFeedSid = '', orFeedT = 0;
@@ -1130,4 +1182,8 @@ if ($('ingPanel')) {
     catch (e) { msg($('ingMsg'), e.message, false); }
   };
 }
+
+// التبويبات تلزق تحت الهيدر مهما كان طوله
+const topH = () => document.documentElement.style.setProperty('--topH', (document.querySelector('#app .top')?.offsetHeight || 64) + 'px');
+addEventListener('resize', topH); setTimeout(topH, 300); setTimeout(topH, 1500);
 }
