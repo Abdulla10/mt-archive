@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -527,28 +527,42 @@ let hlSig = '';
 async function loadHl() {
   let h; try { h = await api('hl-status'); } catch { return; }
   $h('hlOn').checked = h.on;
-  const pend = h.items.filter(x => x.status === 'pending').length, rec = h.items.filter(x => x.status === 'recording').length;
-  $h('hlStat').textContent = `تنتظر موافقتك: ${nfH.format(pend)}` + (rec ? ` · يسجّل الحين: ${nfH.format(rec)}` : '') + ` · انشرت في الريلز: ${nfH.format(h.published)}` + (h.lastError ? ` · آخر مشكلة: ${h.lastError}` : '');
-  $h('hlLive').innerHTML = h.live.length ? '<span class="sub" style="width:100%">سجّل لقطة الحين من بث:</span>' + h.live.map(k => `<button class="btn outline sm" data-hlrec="${escH(k.slug)}"${k.rec ? ' disabled' : ''}>✂️ ${escH(k.name)} · ${nfH.format(k.viewers)}${k.rec ? ' (يسجّل…)' : ''}</button>`).join('') : '';
-  // ما نعيد رسم القائمة إذا ما تغيّرت (عشان الفيديو اللي تشوفه ما يوقف)
-  const sig = h.items.map(x => x.id + x.status).join();
+  const pend = h.items.filter(x => x.status === 'pending').length + h.groups.filter(g => g.status === 'pending').length, rec = h.items.filter(x => x.status === 'recording').length + h.groups.filter(g => g.status === 'recording').length;
+  $h('hlStat').textContent = `تنتظر موافقتك: ${nfH.format(pend)}` + (rec ? ` · يسجّل الحين: ${nfH.format(rec)}` : '') + ` · انشرت في الريلز: ${nfH.format(h.published)} · لحظات من كل الزوايا: ${nfH.format(h.momentsPublished.length)}` + (h.lastError ? ` · آخر مشكلة: ${h.lastError}` : '');
+  $h('hlLive').innerHTML = h.live.length ? '<span class="sub" style="width:100%">سجّل الحين من بث (✂️ زاوية وحدة · 🎥 من كل البثوث الشغالة):</span>' + h.live.map(k => `<span style="display:inline-flex;gap:4px"><button class="btn outline sm" data-hlrec="${escH(k.slug)}"${k.rec ? ' disabled' : ''}>✂️ ${escH(k.name)} · ${nfH.format(k.viewers)}${k.rec ? ' (يسجّل…)' : ''}</button>${h.live.length > 1 ? `<button class="btn outline sm" data-hlrec="${escH(k.slug)}" data-all="1"${k.rec ? ' disabled' : ''}>🎥</button>` : ''}</span>`).join('') : '';
+  const sig = h.items.map(x => x.id + x.status).join() + '|' + h.groups.map(g => g.id + g.status + g.angles.map(a => a.status).join()).join() + '|' + h.momentsPublished.length;
   if (sig === hlSig) return; hlSig = sig;
-  $h('hlList').innerHTML = h.items.map(x => {
-    const t = new Date(x.at).toLocaleString('ar-AE', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-    if (x.status === 'recording') return `<div class="hlc"><b>⏺️ يسجّل من بث ${escH(x.name)}…</b><span class="smp">${escH(x.why)} · ${t}</span></div>`;
-    if (x.status === 'failed') return `<div class="hlc"><b>❌ فشل التسجيل من بث ${escH(x.name)}</b><span class="smp">${escH(x.error || '')} · ${t}</span></div>`;
+  const t = at => new Date(at).toLocaleString('ar-AE', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const groups = h.groups.map(g => {
+    if (g.status === 'recording') return `<div class="hlc hlg"><b>⏺️ 🎥 يسجّل من ${nfH.format(g.angles.length)} بثوث في نفس الوقت…</b><span class="smp">${escH(g.why)} · ${t(g.at)}</span></div>`;
+    if (g.status === 'failed') return `<div class="hlc hlg"><b>❌ فشل تسجيل اللحظة</b><button class="btn outline sm" data-mrej="${escH(g.id)}">احذف</button></div>`;
+    const ok = g.angles.filter(a => a.status === 'pending');
+    return `<div class="hlc hlg"><b>🎥 نفس اللحظة من ${nfH.format(ok.length)} زوايا</b><span class="smp">${escH(g.why)} · ${t(g.at)} · علّم على الزوايا اللي فعلاً في نفس المشهد</span>
+      <div class="hlgv">${ok.map(a => `<label><video src="/api/admin/hl-file/${escH(a.id)}.mp4" poster="/api/admin/hl-file/${escH(a.id)}.jpg" controls playsinline preload="none"></video><span><input type="checkbox" data-mang="${escH(g.id)}" value="${escH(a.id)}" checked> ${escH(a.name)}</span></label>`).join('')}</div>
+      <input class="hlt" data-mt="${escH(g.id)}" value="${escH(g.title || '')}" maxlength="150" placeholder="عنوان اللحظة">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" data-mpub="${escH(g.id)}">انشر من كل الزوايا</button><button class="btn outline sm" data-mrej="${escH(g.id)}">احذف</button></div></div>`;
+  }).join('');
+  const singles = h.items.map(x => {
+    if (x.status === 'recording') return `<div class="hlc"><b>⏺️ يسجّل من بث ${escH(x.name)}…</b><span class="smp">${escH(x.why)} · ${t(x.at)}</span></div>`;
+    if (x.status === 'failed') return `<div class="hlc"><b>❌ فشل التسجيل من بث ${escH(x.name)}</b><span class="smp">${escH(x.error || '')} · ${t(x.at)}</span></div>`;
     return `<div class="hlc"><video src="/api/admin/hl-file/${escH(x.id)}.mp4" poster="/api/admin/hl-file/${escH(x.id)}.jpg" controls playsinline preload="none"></video>
-      <span class="smp">بث <b>${escH(x.name)}</b> · ${escH(x.why)} · ${t}</span>
+      <span class="smp">بث <b>${escH(x.name)}</b> · ${escH(x.why)} · ${t(x.at)}</span>
       <input class="hlt" data-hlt="${escH(x.id)}" value="${escH(x.title)}" maxlength="150" placeholder="عنوان اللقطة">
       <div style="display:flex;gap:8px"><button class="btn primary sm" data-hlpub="${escH(x.id)}">انشر في الريلز</button><button class="btn outline sm" data-hlrej="${escH(x.id)}">احذف</button></div></div>`;
-  }).join('') || '<p class="sub">للحين ما في لقطات. أول ما يصير شي قوي في بث، بتطلع هني.</p>';
+  }).join('');
+  const pubd = h.momentsPublished.length ? `<div class="hlc hlg"><b>🎥 لحظات منشورة</b>${h.momentsPublished.map(m => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><a href="/m/${escH(m.id)}" target="_blank" rel="noopener">${escH(m.title)} (${nfH.format(m.n)} زوايا)</a><button class="mini" data-mrej="${escH(m.id)}">حذف</button></div>`).join('')}</div>` : '';
+  $h('hlList').innerHTML = (groups + singles + pubd) || '<p class="sub">للحين ما في لقطات. أول ما يصير شي قوي في بث، بتطلع هني.</p>';
 }
 $h('hlOn').onchange = async e => { try { await api('hl-toggle', { on: e.target.checked }); toast(e.target.checked ? 'اللقطات التلقائية شغّالة' : 'وقفت اللقطات التلقائية'); } catch (err) { toast(err.message); } };
 document.addEventListener('click', async e => {
   const r = e.target.closest('[data-hlrec]');
-  if (r) { r.disabled = true; try { await api('hl-record', { slug: r.dataset.hlrec }); toast('بدأ التسجيل، بتجهز خلال دقيقتين'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); r.disabled = false; } return; }
+  if (r) { r.disabled = true; try { const x = await api('hl-record', { slug: r.dataset.hlrec, all: !!r.dataset.all }); toast(x.angles ? `بدأ التسجيل من ${x.angles} بثوث، بتجهز خلال دقيقتين` : 'بدأ التسجيل، بتجهز خلال دقيقتين'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); r.disabled = false; } return; }
   const p = e.target.closest('[data-hlpub]');
   if (p) { const id = p.dataset.hlpub, t = document.querySelector(`[data-hlt="${id}"]`)?.value; try { await api('hl-publish', { id, title: t }); toast('انشرت في الريلز ✔'); hlSig = ''; loadHl(); loadKc(); } catch (err) { toast(err.message); } return; }
+  const mp = e.target.closest('[data-mpub]');
+  if (mp) { const id = mp.dataset.mpub, ids = [...document.querySelectorAll(`[data-mang="${id}"]:checked`)].map(x => x.value), title = document.querySelector(`[data-mt="${id}"]`)?.value; try { await api('hl-moment-publish', { id, ids, title }); toast('انشرت اللحظة ✔'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); } return; }
+  const mr = e.target.closest('[data-mrej]');
+  if (mr) { if (!confirm('تحذف هذي اللحظة؟')) return; try { await api('hl-moment-reject', { id: mr.dataset.mrej }); toast('انحذفت'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); } return; }
   const d = e.target.closest('[data-hlrej]');
   if (d) { if (!confirm('تحذف هذي اللقطة؟')) return; try { await api('hl-reject', { id: d.dataset.hlrej }); toast('انحذفت'); hlSig = ''; loadHl(); } catch (err) { toast(err.message); } }
 });
@@ -562,4 +576,20 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-refh]'); if (!b) return;
   try { await api('ref-hide', { code: b.dataset.refh, hide: b.dataset.h === '1' }); toast('تم'); loadRefs(); } catch (err) { toast(err.message); }
 });
+
+// ---- قناة البلدة على كيك ----
+let CH = null;
+async function loadCh() {
+  try { CH = await api('ch-status'); } catch { return; }
+  if (document.activeElement !== $('kcUrlX')) $('kcUrlX').value = CH.url || '';
+  $('kcKeyX').placeholder = CH.hasKey ? '•••••••• (محفوظ، اكتب جديد بس إذا تبي تغيّره)' : 'الصق مفتاح البث هني';
+  $('kcQX').value = String(CH.q);
+  $('kcGoX').textContent = CH.on ? '⏹ وقّف القناة' : '▶ شغّل القناة';
+  $('kcBadgeX').textContent = CH.running ? '🔴 تبث الحين' : CH.on ? '⏳ تحاول تتصل' : 'واقفة';
+  const now = CH.now ? (CH.now.slide ? { live: 'شريحة: يبثون الحين', puzzle: 'شريحة: لغز اليوم', site: 'شريحة: الموقع' }[CH.now.slide] : `«${CH.now.title}» (${CH.now.by})`) : '';
+  $('kcStatX').textContent = `المقاطع الجاهزة للقناة: ${nf.format(CH.items)}` + (CH.running ? ` · يعرض الحين: ${now} · انعرض ${nf.format(CH.played)} مقطع من ${new Date(CH.since).toLocaleTimeString('ar-AE', { hour: 'numeric', minute: '2-digit' })}` : '') + (CH.lastError ? ` · آخر مشكلة: ${CH.lastError}` : '');
+}
+$('kcFormX').onsubmit = async e => { e.preventDefault(); try { await api('ch-setup', { url: $('kcUrlX').value.trim(), ...($('kcKeyX').value.trim() ? { key: $('kcKeyX').value.trim() } : {}), q: +$('kcQX').value }); $('kcKeyX').value = ''; toast('انحفظ ✔'); loadCh(); } catch (err) { toast(err.message); } };
+$('kcGoX').onclick = async () => { try { await api('ch-toggle', { on: !(CH && CH.on) }); toast(CH && CH.on ? 'وقفت القناة' : 'بدأت القناة، بتطلع في كيك خلال دقيقة'); setTimeout(loadCh, 1500); } catch (err) { toast(err.message); } };
+$('kcPrevX').onclick = () => { const i = $('kcImgX'); i.style.display = 'block'; i.src = '/api/admin/ch-preview?t=' + Date.now(); toast('أسوي صورة… ثواني'); };
 }

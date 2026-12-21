@@ -7,7 +7,7 @@ module.exports = function social({ db, save }) {
   db.reactDay ??= {};      // يوم → { key: عدد } (عشان «أكثر خبر ولّع اليوم»)
   db.refs ??= {};          // code → { name, kh (هاش المفتاح), ip (هاش عنوان صاحبه), n, who: {hash:1}, hidden, at }
   const EM = ['fire', 'laugh', 'wow'];
-  const okKey = k => /^(n|r):[\w-]{3,64}$/.test(k || '');
+  const okKey = k => /^(n|r|m):[\w-]{3,64}$/.test(k || '');
   const okCode = c => /^[a-z0-9]{6}$/.test(c || '');
   const h = s => crypto.createHash('sha256').update('mt-social|' + s).digest('hex').slice(0, 16);
   const day = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);

@@ -191,7 +191,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
           if (typeof c.playback_url === 'string') pb[slug] = c.playback_url; // رابط البث (للقطات التلقائية، ما يطلع للزوار)
           items.push({ name, slug, title: String(ls.session_title).slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null,
             // صورة البث: من كيك نفسه (الرابط يتغير، فنقبل الشكلين ونرجع لرابط القناة)
-            thumb: /^https:\/\/(images|web)\.kick\.com\//.test(ls.thumbnail?.url || ls.thumbnail?.src || '') ? (ls.thumbnail.url || ls.thumbnail.src) : (c.id ? `https://web.kick.com/api/v1/channels/${+c.id}/thumbnail.jpeg?height=360` : '') });
+            thumb: /^https:\/\/(images|web)\.kick\.com\//.test(ls.thumbnail?.url || ls.thumbnail?.src || '') ? (ls.thumbnail.url || ls.thumbnail.src) : (c.id ? `https://web.kick.com/api/v1/channels/${+c.id}/thumbnail.jpeg?height=720` : '') });
         }
       } catch {}
     }

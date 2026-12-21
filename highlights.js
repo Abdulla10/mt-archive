@@ -54,13 +54,13 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
   const freeGB = () => { try { const s = fs.statfsSync(DIR); return (s.bavail * s.bsize) / 1e9; } catch { return 999; } };
   const pending = () => Object.values(db.highlights).filter(h => h.status === 'pending' || h.status === 'recording');
 
-  async function record(k, playback, why, manual = false) {
+  async function record(k, playback, why, manual = false, group = null) {
     if (recording.has(k.slug)) return { error: 'يسجّل لقطة له الحين' };
     if (!/^https?:\/\/[\w.:-]+\//.test(playback || '')) return { error: 'ما لقينا رابط البث' };
     if (freeGB() < 3) return { error: 'مساحة السيرفر قليلة' };
     const id = 'hl-' + crypto.randomBytes(5).toString('hex');
     const h = db.highlights[id] = { id, slug: k.slug, name: k.name, title: String(k.title || '').slice(0, 150), at: new Date().toISOString(),
-      viewers: k.viewers || 0, why, manual, status: 'recording', size: 0 };
+      viewers: k.viewers || 0, why, manual, status: 'recording', size: 0, ...(group ? { group } : {}) };
     recording.add(k.slug); db.hlLast[k.slug] = Date.now(); save();
     log(`لقطة تلقائية: بدأ التسجيل من بث ${k.name} (${why})`);
     const file = path.join(DIR, id + '.mp4'), tmp = path.join(DIR, id + '.part.mp4');
@@ -68,6 +68,7 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
       try {
         let src = playback;
         try { src = pickVariant(await getText(playback), playback); } catch {}
+        var recAt = Date.now();   // متى بدأ التسجيل فعلاً (عشان نزامن الزوايا)
         // نبدأ من أقدم جزء متوفر في البث المباشر، عشان نلحق اللي صار قبل ثواني
         await run('ffmpeg', ['-y', '-v', 'error', '-user_agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
           '-live_start_index', '0', '-i', src, '-t', String(LEN), '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy', '-movflags', '+faststart', tmp], { timeout: (LEN + 90) * 1e3, capture: false });
@@ -78,7 +79,7 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
           .catch(() => run('ffmpeg', ['-y', '-v', 'error', '-i', file, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', path.join(DIR, id + '.jpg')], { timeout: 60e3, capture: false }).catch(() => {}));
         let dur = LEN;
         try { dur = Math.round(+(await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file])).trim()) || LEN; } catch {}
-        Object.assign(h, { status: 'pending', size: fs.statSync(file).size, duration: dur });
+        Object.assign(h, { status: 'pending', size: fs.statSync(file).size, duration: dur, rec: recAt });
         log(`لقطة تلقائية: جاهزة للمراجعة من بث ${k.name}`);
       } catch (e) {
         for (const f of [tmp, file]) fs.rmSync(f, { force: true });
@@ -89,9 +90,21 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
     return { ok: true, id };
   }
 
+  db.moments ??= {};
+  function recordMoment(lead, items, pb, why, manual = false) {
+    const live = [lead, ...items.filter(x => x.slug !== lead.slug).sort((a, b) => b.viewers - a.viewers)].filter(x => pb[x.slug] && !recording.has(x.slug)).slice(0, 6);
+    if (live.length < 2) return record(lead, pb[lead.slug], why, manual);
+    const gid = 'mg-' + crypto.randomBytes(5).toString('hex');
+    db.moments[gid] = { id: gid, at: new Date().toISOString(), why, lead: lead.slug, status: 'recording', title: String(lead.title || '').slice(0, 150) };
+    for (const k of live) record(k, pb[k.slug], why, manual, gid);
+    db.hlLast[lead.slug] = Date.now(); save();
+    return { ok: true, id: gid, angles: live.length };
+  }
+  const angles = gid => Object.values(db.highlights).filter(h => h.group === gid);
+
   // كل فحص لكيك (كل ٣ دقايق): نقارن عدد المشاهدين بآخر الفحوص
   function sample(items, pb) {
-    const live = new Set();
+    const live = new Set(); let ch0 = false;
     for (const k of items) {
       live.add(k.slug);
       let x = hist.get(k.slug);
@@ -104,15 +117,19 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
       const top = Math.max(...prev);
       if (top < 30 || cur - top < Math.max(60, top * 0.25)) continue;
       if (Date.now() - (db.hlLast[k.slug] || 0) < COOL || recording.size >= 2 || pending().length >= MAX_PENDING) continue;
-      record(k, pb[k.slug], `المشاهدين قفزوا من ${top} إلى ${cur}`);
+      if (Date.now() - (db.state.hlMomentLast || 0) < 20 * 60e3) continue;
+      db.state.hlMomentLast = Date.now();
+      recordMoment(k, items, pb, `المشاهدين قفزوا من ${top} إلى ${cur}`);
     }
     for (const s of hist.keys()) if (!live.has(s)) hist.delete(s);
+    for (const g of Object.values(db.moments)) if (g.status === 'recording' && !angles(g.id).some(h => h.status === 'recording')) { g.status = angles(g.id).some(h => h.status === 'pending') ? 'pending' : 'failed'; ch0 = true; }
     // لقطة ما انراجعت أسبوع كامل تنحذف
-    let ch = false;
+    let ch = ch0;
     for (const h of Object.values(db.highlights)) {
       if (h.status === 'pending' && Date.now() - new Date(h.at).getTime() > 7 * 864e5) { drop(h); ch = true; }
       if ((h.status === 'failed' || h.status === 'rejected') && Date.now() - new Date(h.at).getTime() > 3 * 864e5) { delete db.highlights[h.id]; ch = true; }
     }
+    for (const g of Object.values(db.moments)) if (g.status !== 'published' && g.status !== 'recording' && Date.now() - Date.parse(g.at) > 8 * 864e5) { for (const h of angles(g.id)) drop(h); delete db.moments[g.id]; ch = true; }
     if (ch) save();
   }
   function drop(h) { for (const ext of ['mp4', 'jpg']) fs.rmSync(path.join(DIR, h.id + '.' + ext), { force: true }); h.status = 'rejected'; h.size = 0; }
@@ -127,6 +144,36 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
     log(`لقطة تلقائية: انشرت في الريلز «${title}»`);
     return { ok: true };
   }
+  function publishMoment(gid, ids, title) {
+    const g = db.moments[gid];
+    if (!g || !['pending', 'recording'].includes(g.status)) return { error: 'اللحظة مو موجودة', code: 404 };
+    const pick = angles(gid).filter(h => h.status === 'pending' && ids.includes(h.id));
+    if (pick.length < 2) return { error: 'اختار زاويتين على الأقل' };
+    const t0 = Math.min(...pick.map(h => h.rec || Date.parse(h.at)));
+    g.angles = pick.map(h => ({ id: h.id, slug: h.slug, name: h.name, duration: h.duration || LEN, off: Math.max(0, Math.round(((h.rec || t0) - t0) / 100) / 10) }));
+    g.title = String(title || '').trim().slice(0, 150) || g.title || 'لحظة من كل الزوايا';
+    g.status = 'published'; g.pubAt = new Date().toISOString();
+    for (const h of pick) h.status = 'moment';
+    for (const h of angles(gid)) if (h.status === 'pending') drop(h);
+    save(); log(`لحظة من كل الزوايا انشرت «${g.title}» (${pick.length} زوايا)`);
+    return { ok: true, id: gid };
+  }
+  function rejectMoment(gid) {
+    const g = db.moments[gid]; if (!g) return { error: 'اللحظة مو موجودة', code: 404 };
+    if (angles(gid).some(h => h.status === 'recording')) return { error: 'استنى لين يخلص التسجيل' };
+    for (const h of angles(gid)) drop(h);
+    if (g.status === 'published') for (const a of g.angles || []) { fs.rmSync(path.join(DIR, a.id + '.mp4'), { force: true }); fs.rmSync(path.join(DIR, a.id + '.jpg'), { force: true }); }
+    delete db.moments[gid]; save(); return { ok: true };
+  }
+  const pubM = g => ({ id: g.id, title: g.title, at: g.at, angles: g.angles });
+  function moments() { return Object.values(db.moments).filter(g => g.status === 'published').sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60).map(pubM); }
+  function moment(id) { const g = db.moments[id]; return g && g.status === 'published' ? pubM(g) : null; }
+  // ملفات زوايا اللحظات المنشورة (للزوار)
+  function serveMoment(req, res, name, SEC) {
+    const m = /^(hl-[a-f0-9]{10})\.(mp4|jpg)$/.exec(name), h = m && db.highlights[m[1]];
+    if (!h || h.status !== 'moment' || db.moments[h.group]?.status !== 'published') { res.writeHead(404); return res.end(); }
+    return sendFile(req, res, name, m[2], SEC, 'public, max-age=604800');
+  }
   function reject(id) {
     const h = db.highlights[id];
     if (!okId(id) || !h) return { error: 'اللقطة مو موجودة', code: 404 };
@@ -136,10 +183,14 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
   // للوحة التحكم بس: مشاهدة اللقطة قبل النشر
   function serve(req, res, name, SEC) {
     const m = /^(hl-[a-f0-9]{10})\.(mp4|jpg)$/.exec(name), h = m && db.highlights[m[1]];
-    if (!h || h.status !== 'pending') { res.writeHead(404); return res.end(); }
+    if (!h || !['pending', 'moment'].includes(h.status)) { res.writeHead(404); return res.end(); }
+    return sendFile(req, res, name, m[2], SEC, 'private, no-store');
+  }
+  function sendFile(req, res, name, ext, SEC, cache) {
+    const m = [0, 0, ext];
     const file = path.join(DIR, name);
     let st; try { st = fs.statSync(file); } catch { res.writeHead(404); return res.end(); }
-    const base = { ...SEC, 'Content-Type': m[2] === 'mp4' ? 'video/mp4' : 'image/jpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store' };
+    const base = { ...SEC, 'Content-Type': m[2] === 'mp4' ? 'video/mp4' : 'image/jpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': cache };
     const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     if (r && m[2] === 'mp4') {
       let a = r[1] ? +r[1] : st.size - +r[2], b = r[1] && r[2] ? +r[2] : st.size - 1;
@@ -155,9 +206,11 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
   function status(liveItems = []) {
     const all = Object.values(db.highlights).sort((a, b) => b.at.localeCompare(a.at));
     return { on: db.settings.hlOn !== false, lastError: state.lastError,
-      items: all.filter(h => ['pending', 'recording', 'failed'].includes(h.status)).slice(0, 40),
+      items: all.filter(h => !h.group && ['pending', 'recording', 'failed'].includes(h.status)).slice(0, 40),
+      groups: Object.values(db.moments).filter(g => g.status !== 'published').sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15).map(g => ({ ...g, angles: angles(g.id).filter(h => h.status !== 'rejected') })),
+      momentsPublished: Object.values(db.moments).filter(g => g.status === 'published').map(g => ({ id: g.id, title: g.title, at: g.at, n: g.angles.length })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20),
       published: all.filter(h => h.status === 'published').length,
       live: liveItems.map(k => ({ slug: k.slug, name: k.name, viewers: k.viewers, rec: recording.has(k.slug) })) };
   }
-  return { sample, record, publish, reject, serve, status };
+  return { sample, record, recordMoment, publish, reject, serve, status, publishMoment, rejectMoment, moments, moment, serveMoment };
 };

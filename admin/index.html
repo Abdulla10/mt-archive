@@ -230,6 +230,28 @@
     </section>
 
     <section class="panel" style="margin-bottom:18px">
+      <div class="ph"><h2>📡 قناة البلدة على كيك (٢٤ ساعة)</h2><span id="kcBadgeX" class="sub"></span></div>
+      <p class="sub">السيرفر يبث بروحه على حساب كيك تسويه للقناة: لقطات الريلز وفيديوهات الأخبار واللحظات من كل الزوايا ورا بعض، مع شريط أخبار البلدة، ومين يبث الحين، ولغز اليوم، ورابط الموقع.</p>
+      <p class="sub">⚠️ تنبيه: القناة تعرض مقاطع من بثوث ستريمرز ثانيين. كيك ممكن يقفل القناة إذا صاحب البث اشتكى، فالأحسن تاخذ موافقة الستريمرز قبل.</p>
+      <details style="margin:10px 0"><summary class="sub" style="cursor:pointer">كيف أجيب رابط البث والمفتاح؟</summary>
+        <ol class="sub" style="line-height:2;margin:8px 0">
+          <li>سوِّ حساب كيك جديد للقناة (مثلاً باسم البلدة الغامضة).</li>
+          <li>من الحساب، افتح لوحة صانع المحتوى: <b dir="ltr">Creator Dashboard</b>.</li>
+          <li>ادخل الإعدادات <b dir="ltr">Settings</b>، وبعدها <b dir="ltr">Stream URL &amp; Key</b> (رابط البث والمفتاح).</li>
+          <li>انسخ <b dir="ltr">Stream URL</b> وحطه في خانة «رابط البث» تحت.</li>
+          <li>انسخ <b dir="ltr">Stream Key</b> وحطه في خانة «مفتاح البث». لا ترسل المفتاح لأي أحد.</li>
+        </ol></details>
+      <form id="kcFormX" style="display:grid;gap:10px">
+        <label class="sub">رابط البث (Stream URL)<input id="kcUrlX" dir="ltr" placeholder="rtmps://…" autocomplete="off"></label>
+        <label class="sub">مفتاح البث (Stream Key)<input id="kcKeyX" type="password" dir="ltr" placeholder="يتخبى بعد الحفظ" autocomplete="new-password"></label>
+        <label class="sub">الجودة<select id="kcQX"><option value="720">٧٢٠ (أوضح، يتعب السيرفر أكثر)</option><option value="480">٤٨٠ (أخف على السيرفر)</option></select></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline sm" type="submit">حفظ</button><button class="btn outline sm" type="button" id="kcPrevX">شوف شكل القناة</button><button class="btn primary sm" type="button" id="kcGoX">▶ شغّل القناة</button></div>
+      </form>
+      <p class="sub" id="kcStatX" style="margin-top:10px">…</p>
+      <img id="kcImgX" alt="" style="display:none;width:100%;border-radius:10px;margin-top:8px">
+    </section>
+
+    <section class="panel" style="margin-bottom:18px">
       <h2>📨 ترتيب الدعوات</h2>
       <p class="sub">الأسماء اللي تطلع للزوار في ترتيب «أكثر واحد جاب ناس للبلدة». إذا شفت اسم مو لايق، اضغط «إخفاء».</p>
       <ul class="chlist" id="refList"></ul>

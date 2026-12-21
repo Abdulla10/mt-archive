@@ -113,3 +113,7 @@ textarea,select{width:100%;font:inherit;color:inherit;background:transparent;bor
 .hlc video{width:100%;aspect-ratio:16/9;border-radius:8px;background:#000}
 .hlc .hlt{width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:inherit;font:inherit}
 .hlc .smp{display:block}
+.hlg{grid-column:1/-1}
+.hlgv{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.hlgv label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.hlgv video{width:100%;aspect-ratio:16/9;border-radius:8px;background:#000}

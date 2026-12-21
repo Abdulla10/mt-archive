@@ -739,6 +739,7 @@ const sec = require('./sectors.js')({ db, save });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
 const soc = require('./social.js')({ db, save });
+const ch = require('./channel.js')({ db, save, log, DATA_DIR, FONTS: path.join(__dirname, 'media', 'fonts'), puzzle: pz });
 // سجل البثوث: كل بث ميستري بدأ (عشان «جديد من آخر زيارة»)
 db.streamLog ??= {};
 function logStreams(items) {
@@ -867,6 +868,11 @@ const server = http.createServer(async (req, res) => {
         return sharePage(req, res, { title: n.title, desc: String(n.body || 'خبر من البلدة الغامضة').replace(/\s+/g, ' ').slice(0, 160), image: f ? `/nvid/${f}-og.jpg` : yt || '/img/og-frame.png', path: p });
       }
     }
+    if (/^\/m\/mg-[a-f0-9]{10}$/.test(p)) {
+      const m = hl.moment(p.slice(3));
+      if (m) return sharePage(req, res, { title: m.title, desc: `🎥 نفس اللحظة من ${m.angles.length} زوايا: ${m.angles.map(a => a.name).join('، ')}`, image: `/mvid/${m.angles[0].id}.jpg`, path: p });
+      return serveFile(res, PUB, 'index.html');
+    }
     if (/^\/r\/[\w-]{6,64}$/.test(p)) {
       const k = kclips.get(p.slice(3));
       if (k) return sharePage(req, res, { title: k.title, desc: `كلب من بث ${k.name} على كيك · الحقوق لصاحب البث`, image: `/kclip/${k.id}.jpg`, path: p });
@@ -903,6 +909,10 @@ const server = http.createServer(async (req, res) => {
       const r = pz.answer(ip, (await readBody(req)).i);
       return send(res, r.error ? 400 : 200, r);
     }
+    // ---- لحظات من كل الزوايا ----
+    if (p.startsWith('/mvid/') && (req.method === 'GET' || req.method === 'HEAD')) return hl.serveMoment(req, res, p.slice(6), SEC);
+    if (p === '/api/moments' && req.method === 'GET') return send(res, 200, { items: hl.moments() }, undefined, { 'Cache-Control': 'public, max-age=60' });
+    if (/^\/api\/moment\/mg-[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const m = hl.moment(p.slice(12)); return m ? send(res, 200, m, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'اللحظة مو موجودة' }); }
     // ---- التفاعلات ----
     if (p === '/api/reacts' && req.method === 'GET') return send(res, 200, soc.counts(String(Q.k || '').split(',')), undefined, { 'Cache-Control': 'no-cache' });
     if (p === '/api/react' && req.method === 'POST') {
@@ -914,6 +924,7 @@ const server = http.createServer(async (req, res) => {
       const items = soc.hot().map(x => {
         const id = x.k.slice(2);
         if (x.k[0] === 'n') { const n = db.news.find(y => y.id === id); return n && { ...x, type: 'news', id, title: n.title, url: '/news/' + id }; }
+        if (x.k[0] === 'm') { const m = hl.moment(id); return m && { ...x, type: 'moment', id, title: m.title, url: '/m/' + id }; }
         const k = db.kickClips?.[id]; return k && k.status === 'ready' && !k.hidden && { ...x, type: 'reel', id, title: k.title, url: '/r/' + id };
       }).filter(Boolean);
       return send(res, 200, { items }, undefined, { 'Cache-Control': 'public, max-age=30' });
@@ -1122,6 +1133,14 @@ const server = http.createServer(async (req, res) => {
       if (route === 'security') return send(res, 200, { log: db.secLog.slice(0, 100) });
       if (route === 'security-clear') { db.secLog = []; save(); return send(res, 200, { ok: true }); }
       if (route === 'kclip-status') return send(res, 200, kclips.status());
+      // ---- قناة البلدة على كيك ----
+      if (route === 'ch-status') return send(res, 200, ch.status());
+      if (route === 'ch-setup' && req.method === 'POST') { const r = ch.setup(body); return send(res, r.error ? 400 : 200, r); }
+      if (route === 'ch-toggle' && req.method === 'POST') { const r = ch.toggle(!!body.on); return send(res, r.error ? 400 : 200, r); }
+      if (route === 'ch-preview' && req.method === 'GET') {
+        const f = await ch.preview(); if (!f) return send(res, 500, { error: 'ما قدرت أسوي صورة التجربة' });
+        res.writeHead(200, { ...SEC, 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' }); return fs.createReadStream(f).pipe(res);
+      }
       if (route === 'refs') return send(res, 200, { list: soc.adminList() });
       if (route === 'ref-hide' && req.method === 'POST') return send(res, soc.adminHide(String(body.code || ''), body.hide) ? 200 : 404, { ok: true });
       // ---- اللقطات التلقائية ----
@@ -1129,11 +1148,13 @@ const server = http.createServer(async (req, res) => {
       if (route === 'hl-status') return send(res, 200, hl.status(db.kickLive?.items || []));
       if (route === 'hl-toggle' && req.method === 'POST') { db.settings.hlOn = !!body.on; save(); return send(res, 200, { ok: true }); }
       if (route === 'hl-publish' && req.method === 'POST') { const r = hl.publish(String(body.id || ''), body.title); return send(res, r.error ? (r.code || 400) : 200, r); }
+      if (route === 'hl-moment-publish' && req.method === 'POST') { const r = hl.publishMoment(String(body.id || ''), Array.isArray(body.ids) ? body.ids.map(String) : [], body.title); return send(res, r.error ? (r.code || 400) : 200, r); }
+      if (route === 'hl-moment-reject' && req.method === 'POST') { const r = hl.rejectMoment(String(body.id || '')); return send(res, r.error ? (r.code || 400) : 200, r); }
       if (route === 'hl-reject' && req.method === 'POST') { const r = hl.reject(String(body.id || '')); return send(res, r.error ? (r.code || 400) : 200, r); }
       if (route === 'hl-record' && req.method === 'POST') {
         const k = (db.kickLive?.items || []).find(x => x.slug === String(body.slug || ''));
         if (!k) return send(res, 404, { error: 'هذا الستريمر مو باث الحين' });
-        const r = await hl.record(k, hlPb[k.slug], 'تسجيل يدوي من اللوحة', true);
+        const r = body.all ? await hl.recordMoment(k, db.kickLive?.items || [], hlPb, 'لحظة يدوية من اللوحة', true) : await hl.record(k, hlPb[k.slug], 'تسجيل يدوي من اللوحة', true);
         return send(res, r.error ? 400 : 200, r);
       }
       if (route === 'kclip-run' && req.method === 'POST') { kclips.tick(); return send(res, 200, { ok: true }); }
@@ -1148,7 +1169,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|moments|m)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {

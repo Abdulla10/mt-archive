@@ -68,6 +68,7 @@ const SECTIONS = [
     ['/live', '🔴', 'مباشر', 'منو يبث في ميستري الحين'],
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
+    ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
     ['/kick', '📼', 'البثوث المحفوظة', 'بثوث كيك محفوظة في الموقع'],
     ['/clips', '✂️', 'لقطات الجمهور', 'لقطات قصّها الزوار من البثوث'],
   ]],
@@ -129,19 +130,21 @@ async function pageHome() {
   const secLive = sec.sectors.flatMap(s => s.members.filter(m => m.live).map(m => ({ ...m, sector: s.name })));
   const seen = new Set(secLive.map(m => m.slug));
   const live = [...secLive, ...(d.kickLive || []).filter(k => !seen.has(k.slug))].sort((x, y) => y.viewers - x.viewers);
-  const [lead, ...rest] = d.news;
+  const [lead, ...rest0] = d.news;
+  const top = live[0], rest = top ? d.news : rest0;   // لما في بث: الغلاف للبث، والخبر الأول ينزل مع الأخبار
   const pic = n => n.file ? `/nvid/${esc(n.file.id)}.jpg` : n.video ? esc(thumbOk(n.video.thumb)) : '/bg.jpg';
   const hd = (k, t, link) => `<div class="xh"><div><span>${k}</span><h2>${t}</h2></div>${link ? `<a href="${link[0]}" data-go>${link[1]} ‹</a>` : ''}</div>`;
-  view.innerHTML = `
+  view.innerHTML = top ? `
+  <section class="xcover xlv" id="xLive">${liveCoverHtml(top, live, d.news)}</section>` + homeRest() : `
   <section class="xcover">
     <div class="bg" style="background-image:url(${lead ? pic(lead) : '/bg.jpg'})"></div>
-    ${lead && lead.file ? `<video class="bgv" src="/nvid/${esc(lead.file.id)}.mp4#t=0,14" poster="${pic(lead)}" muted playsinline autoplay preload="auto" aria-hidden="true"></video>` : ''}
     <div class="in wrap">
       ${lead ? `<span class="tag"><i></i>آخر خبر · ${date(lead.date)}</span><h1>${esc(lead.title)}</h1>
       <a class="go" href="/news/${esc(lead.id)}" data-go>${lead.file ? `<i>▶</i> شاهد الخبر <small>${dur(lead.file.duration)}</small>` : 'اقرأ الخبر'}</a>`
       : `<h1>كل شي عن <em>ميستري تاون</em></h1>`}
     </div>
-  </section>
+  </section>` + homeRest();
+  function homeRest() { return `
   <div class="wrap xv">
     <div id="since"></div>
     ${live.length || yl.length ? `<section class="xrv">${hd('<i class="ldot"></i> مباشر', 'يبثون الحين', ['/live', 'الكل'])}
@@ -150,6 +153,7 @@ async function pageHome() {
         ${yl.map(v => { store.set(v.id, v); return `<button class="xon-c" data-play="${esc(v.id)}"><span class="xon-r"><span class="pav">▶</span></span><b>${esc(v.channelTitle)}</b><em class="o">يوتيوب</em></button>`; }).join('')}</div></section>`
     : `<div class="xbell xrv">${bellHtml()}</div>`}
     <section class="xrv pzh" id="pzHome"></section>
+    <div id="momHome"></div>
     <div id="hotHome"></div>
     <div class="xstats xrv"><div><b data-count="${d.stats.clips}">0</b><span>مقطع</span></div><div><b data-count="${d.stats.channels}">0</b><span>قناة</span></div><div><b data-count="${d.stats.views}" data-compact>0</b><span>مشاهدة</span></div></div>
     ${sec.sectors.length ? `<section class="xrv">${hd('القطاعات', 'رجال البلدة', ['/sectors', 'كل القطاعات'])}
@@ -165,7 +169,8 @@ async function pageHome() {
         <a class="xrv art" href="/quiz" data-go style="--art:url(/img/games/quiz.jpg)"><b>التحدّي اليومي</b><small>١٥ سؤال كل يوم</small></a>
         <a class="xrv art" href="/detective" data-go style="--art:url(/img/games/detective.jpg)"><b>المحققين</b><small>حل القضايا</small></a>
       </div></section>
-  </div>`;
+  </div>`; }
+  if (top) liveCoverRun(live);
   // فيديو الخبر يشتغل في الخلفية: أول ١٤ ثانية وبعدين يعيد
   const bv = view.querySelector('.bgv');
   if (bv) {
@@ -177,7 +182,7 @@ async function pageHome() {
     }
   }
   reveal(); countUp();
-  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome();
+  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome(); momHome();
 }
 // الأرقام تعد من صفر لين توصل للرقم الحقيقي
 function countUp() {
@@ -1550,6 +1555,8 @@ const routes = [
   [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
   [/^\/p\/([a-z0-9_-]{2,40})$/, 'more', pagePerson],
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
+  [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
+  [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
   [/^\/id$/, 'more', pageId, 'هوية مواطن — البلدة الغامضة'],
   [/^\/match$/, 'more', pageMatch, 'وين مكانك في البلدة؟ — البلدة الغامضة'],
   [/^\/badges$/, 'more', pageBadges, 'شاراتي — البلدة الغامضة'],
@@ -1835,7 +1842,7 @@ async function hotHome() {
   let r; try { r = await get('hot'); } catch { return; }
   if (!r.items.length) return;
   box.innerHTML = `<section class="hot"><div class="xh"><div><span>😂🔥😮 تفاعل الزوار</span><h2>أكثر شي ولّع اليوم</h2></div></div>
-    ${r.items.slice(0, 3).map((x, i) => `<a class="hot-i" href="${esc(x.url)}" data-go><b>${nf.format(i + 1)}</b><div><span>${x.type === 'reel' ? '🎬 لقطة' : '📰 خبر'}</span><p>${esc(x.title)}</p></div><em>${RX.filter(([k]) => x.counts[k]).map(([k, ic]) => `${ic} ${nf.format(x.counts[k])}`).join(' ')}</em></a>`).join('')}</section>`;
+    ${r.items.slice(0, 3).map((x, i) => `<a class="hot-i" href="${esc(x.url)}" data-go><b>${nf.format(i + 1)}</b><div><span>${x.type === 'reel' ? '🎬 لقطة' : x.type === 'moment' ? '🎥 من كل الزوايا' : '📰 خبر'}</span><p>${esc(x.title)}</p></div><em>${RX.filter(([k]) => x.counts[k]).map(([k, ic]) => `${ic} ${nf.format(x.counts[k])}`).join(' ')}</em></a>`).join('')}</section>`;
 }
 
 // ---------- رسم الكروت (هوية + نتيجة الاختبار) ----------
@@ -1994,6 +2001,100 @@ async function pageInvite() {
   };
   load();
 }
+
+// ---------- لحظات من كل الزوايا ----------
+async function pageMoments() {
+  const d = await get('moments');
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎥 من كل الزوايا</span>${head('نفس اللحظة من كل الزوايا', 'لما يصير شي قوي في البلدة، نسجّله من بثوث كل اللي كانوا موجودين، وتشوفهم كلهم مع بعض')}
+    ${d.items.length ? `<div class="mlist">${d.items.map(momCard).join('')}</div>` : '<div class="empty">أول ما تصير لحظة قوية وتنسجل من أكثر من زاوية، بتطلع هني</div>'}</section></div>`;
+}
+const momCard = m => `<a class="mcard" href="/m/${esc(m.id)}" data-go><div class="mcard-g n${Math.min(4, m.angles.length)}">${m.angles.slice(0, 4).map(a => `<img src="/mvid/${esc(a.id)}.jpg" alt="" loading="lazy">`).join('')}<span>🎥 ${nf.format(m.angles.length)} زوايا</span></div>
+  <b>${esc(m.title)}</b><small>${m.angles.map(a => esc(a.name)).join(' · ')} · ${ago(m.at)}</small></a>`;
+async function pageMoment(id) {
+  const m = await get('moment/' + id);
+  document.title = m.title + ' — البلدة الغامضة';
+  let focus = 0, playing = false, soundOn = false;
+  view.innerHTML = `<div class="wrap"><section class="sec mom"><a class="back" href="/moments" data-go>${I.back} كل اللحظات</a>
+    <h1>${esc(m.title)}</h1><p class="hint">🎥 نفس اللحظة من ${nf.format(m.angles.length)} زوايا · ${ago(m.at)} · اضغط على أي زاوية عشان تكبرها وتسمع صوتها</p>
+    <div class="mstage" id="mStage">${m.angles.map((a, i) => `<div class="mang${i === 0 ? ' on' : ''}" data-i="${i}">
+      <video src="/mvid/${esc(a.id)}.mp4" poster="/mvid/${esc(a.id)}.jpg" playsinline muted preload="auto"></video>
+      <span class="mtag"><i class="ldot"></i>${esc(a.name)}</span><span class="msnd">🔇</span></div>`).join('')}</div>
+    <div class="mctl"><button class="btn" id="mPlay">▶ شغّل كل الزوايا</button><input type="range" id="mSeek" min="0" max="1000" value="0"><span id="mTime">0:00</span></div>
+    <div class="rx" data-rx="m:${esc(id)}"></div>
+    <div class="pz-b"><button class="btn ghost" id="mShare">شارك اللحظة</button>${m.angles.map(a => `<a class="btn ghost" href="/p/${esc(a.slug)}" data-go>${esc(a.name)}</a>`).join('')}</div></section></div>`;
+  const st = $('mStage'), vs = [...st.querySelectorAll('video')], offs = m.angles.map(a => a.off || 0);
+  const master = () => vs[focus], T = () => master().currentTime - offs[focus];
+  const dur = Math.min(...m.angles.map((a, i) => (a.duration || 75) - offs[i]));
+  function sync(force) {
+    const t = T();
+    vs.forEach((v, i) => { if (i === focus) return; const want = t + offs[i]; if (want < 0 || want > v.duration) return; if (force || Math.abs(v.currentTime - want) > .3) v.currentTime = want; if (playing && v.paused) v.play().catch(() => {}); });
+  }
+  function setFocus(i) {
+    const t = T(); focus = i;
+    st.querySelectorAll('.mang').forEach((el, j) => el.classList.toggle('on', j === i));
+    vs.forEach((v, j) => { v.muted = !(soundOn && j === i); v.closest('.mang').querySelector('.msnd').textContent = v.muted ? '🔇' : '🔊'; });
+    master().currentTime = t + offs[i]; sync(true);
+  }
+  st.onclick = e => { const a = e.target.closest('.mang'); if (!a) return; soundOn = true; setFocus(+a.dataset.i); if (!playing) toggle(); };
+  function toggle() {
+    playing = !playing; $('mPlay').textContent = playing ? '⏸ وقّف' : '▶ شغّل كل الزوايا';
+    if (playing) { if (T() >= dur - .2) { vs.forEach((v, i) => v.currentTime = offs[i]); } vs.forEach(v => v.play().catch(() => {})); sync(true); }
+    else vs.forEach(v => v.pause());
+  }
+  $('mPlay').onclick = toggle;
+  $('mSeek').oninput = e => { master().currentTime = offs[focus] + e.target.value / 1000 * dur; sync(true); };
+  const tick = setInterval(() => {
+    if (!document.body.contains(st)) return clearInterval(tick);
+    const t = Math.max(0, T()); $('mSeek').value = Math.round(t / dur * 1000); $('mTime').textContent = durS(t);
+    if (playing) { sync(); if (t >= dur - .15) toggle(); }
+  }, 250);
+  $('mShare').onclick = () => share(m.title + ' 🎥 من كل الزوايا', '/m/' + id);
+}
+// ---------- غلاف الرئيسية الحي: البث الأقوى الحين شغال في الخلفية ----------
+function liveCoverHtml(top, live, news) {
+  const ticker = (news || []).slice(0, 6).map(n => esc(n.title)).join('  ◆  ');
+  const img = top.thumb ? top.thumb.replace(/height=\d+/, 'height=720') : (news && news[0] && news[0].file ? `/nvid/${news[0].file.id}.jpg` : '/bg.jpg');
+  return `<div class="bg" style="background-image:url(${esc(img)})"></div>
+    <div class="xl-top"><span class="xl-badge"><i class="ldot"></i> مباشر الحين</span><span class="xl-all">${nf.format(live.length)} يبثون · <b data-lvt>${nf.format(live.reduce((n, m) => n + (m.viewers || 0), 0))}</b> مشاهد في البلدة</span></div>
+    <div class="in wrap xl-in">
+      <div class="xl-lower"><span class="xl-av">${avMk(top)}</span><div><b>${esc(top.name)}</b>${top.rank ? `<em>${esc(top.rank)}${top.sector ? ' · ' + esc(top.sector) : ''}</em>` : ''}<small>${esc(top.title || '')}</small></div>
+        <span class="xl-v"><i class="ldot"></i><b data-lv>${nf.format(top.viewers || 0)}</b> يشاهدون</span></div>
+      <button class="go" data-kick="${esc(top.slug)}" data-kname="${esc(top.name)}"><i>▶</i> شاهد البث بالصوت</button>
+    </div>
+    ${ticker ? `<div class="xl-tick"><span>عاجل</span><div><p>${ticker}  ◆  ${ticker}</p></div></div>` : ''}`;
+}
+function liveCoverRun(live) {
+  const el = $('xLive'); if (!el) return;
+  el.dataset.slug = live[0].slug;
+  const t = setInterval(async () => {
+    if (!document.body.contains(el)) return clearInterval(t);
+    if (document.visibilityState !== 'visible') return;
+    let d, sec; try { [d, sec] = await Promise.all([get('home'), get('sectors').catch(() => ({ sectors: [] }))]); } catch { return; }
+    const sl = sec.sectors.flatMap(s => s.members.filter(m => m.live).map(m => ({ ...m, sector: s.name }))), seen = new Set(sl.map(m => m.slug));
+    const lv = [...sl, ...(d.kickLive || []).filter(k => !seen.has(k.slug))].sort((x, y) => y.viewers - x.viewers);
+    if (!lv.length) return;
+    // إذا تبدّل الأقوى (بفرق واضح)، نبدّل البث بهدوء
+    const cur = lv.find(x => x.slug === el.dataset.slug);
+    if (!cur || (lv[0].slug !== cur.slug && lv[0].viewers > cur.viewers * 1.15)) {
+      el.classList.add('swap'); setTimeout(() => { el.innerHTML = liveCoverHtml(lv[0], lv, d.news); el.dataset.slug = lv[0].slug; el.classList.remove('swap'); }, 600);
+      return;
+    }
+    bump(el.querySelector('[data-lv]'), cur.viewers); bump(el.querySelector('[data-lvt]'), lv.reduce((n, m) => n + (m.viewers || 0), 0));
+  }, 45e3);
+}
+// الرقم يعد قدام العين من القيمة القديمة للجديدة
+function bump(el, to) {
+  if (!el) return; const from = +(el.textContent.replace(/[^\d]/g, '')) || 0; if (from === to) return;
+  const t0 = performance.now(); el.classList.add('bump');
+  (function f(t) { const k = Math.min(1, (t - t0) / 1200); el.textContent = nf.format(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); else el.classList.remove('bump'); })(t0);
+}
+async function momHome() {
+  const box = $('momHome'); if (!box) return;
+  let d; try { d = await get('moments'); } catch { return; }
+  if (!d.items.length) return;
+  box.innerHTML = `<section class="momh"><div class="xh"><div><span>🎥 ما في أحد عنده هذا</span><h2>نفس اللحظة من كل الزوايا</h2></div><a href="/moments" data-go>الكل ‹</a></div><div class="mlist">${d.items.slice(0, 2).map(momCard).join('')}</div></section>`;
+}
+const durS = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();
