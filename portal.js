@@ -535,21 +535,19 @@ module.exports = function portal(ctx) {
   }
 
   // ---------- شريط عاجل ----------
+  // شريط عاجل: بس الأخبار اللي صاحب الموقع علّمها «عاجل» أو «مهم»، واللحظات اللي وافق عليها
+  // العاجل يبقى ٢٤ ساعة، والمهم ٤٨ ساعة، وبعدها ينشال بروحه
+  let momentsFn = () => [];
   function ticker() {
-    const out = [];
-    const ago = d => { const m = (Date.now() - new Date(d)) / 60000; return m < 60 ? `قبل ${nfmt(Math.max(1, Math.round(m)))} دقيقة` : m < 1440 ? `قبل ${nfmt(Math.round(m / 60))} ساعة` : `قبل ${nfmt(Math.round(m / 1440))} يوم`; };
-    // ١) ستريمرز ميستري اللي يبثون الحين في كيك (عنوان البث يقول وش يصير)
-    for (const k of db.kickLive?.items || []) out.push({ t: 'kick', text: `🔴 ${k.name} يبث الحين: ${k.title}`, kick: k.slug, name: k.name });
-    // ٢) بثوث يوتيوب المباشرة
-    for (const l of live().now.slice(0, 5)) out.push({ t: 'live', text: `🔴 مباشر: ${l.channelTitle} — ${l.title}`, go: '/live' });
-    // ٣) آخر المقاطع اللي نزلت (عناوينها تحكي وش صار في السيرفر)، الأحدث أول
-    const since = Date.now() - 72 * 3600e3;
-    for (const v of V().filter(v => new Date(v.publishedAt) > since).sort(byNew).slice(0, 25))
-      out.push({ t: 'clip', text: `🎬 ${cleanTitle(v.title)} — ${v.channelTitle} · ${ago(v.publishedAt)}`, play: pv(v) });
-    // ٤) بثوث كيك اللي انحفظت أخيراً
-    for (const v of Object.values(db.kickVods || {}).filter(v => v.status === 'saved' && !v.hidden && new Date(v.savedAt || 0) > since).slice(0, 5))
-      out.push({ t: 'vod', text: `💾 انحفظ بث ${v.name}: ${v.title}`, go: '/kick' });
-    return out;
+    const now = Date.now(), out = [];
+    for (const n of db.news || []) {
+      const age = now - Date.parse(n.date);
+      if (n.pri === 'urgent' && age < 24 * 3600e3) out.push({ pri: 2, text: n.title, go: '/news/' + n.id, at: n.date, src: 'أخبار البلدة' });
+      else if (n.pri === 'important' && age < 48 * 3600e3) out.push({ pri: 1, text: n.title, go: '/news/' + n.id, at: n.date, src: 'أخبار البلدة' });
+    }
+    for (const m of momentsFn()) if (now - Date.parse(m.at) < 24 * 3600e3)
+      out.push({ pri: 1, text: `🎥 ${m.title}`, go: '/m/' + m.id, at: m.at, src: 'من كل الزوايا' });
+    return out.sort((a, b) => b.pri - a.pri || Date.parse(b.at) - Date.parse(a.at)).slice(0, 8);
   }
 
 
@@ -669,8 +667,9 @@ module.exports = function portal(ctx) {
       const ex = db.news.find(n => n.id === body.id);
       const file = /^n[a-f0-9]{10}$/.test(body.file || '') && db.newsVids?.[body.file]?.status === 'ready' ? body.file : '';
       if (body.file && !file) return send(res, 400, { error: 'الفيديو للحين ما جهز، انتظر شوي' });
-      if (ex) Object.assign(ex, { title, body: text, video: vid || '', ...(file ? { file } : body.keepFile ? {} : { file: '' }) });
-      else db.news.unshift({ id: crypto.randomBytes(5).toString('hex'), title, body: text, video: vid || '', file, date: new Date().toISOString() });
+      const pri = ['important', 'urgent'].includes(body.pri) ? body.pri : '';
+      if (ex) Object.assign(ex, { title, body: text, video: vid || '', pri, ...(file ? { file } : body.keepFile ? {} : { file: '' }) });
+      else db.news.unshift({ id: crypto.randomBytes(5).toString('hex'), title, body: text, video: vid || '', file, pri, date: new Date().toISOString() });
       return done({ ok: true, news: db.news });
     }
     if (route === 'news-delete') { db.news = db.news.filter(n => n.id !== body.id); return done({ ok: true, news: db.news }); }
@@ -767,5 +766,5 @@ module.exports = function portal(ctx) {
   }
 
   const topToday = () => { const since = Date.now() - 24 * 3600e3; return V().filter(v => new Date(v.publishedAt) > since).sort(byViews)[0] || null; };
-  return { route, admin, clearCache, verified, topToday, newSince, buildQuiz, approvedIds: () => { apCache = null; return [...approved()]; } };
+  return { route, admin, clearCache, verified, topToday, newSince, buildQuiz, setMoments: f => { momentsFn = f; }, rawVideos: () => V(), ents: () => entList(), mentions: (v, e) => mentions(v, e), approvedIds: () => { apCache = null; return [...approved()]; } };
 };

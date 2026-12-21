@@ -464,7 +464,7 @@ $('nwForm').onsubmit = async e => {
   e.preventDefault();
   try {
     if (nwBusy) return msg($('nwMsg'), 'انتظر لين يخلص رفع الفيديو وتجهيزه', false);
-    await api('news-save', { id: $('nwId').value, title: $('nwTitle').value, body: $('nwBody').value, video: $('nwVid').value.trim(), file: $('nwFileId').value, keepFile: !!$('nwId').value && !$('nwFileId').value });
+    await api('news-save', { id: $('nwId').value, pri: $('nwPri').value, title: $('nwTitle').value, body: $('nwBody').value, video: $('nwVid').value.trim(), file: $('nwFileId').value, keepFile: !!$('nwId').value && !$('nwFileId').value });
     $('nwForm').reset(); $('nwId').value = ''; $('nwFileId').value = ''; $('nwBar').hidden = true; $('nwUpMsg').textContent = ''; msg($('nwMsg'), 'انتشر الخبر', true); loadPortal();
   } catch (err) { msg($('nwMsg'), err.message, false); }
 };
@@ -479,7 +479,7 @@ document.addEventListener('click', async e => {
     if (b.dataset.ap) { await api('approve', { id: b.dataset.ap, on: b.dataset.on === '1' }); toast(b.dataset.on === '1' ? 'انعتمدت القناة' : 'انشال الاعتماد'); }
     if (b.dataset.nwd) { if (!confirm('تحذف الخبر؟')) return; await api('news-delete', { id: b.dataset.nwd }); toast('انحذف الخبر'); }
     if (b.dataset.qzd) { await api('quiz-delete', { id: b.dataset.qzd }); toast('انحذف السؤال'); }
-    if (b.dataset.nwe) { const n = P.news.find(x => x.id === b.dataset.nwe); $('nwId').value = n.id; $('nwTitle').value = n.title; $('nwBody').value = n.body; $('nwVid').value = n.video || ''; $('nwTitle').focus(); return; }
+    if (b.dataset.nwe) { const n = P.news.find(x => x.id === b.dataset.nwe); $('nwId').value = n.id; $('nwTitle').value = n.title; $('nwPri').value = n.pri || ''; $('nwBody').value = n.body; $('nwVid').value = n.video || ''; $('nwTitle').focus(); return; }
     loadPortal();
   } catch (err) { toast(err.message); }
 });
@@ -592,4 +592,17 @@ async function loadCh() {
 $('kcFormX').onsubmit = async e => { e.preventDefault(); try { await api('ch-setup', { url: $('kcUrlX').value.trim(), ...($('kcKeyX').value.trim() ? { key: $('kcKeyX').value.trim() } : {}), q: +$('kcQX').value }); $('kcKeyX').value = ''; toast('انحفظ ✔'); loadCh(); } catch (err) { toast(err.message); } };
 $('kcGoX').onclick = async () => { try { await api('ch-toggle', { on: !(CH && CH.on) }); toast(CH && CH.on ? 'وقفت القناة' : 'بدأت القناة، بتطلع في كيك خلال دقيقة'); setTimeout(loadCh, 1500); } catch (err) { toast(err.message); } };
 $('kcPrevX').onclick = () => { const i = $('kcImgX'); i.style.display = 'block'; i.src = '/api/admin/ch-preview?t=' + Date.now(); toast('أسوي صورة… ثواني'); };
+
+// ---- ربط لقطات موجودة كلحظة من كل الزوايا ----
+$('mLink').addEventListener('toggle', async () => {
+  if (!$('mLink').open || $('mlList').dataset.ok) return;
+  try {
+    const r = await api('hl-reels'); $('mlList').dataset.ok = 1;
+    $('mlList').innerHTML = r.items.map(k => `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" data-ml="${esc(k.id)}"><span style="flex:1;min-width:0">${esc(k.title)} <span class="smp">${esc(k.name)} · ${new Date(k.created).toLocaleDateString('ar-AE')}</span></span><span class="smp">يبدأ بعد</span><input type="number" min="0" max="600" step="0.5" value="0" data-mlo="${esc(k.id)}" style="width:70px"> <span class="smp">ث</span></label>`).join('') || '<p class="sub">ما في لقطات في الريلز للحين</p>';
+  } catch (err) { toast(err.message); }
+});
+$('mlGo').onclick = async () => {
+  const angles = [...document.querySelectorAll('[data-ml]:checked')].map(x => ({ id: x.dataset.ml, off: +document.querySelector(`[data-mlo="${x.dataset.ml}"]`).value || 0 }));
+  try { await api('hl-moment-create', { title: $('mlTitle').value, angles, synced: $('mlSync').checked }); toast('انشرت اللحظة ✔'); $('mlTitle').value = ''; document.querySelectorAll('[data-ml]').forEach(x => x.checked = false); hlSig = ''; loadHl(); } catch (err) { toast(err.message); }
+};
 }

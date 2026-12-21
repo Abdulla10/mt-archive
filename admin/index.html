@@ -90,6 +90,7 @@
         <form id="nwForm" class="stack">
           <input type="hidden" id="nwId">
           <label class="field"><input id="nwTitle" placeholder="عنوان الخبر" required maxlength="140"></label>
+          <label class="field"><select id="nwPri"><option value="">خبر عادي (ما يطلع في شريط عاجل)</option><option value="important">مهم (يطلع في شريط عاجل يومين)</option><option value="urgent">🔴 عاجل (أول الشريط، يوم واحد)</option></select></label>
           <label class="field"><textarea id="nwBody" rows="5" placeholder="نص الخبر" maxlength="4000"></textarea></label>
           <div class="nwup"><label class="btn outline sm" style="cursor:pointer">🎬 ارفع فيديو من جوالك<input type="file" id="nwFile" accept="video/*" hidden></label>
             <div class="nwbar" id="nwBar" hidden><i></i></div><p class="sub" id="nwUpMsg"></p><input type="hidden" id="nwFileId"></div>
@@ -262,6 +263,13 @@
       <p class="sub">لما يقفز عدد المشاهدين فجأة في بث ميستري، الموقع يسجّل دقيقة وربع من البث بروحه وتنتظر هني. شوفها، عدّل العنوان إذا تبي، واضغط «انشر» عشان تنزل في الريلز، أو «احذف». اللي ما تراجعها خلال أسبوع تنحذف بروحها.</p>
       <p class="sub" id="hlStat">…</p>
       <div id="hlLive" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"></div>
+      <details id="mLink" style="margin:10px 0"><summary class="sub" style="cursor:pointer;font-weight:700">🎥 اربط لقطات موجودة كلحظة وحدة من كل الزوايا</summary>
+        <p class="sub">اختار لقطتين أو أكثر من الريلز <b>تأكدت بنفسك</b> إنها نفس المشهد. في خانة «يبدأ بعد» اكتب كم ثانية تتأخر هاللقطة عن أول لقطة (عشان تتزامن)، وإذا ما تعرف خلها ٠.</p>
+        <input class="hlt" id="mlTitle" maxlength="150" placeholder="عنوان اللحظة">
+        <label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0"><input type="checkbox" id="mlSync"> التوقيت اللي كتبته دقيق (إذا لا، بيطلع للزوار إن التوقيت تقريبي)</label>
+        <div id="mlList" style="display:grid;gap:6px;max-height:360px;overflow:auto;margin:8px 0"></div>
+        <button class="btn primary sm" type="button" id="mlGo">انشر اللحظة</button>
+      </details>
       <div id="hlList"></div>
     </section>
 

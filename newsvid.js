@@ -73,7 +73,7 @@ module.exports = function newsVid({ db, save, log, DATA_DIR, MEDIA_DIR }) {
   }
   const status = id => { const m = ok(id) && db.newsVids[id]; return m ? { id, status: m.status, duration: m.duration || 0, error: m.error || '' } : null; };
   const pub = id => { const m = ok(id) && db.newsVids[id]; return m && m.status === 'ready' ? { id, duration: m.duration } : null; };
-  function remove(id) { if (!ok(id)) return; fs.rmSync(path.join(DIR, id + '-og.jpg'), { force: true }); fs.rmSync(path.join(DIR, id + '-s.jpg'), { force: true }); for (const e of ['mp4', 'jpg']) fs.rmSync(path.join(DIR, id + '.' + e), { force: true }); delete db.newsVids[id]; }
+  function remove(id) { if (!ok(id)) return; fs.rmSync(path.join(DIR, id + '-og.jpg'), { force: true }); fs.rmSync(path.join(DIR, id + '-s.jpg'), { force: true }); fs.rmSync(path.join(DIR, id + '-s.webp'), { force: true }); for (const e of ['mp4', 'jpg', 'webp']) fs.rmSync(path.join(DIR, id + '.' + e), { force: true }); delete db.newsVids[id]; }
   // صورة المشاركة (إكس وواتساب): لقطة من الفيديو داخل إطار البلدة الغامضة، تنسوى مرة وحدة
   const FRAME = path.join(__dirname, 'public', 'img', 'og-frame.png');
   const ogBusy = new Map();
@@ -94,7 +94,24 @@ module.exports = function newsVid({ db, save, log, DATA_DIR, MEDIA_DIR }) {
     if (!smBusy.has(id)) smBusy.set(id, run(['-i', src, '-vf', 'scale=640:-2', '-q:v', '5', out], 30e3).then(() => out, () => null).finally(() => smBusy.delete(id)));
     return smBusy.get(id);
   }
+  // نسخة WebP (أخف بحوالي الثلث بنفس الوضوح)
+  const wpBusy = new Map();
+  function webp(id, sm) {
+    const out = path.join(DIR, id + (sm ? '-s' : '') + '.webp'), src = path.join(DIR, id + '.jpg');
+    if (fs.existsSync(out)) return Promise.resolve(out);
+    if (!fs.existsSync(src)) return Promise.resolve(null);
+    const k = id + sm;
+    if (!wpBusy.has(k)) wpBusy.set(k, run(['-i', src, ...(sm ? ['-vf', 'scale=640:-2'] : []), '-c:v', 'libwebp', '-quality', '78', out], 30e3).then(() => out, () => null).finally(() => wpBusy.delete(k)));
+    return wpBusy.get(k);
+  }
   async function serve(req, res, name, SEC) {
+    const wp = /^(n[a-f0-9]{10})(-s)?\.webp$/.exec(name);
+    if (wp && db.newsVids[wp[1]]?.status === 'ready') {
+      let f = await webp(wp[1], !!wp[2]), type = 'image/webp';
+      if (!f) { f = path.join(DIR, wp[1] + '.jpg'); type = 'image/jpeg'; }   // إذا ما قدرنا نحوّل، نرسل الأصلية
+      if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { ...SEC, 'Content-Type': type, 'Cache-Control': 'public, max-age=604800' }); return fs.createReadStream(f).pipe(res);
+    }
     const sm1 = /^(n[a-f0-9]{10})-s\.jpg$/.exec(name);
     if (sm1 && db.newsVids[sm1[1]]?.status === 'ready') {
       const f = await small(sm1[1]); if (!f) { res.writeHead(404); return res.end(); }

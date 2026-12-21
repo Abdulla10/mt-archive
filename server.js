@@ -676,9 +676,14 @@ const SEC = {
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups', 'X-Permitted-Cross-Domain-Policies': 'none', 'X-DNS-Prefetch-Control': 'off',
   'Content-Security-Policy': "default-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
 };
+const zlib = require('node:zlib');
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
-  const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-  res.writeHead(code, { 'Content-Type': type, 'Content-Length': buf.length, ...SEC, ...extra });
+  let buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+  const h = { 'Content-Type': type, ...SEC, ...extra };
+  // الردود النصية الكبيرة تنضغط (أخف على النت بأكثر من النص)
+  if (res._gz && buf.length > 1024 && /json|text|javascript|svg|xml/.test(type)) { buf = zlib.gzipSync(buf, { level: 6 }); h['Content-Encoding'] = 'gzip'; h['Vary'] = 'Accept-Encoding'; }
+  h['Content-Length'] = buf.length;
+  res.writeHead(code, h);
   res.end(buf);
 }
 function serveFile(res, dir, rel, cache) {
@@ -739,6 +744,11 @@ const sec = require('./sectors.js')({ db, save });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
 const soc = require('./social.js')({ db, save });
+const srch = require('./search.js')({ db, portal, sectors: () => sec.list(), moments: () => hl.moments(), PUB, ALIAS: { majah92: ['أبو عكفة'] } });
+srch.setPub(v => v && publicVideo(v));
+portal.setMoments(() => { try { return hl.moments(); } catch { return []; } });
+const fCache = new Map();
+const fCached = (k, ttl, fn) => { const c = fCache.get(k); if (c && Date.now() - c.at < ttl) return c.v; if (fCache.size > 400) fCache.clear(); const v = fn(); fCache.set(k, { v, at: Date.now() }); return v; };
 const ch = require('./channel.js')({ db, save, log, DATA_DIR, FONTS: path.join(__dirname, 'media', 'fonts'), puzzle: pz });
 // سجل البثوث: كل بث ميستري بدأ (عشان «جديد من آخر زيارة»)
 db.streamLog ??= {};
@@ -818,6 +828,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
+    res._gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     // عنوان الزائر الحقيقي: آخر عنوان في السلسلة (يضيفه nginx نفسه، الزائر ما يقدر يزوّره)
     let ip = (req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress || '').trim();
     // إذا الطلب جاي من Cloudflare، الزائر الحقيقي في CF-Connecting-IP (ما نصدقه إلا إذا الطلب فعلاً من Cloudflare)
@@ -870,7 +881,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (/^\/m\/mg-[a-f0-9]{10}$/.test(p)) {
       const m = hl.moment(p.slice(3));
-      if (m) return sharePage(req, res, { title: m.title, desc: `🎥 نفس اللحظة من ${m.angles.length} زوايا: ${m.angles.map(a => a.name).join('، ')}`, image: `/mvid/${m.angles[0].id}.jpg`, path: p });
+      if (m) return sharePage(req, res, { title: m.title, desc: `🎥 نفس اللحظة من ${m.angles.length} زوايا: ${m.angles.map(a => a.name).join('، ')}`, image: m.angles[0].img, path: p });
       return serveFile(res, PUB, 'index.html');
     }
     if (/^\/r\/[\w-]{6,64}$/.test(p)) {
@@ -913,6 +924,14 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/mvid/') && (req.method === 'GET' || req.method === 'HEAD')) return hl.serveMoment(req, res, p.slice(6), SEC);
     if (p === '/api/moments' && req.method === 'GET') return send(res, 200, { items: hl.moments() }, undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/moment\/mg-[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const m = hl.moment(p.slice(12)); return m ? send(res, 200, m, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'اللحظة مو موجودة' }); }
+    // ---- البحث المتطوّر ----
+    if (p === '/api/find' && req.method === 'GET') {
+      const o = {}; for (const k of ['q', 'type', 'char', 'sector', 'channel', 'from', 'to', 'minViews', 'dur', 'sort', 'offset', 'limit']) if (Q[k]) o[k] = String(Q[k]).slice(0, 80);
+      if (o.from && !/^\d{4}-\d{2}-\d{2}$/.test(o.from)) delete o.from; if (o.to && !/^\d{4}-\d{2}-\d{2}$/.test(o.to)) delete o.to;
+      return send(res, 200, fCached('f:' + JSON.stringify(o), 60e3, () => srch.run(o)), undefined, { 'Cache-Control': 'public, max-age=60' });
+    }
+    if (p === '/api/suggest' && req.method === 'GET') return send(res, 200, { items: srch.suggest(String(Q.q || '').slice(0, 60)) }, undefined, { 'Cache-Control': 'public, max-age=120' });
+    if (p === '/api/find/facets' && req.method === 'GET') return send(res, 200, fCached('facets', 300e3, () => srch.facets()), undefined, { 'Cache-Control': 'public, max-age=300' });
     // ---- التفاعلات ----
     if (p === '/api/reacts' && req.method === 'GET') return send(res, 200, soc.counts(String(Q.k || '').split(',')), undefined, { 'Cache-Control': 'no-cache' });
     if (p === '/api/react' && req.method === 'POST') {
@@ -1149,6 +1168,8 @@ const server = http.createServer(async (req, res) => {
       if (route === 'hl-toggle' && req.method === 'POST') { db.settings.hlOn = !!body.on; save(); return send(res, 200, { ok: true }); }
       if (route === 'hl-publish' && req.method === 'POST') { const r = hl.publish(String(body.id || ''), body.title); return send(res, r.error ? (r.code || 400) : 200, r); }
       if (route === 'hl-moment-publish' && req.method === 'POST') { const r = hl.publishMoment(String(body.id || ''), Array.isArray(body.ids) ? body.ids.map(String) : [], body.title); return send(res, r.error ? (r.code || 400) : 200, r); }
+      if (route === 'hl-moment-create' && req.method === 'POST') { const r = hl.createMoment(body.title, body.angles, body.synced); return send(res, r.error ? 400 : 200, r); }
+      if (route === 'hl-reels' && req.method === 'GET') return send(res, 200, { items: Object.values(db.kickClips || {}).filter(k => k.status === 'ready' && !k.hidden).sort((a, b) => (b.created || '').localeCompare(a.created || '')).slice(0, 120).map(k => ({ id: k.id, title: k.title, name: k.name, created: k.created, duration: k.duration })) });
       if (route === 'hl-moment-reject' && req.method === 'POST') { const r = hl.rejectMoment(String(body.id || '')); return send(res, r.error ? (r.code || 400) : 200, r); }
       if (route === 'hl-reject' && req.method === 'POST') { const r = hl.reject(String(body.id || '')); return send(res, r.error ? (r.code || 400) : 200, r); }
       if (route === 'hl-record' && req.method === 'POST') {
@@ -1171,7 +1192,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
     if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
-    return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
+    return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
   } catch (e) {
     console.error(e);
     // رسايلنا العربية تطلع للمستخدم، أما أخطاء النظام (مسارات ملفات وتفاصيل داخلية) ما تبين لأحد

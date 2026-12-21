@@ -152,20 +152,32 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
     const t0 = Math.min(...pick.map(h => h.rec || Date.parse(h.at)));
     g.angles = pick.map(h => ({ id: h.id, slug: h.slug, name: h.name, duration: h.duration || LEN, off: Math.max(0, Math.round(((h.rec || t0) - t0) / 100) / 10) }));
     g.title = String(title || '').trim().slice(0, 150) || g.title || 'لحظة من كل الزوايا';
-    g.status = 'published'; g.pubAt = new Date().toISOString();
+    g.status = 'published'; g.pubAt = new Date().toISOString(); g.synced = true;
     for (const h of pick) h.status = 'moment';
     for (const h of angles(gid)) if (h.status === 'pending') drop(h);
     save(); log(`لحظة من كل الزوايا انشرت «${g.title}» (${pick.length} زوايا)`);
+    return { ok: true, id: gid };
+  }
+  // لحظة من لقطات موجودة في الريلز (يربطها صاحب الموقع بيده بعد ما يتأكد إنها نفس المشهد)
+  function createMoment(title, list, synced) {
+    const ok = (Array.isArray(list) ? list : []).map(x => ({ k: db.kickClips?.[String(x.id || '')], off: Math.max(0, Math.min(600, +x.off || 0)) })).filter(x => x.k && x.k.status === 'ready' && !x.k.hidden);
+    if (ok.length < 2) return { error: 'اختار لقطتين على الأقل' };
+    if (new Set(ok.map(x => x.k.id)).size !== ok.length) return { error: 'نفس اللقطة مكررة' };
+    title = String(title || '').trim().slice(0, 150); if (!title) return { error: 'اكتب عنوان اللحظة' };
+    const gid = 'mg-' + crypto.randomBytes(5).toString('hex');
+    db.moments[gid] = { id: gid, at: ok.map(x => x.k.created).sort()[0] || new Date().toISOString(), why: 'ربط يدوي من اللوحة', title, status: 'published', pubAt: new Date().toISOString(), synced: !!synced,
+      angles: ok.map(x => ({ id: x.k.id, slug: x.k.slug, name: x.k.name, duration: x.k.duration || 60, off: x.off, src: `/kclip/${x.k.id}.mp4`, img: `/kclip/${x.k.id}.jpg` })) };
+    save(); log(`لحظة من كل الزوايا انربطت يدوياً «${title}» (${ok.length} زوايا)`);
     return { ok: true, id: gid };
   }
   function rejectMoment(gid) {
     const g = db.moments[gid]; if (!g) return { error: 'اللحظة مو موجودة', code: 404 };
     if (angles(gid).some(h => h.status === 'recording')) return { error: 'استنى لين يخلص التسجيل' };
     for (const h of angles(gid)) drop(h);
-    if (g.status === 'published') for (const a of g.angles || []) { fs.rmSync(path.join(DIR, a.id + '.mp4'), { force: true }); fs.rmSync(path.join(DIR, a.id + '.jpg'), { force: true }); }
+    if (g.status === 'published') for (const a of g.angles || []) if (!a.src) { fs.rmSync(path.join(DIR, a.id + '.mp4'), { force: true }); fs.rmSync(path.join(DIR, a.id + '.jpg'), { force: true }); }
     delete db.moments[gid]; save(); return { ok: true };
   }
-  const pubM = g => ({ id: g.id, title: g.title, at: g.at, angles: g.angles });
+  const pubM = g => ({ id: g.id, title: g.title, at: g.at, synced: g.synced !== false, angles: g.angles.map(a => ({ ...a, src: a.src || `/mvid/${a.id}.mp4`, img: a.img || `/mvid/${a.id}.jpg` })) });
   function moments() { return Object.values(db.moments).filter(g => g.status === 'published').sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60).map(pubM); }
   function moment(id) { const g = db.moments[id]; return g && g.status === 'published' ? pubM(g) : null; }
   // ملفات زوايا اللحظات المنشورة (للزوار)
@@ -212,5 +224,5 @@ module.exports = function highlights({ db, save, log, DATA_DIR }) {
       published: all.filter(h => h.status === 'published').length,
       live: liveItems.map(k => ({ slug: k.slug, name: k.name, viewers: k.viewers, rec: recording.has(k.slug) })) };
   }
-  return { sample, record, recordMoment, publish, reject, serve, status, publishMoment, rejectMoment, moments, moment, serveMoment };
+  return { sample, record, recordMoment, publish, reject, serve, status, publishMoment, rejectMoment, createMoment, moments, moment, serveMoment };
 };
