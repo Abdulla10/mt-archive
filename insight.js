@@ -97,6 +97,7 @@ module.exports = function insight({ db, save, log, rawVideos, ents, mentions, pe
   const STOP = new Set('ميستري مستري ميستيري تاون town mystery mt mtrp mtrd gta قراند جي تي اي رول بلاي rp fivem بث مباشر live الحلقه حلقه جزء part ep في من على الى الي عن مع و او ثم هذا هذي هذه اللي يا لا ما كل بعد قبل اقوى افضل اكثر شي شيء جديد جديده اول ثاني اخر مره ضد عند لين بين انا انت هو هي احنا ليش وش كيف'.split(' '));
   const words = t => [...new Set(norm(t).replace(/[^\u0621-\u064Aa-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !STOP.has(w) && !/^\d+$/.test(w)).map(w => w.replace(/^(وال|بال|ال)/, '')).filter(w => w.length >= 3))];
   function detect() {
+    db.state.lastDetect = new Date().toISOString();
     const { E, vids } = base(), now = Date.now(), win = now - 48 * 3600e3, baseA = now - 16 * DAY;
     const extra = Object.values(kickClips() || {}).filter(k => k.status === 'ready' && !k.hidden).map(k => ({ id: 'k:' + k.id, title: k.title, ch: k.name, views: k.kickViews || 0, t: Date.parse(k.created) || 0 }));
     const all = [...vids, ...extra];

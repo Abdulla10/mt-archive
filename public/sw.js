@@ -1,6 +1,23 @@
-// خدمة الإشعارات: تنبيه لما ستريمر ميستري يبدأ بث
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// خدمة الموقع في الخلفية: الإشعارات + فتح الموقع بدون إنترنت (نسخة محفوظة)
+// القاعدة: البث المباشر والأرقام اللي تتغير ما ننخزنها، عشان ما ينعرض شي قديم كأنه جديد
+const V = 'mt-v1', SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icon-192.png', '/theme.js?v=1'];
+const NOCACHE = /^\/api\/(live|kick|stt|sync|admin|react|hot|fact-request|push|ref|puzzle|myfeed|reacts|influence|find|suggest)/;
+const KEEP = /^\/api\/(home|wiki|news|sectors|dostour|facts|docs|promos|relations|dossier|cases|moments|kickvods)/;
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET') return;
+  const u = new URL(r.url); if (u.origin !== location.origin) return;
+  const p = u.pathname;
+  if (NOCACHE.test(p) || /^\/(vod|kclip|mvid|nvid|lawha)/.test(p) || r.headers.get('range')) return;   // الفيديوهات والبث: من النت دايماً
+  // ملفات الموقع اللي عليها رقم نسخة: من المحفوظ، وإذا مو موجودة من النت
+  if (/\.(js|css)$/.test(p) && u.search) { e.respondWith(caches.match(r).then(x => x || fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(V).then(k => k.put(r, c)); } return res; }))); return; }
+  // صفحات الموقع والبيانات الثابتة: من النت أول، وإذا ما في نت من آخر نسخة محفوظة
+  if (r.mode === 'navigate' || KEEP.test(p)) {
+    e.respondWith(fetch(r).then(res => { if (res.ok && (r.mode !== 'navigate' || res.headers.get('X-MT-Shell') === '1')) { const c = res.clone(); caches.open(V).then(k => k.put(r.mode === 'navigate' ? '/' : r, c)); } return res; })
+      .catch(() => caches.match(r.mode === 'navigate' ? '/' : r).then(x => x || new Response(JSON.stringify({ error: 'أنت بدون إنترنت' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))));
+  }
+});
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'البلدة الغامضة', body: e.data && e.data.text() }; }

@@ -68,11 +68,11 @@ module.exports = function truth({ db, save, ar, rawVideos, kickClips, mentions, 
   function request(ip, b) {
     const k = String(ip), h = (reqHits.get(k) || []).filter(t => Date.now() - t < 3600e3);
     if (h.length >= 4) return { error: 'وصلت الحد، جرّب بعد ساعة' };
-    const kind = b.kind === 'report' ? 'report' : 'check', text = clean(b.text, 800), link = clean(b.link, 400);
+    const kind = ['report', 'remove'].includes(b.kind) ? b.kind : 'check', text = clean(b.text, 800), link = clean(b.link, 400);
     if (text.length < 8) return { error: 'اكتب التفاصيل (٨ أحرف على الأقل)' };
     if (link && !/^https:\/\/\S+$/.test(link)) return { error: 'الرابط لازم يبدأ بـ https' };
     let target = '';
-    if (kind === 'report') { target = clean(b.target, 200); if (!/^\/[\w\-/#?=&%.]*$/.test(target)) target = ''; }
+    if (kind !== 'check') { target = clean(b.target, 200); if (!/^\/[\w\-/#?=&%.]*$/.test(target)) target = ''; }
     h.push(Date.now()); reqHits.set(k, h);
     if (db.factReqs.filter(r => r.status === 'new').length >= 500) return { error: 'الطلبات كثيرة الحين، جرّب بعدين' };
     db.factReqs.unshift({ id: id(), kind, text, link, target, at: now(), status: 'new' }); db.factReqs.length = Math.min(db.factReqs.length, 1000); save();

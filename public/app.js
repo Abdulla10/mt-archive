@@ -1649,6 +1649,8 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/privacy$/, 'home', pagePrivacy, 'سياسة الخصوصية — البلدة الغامضة'],
+  [/^\/terms$/, 'home', pageTerms, 'شروط الاستخدام — البلدة الغامضة'],
   [/^\/said$/, 'live', pageSaid, 'ابحث داخل كلام البثوث — البلدة الغامضة'],
   [/^\/studio$/, 'wiki', pageStudio, 'استوديو التصاميم — البلدة الغامضة'],
   [/^\/me$/, 'wiki', pageMe, 'بلدتي — البلدة الغامضة'],
@@ -1699,6 +1701,7 @@ async function render() {
   loading();
   hit({ p, ref: firstHit ? document.referrer : '' }); firstHit = false;
   try { await r[2](...(p.match(r[0]) || []).slice(1)); } catch (e) { fail(e); }
+  try { seoSync(); offlineBar(); } catch {}
   // دخول ناعم للصفحة
   view.classList.remove('pgin'); void view.offsetWidth; view.classList.add('pgin');
   // رموز أدلة مخفية للعبة الملفات السوداء
@@ -2870,6 +2873,48 @@ async function pageSaid() {
   };
   if (q) find();
 }
+
+// ================= الخصوصية والشروط =================
+async function pagePrivacy() {
+  view.innerHTML = `<div class="wrap"><section class="sec legal"><span class="kicker">🔒 الخصوصية</span>${head('سياسة الخصوصية', 'باختصار: ما نطلب منك أي بيانات شخصية، وكل شي يخصك محفوظ في جهازك')}
+    <h3 class="sh3">وش نحفظ؟</h3><ul>
+      <li><b>في جهازك بس:</b> متابعاتك، محفوظاتك، سجل المشاهدة، شاراتك، هويتك في البلدة، ولون الموقع. تقدر تمسحها كلها من صفحة <a href="/me" data-go>بلدتي</a>.</li>
+      <li><b>المزامنة (اختيارية):</b> لو سويت رمز مزامنة، تنحفظ نسخة من بيانات «بلدتي» عندنا مربوطة بالرمز. الرمز نفسه ما نحفظه، نحفظ بصمته المشفّرة بس. تقدر تمسح النسخة متى ما تبي، والرموز اللي ما انفتحت سنة تنمسح بروحها.</li>
+      <li><b>الإشعارات (اختيارية):</b> لو فعّلتها، نحفظ عنوان الإشعار اللي يعطيه متصفحك، والشخصيات والبثوث اللي اخترت تتنبه لها. توقيف الإشعار يمسحه.</li>
+      <li><b>الإحصائيات:</b> نعد الزيارات والصفحات بشكل عام عشان نعرف وش يعجب الناس، بدون ما نحفظ مين أنت.</li>
+      <li><b>الحماية:</b> نسجّل محاولات الدخول الغلط للوحة التحكم والطلبات المشبوهة، عشان نحمي الموقع.</li></ul>
+    <h3 class="sh3">وش ما نسويه؟</h3><ul><li>ما نبيع ولا نعطي بياناتك لأحد.</li><li>ما نطلب إيميل ولا رقم ولا اسم حقيقي.</li><li>ما في إعلانات تتبعك.</li></ul>
+    <h3 class="sh3">طلباتك</h3><p>تقدر تطلب تحقق من خبر، أو تبلّغ عن معلومة غلط، أو تطلب إزالة محتوى. كلها تروح للإدارة بدون أي بيانات عنك غير اللي تكتبه بنفسك.</p>
+    <p class="hint">آخر تحديث: ديسمبر ٢٠٢٦ · <a href="/terms" data-go>شروط الاستخدام وطلبات الإزالة</a></p></section></div>`;
+}
+async function pageTerms() {
+  view.innerHTML = `<div class="wrap"><section class="sec legal"><span class="kicker">📜 الشروط</span>${head('شروط الاستخدام وطلبات الإزالة')}
+    <h3 class="sh3">عن الموقع</h3><ul>
+      <li>«البلدة الغامضة» <b>موقع معجبين غير رسمي</b>، وما له أي علاقة بإدارة سيرفر ميستري تاون ولا يمثّلهم. الموقع الرسمي للسيرفر: <a href="https://mtrp.gg" target="_blank" rel="noopener">mtrp.gg</a>.</li>
+      <li>الشخصيات والأحداث كلها <b>داخل اللعبة (رول بلاي)</b>، وما تعبّر عن اللاعبين في حياتهم الحقيقية.</li>
+      <li>المقاطع والبثوث <b>ملك أصحابها</b>. نعرض مقاطع يوتيوب بمشغّل يوتيوب الرسمي، ونذكر صاحب كل بث وكل لقطة.</li>
+      <li>المعلومات في الموسوعة والأخبار والوثائقيات من مصادر مذكورة، واللي ما له مصدر مكتوب عليه بوضوح. لو لقيت غلط بلّغنا.</li>
+      <li>التفريغ الصوتي والإحصائيات آلية، وممكن يكون فيها أخطاء.</li></ul>
+    <h3 class="sh3">طلب إزالة محتوى</h3>
+    <p>إذا أنت صاحب مقطع أو بث أو صورة في الموقع وتبيه ينشال، أو في محتوى يخصك شخصياً، اكتب لنا هني ونشيله بعد التأكد.</p>
+    ${reqForm('remove', location.pathname).replace('🔎 سمعت خبر وتبي نتحقق منه؟', '🗑️ اطلب إزالة محتوى').replace('وش الخبر؟', 'وش المحتوى اللي تبي نشيله؟ وليش؟ (حط رابط الصفحة)').replace('<details class="fpanel rqf">', '<details class="fpanel rqf" open>')}
+    <p class="hint"><a href="/privacy" data-go>سياسة الخصوصية</a></p></section></div>`;
+}
+// ---------- تحديث الرابط الأساسي والوصف لما تتنقل داخل الموقع ----------
+function seoSync() {
+  let c = document.querySelector('link[rel=canonical]'); if (!c) { c = document.createElement('link'); c.rel = 'canonical'; document.head.append(c); }
+  c.href = 'https://ghamida.my' + (location.pathname.replace(/\/+$/, '') || '/');
+  const h = view.querySelector('.sh p, .dch p, .fcr, .bio'); const d = document.querySelector('meta[name=description]');
+  if (d && h && h.textContent.trim().length > 30) d.content = h.textContent.trim().slice(0, 300);
+}
+// ---------- بدون إنترنت ----------
+function offlineBar() {
+  let b = $('offBar');
+  if (navigator.onLine) { b?.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'offBar'; b.className = 'offbar'; document.body.append(b); }
+  b.textContent = '📴 أنت بدون إنترنت. المعروض نسخة محفوظة من آخر مرة، والبث المباشر والأرقام ممكن تكون قديمة';
+}
+addEventListener('online', offlineBar); addEventListener('offline', offlineBar);
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();

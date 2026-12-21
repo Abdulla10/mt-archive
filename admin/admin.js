@@ -13,6 +13,8 @@ async function api(path, body) {
   if (!r.ok) throw new Error(j.error || 'صار خطأ');
   return j;
 }
+// الأقسام اللي ما تخص صلاحيتك تنخفي، وطلباتها اللي بالخلفية تنرفض بهدوء
+window.addEventListener('unhandledrejection', e => { if (/صلاحية/.test(e.reason?.message || '')) e.preventDefault(); });
 let tt;
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); }
 function msg(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'bad' : ''); }
@@ -22,7 +24,7 @@ function showLogin() { $('app').hidden = true; $('login').hidden = false; $('pw'
 $('loginForm').onsubmit = async e => {
   e.preventDefault(); $('loginErr').textContent = '';
   try {
-    const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
+    const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value, user: $('lu').value.trim() }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'ما قدرنا ندخل');
     $('pw').value = ''; start();
@@ -249,7 +251,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); trInit(); sttLoad(); setInterval(() => { if (!document.hidden) sttLoad(); }, 15000); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); sttLoad(); setInterval(() => { if (!document.hidden) sttLoad(); }, 15000); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -677,7 +679,7 @@ async function arRels() {
   $('arRels').innerHTML = r.items.length ? `<ul class="chlist">${r.items.map(x => `<li><span>${x.ok ? '✓' : '⚠️'} ${esc(x.aName)} ↔ ${esc(x.bName)} · <b>${esc(x.typeName)}</b> <span class="smp">${x.status === 'past' ? 'سابقة' : 'حالية'} · ${x.sources.length} مصدر</span></span><span style="display:flex;gap:4px"><button class="mini" data-redit="${esc(JSON.stringify(x))}">تعديل</button><button class="mini" data-rdel="${esc(x.id)}">حذف</button></span></li>`).join('')}</ul>` : '<p class="sub">ما في علاقات للحين</p>';
 }
 $('arRF').onsubmit = async e => { e.preventDefault(); try { await api('ar-rel-save', { id: $('arRId').value, a: $('arRA').value, b: $('arRB').value, type: $('arRType').value, status: $('arRSt').value, since: $('arRSince').value, until: $('arRUntil').value, note: $('arRNote').value, sources: $('arRSrc').value, ok: $('arROk').checked }); toast('انحفظت ✔'); $('arRF').reset(); $('arRId').value = ''; arRels(); } catch (err) { toast(err.message); } };
-async function arLog() { const r = await api('ar-audit'); $('arLog').innerHTML = r.items.map(x => `<li><span>${esc(x.action)}<span class="smp">${esc(x.detail)} · ${new Date(x.at).toLocaleString('ar-AE')}</span></span></li>`).join('') || '<li class="sub">ما في تعديلات للحين</li>'; }
+async function arLog() { const r = await api('ar-audit'); $('arLog').innerHTML = r.items.map(x => `<li><span>${esc(x.action)}<span class="smp">${esc(x.detail)} · ${new Date(x.at).toLocaleString('ar-AE')}${x.by ? ' · ' + esc(x.by) : ''}</span></span></li>`).join('') || '<li class="sub">ما في تعديلات للحين</li>'; }
 
 // ---- الأحداث المكتشفة ----
 const LV = { 'عالي': '🔴', 'متوسط': '🟠', 'منخفض': '🟡' };
@@ -722,7 +724,7 @@ $('fcCkB').onclick = () => clipCheck('fcClips', 'fcCk'); $('chCkB').onclick = ()
 async function fcLoad() {
   TR = await api('tr-claims');
   $('trReqN').textContent = TR.reqs.length ? '· ' + TR.reqs.length : '';
-  $('trReqs').innerHTML = TR.reqs.length ? `<p class="sub" style="font-weight:700">📥 طلبات وبلاغات الزوار (${TR.reqs.length})</p>` + TR.reqs.map(q => `<div class="trreq"><b>${q.kind === 'report' ? '🚩 بلاغ معلومة غلط' : '🔎 طلب تحقق'}</b><span>${esc(q.text)}</span>${q.link ? `<a class="smp" href="${esc(q.link)}" target="_blank" rel="noopener nofollow" dir="ltr">${esc(q.link)}</a>` : ''}${q.target ? `<a class="smp" href="${esc(q.target)}" target="_blank">الصفحة: ${esc(q.target)}</a>` : ''}<span class="smp">${new Date(q.at).toLocaleString('ar-AE')}</span>
+  $('trReqs').innerHTML = TR.reqs.length ? `<p class="sub" style="font-weight:700">📥 طلبات وبلاغات الزوار (${TR.reqs.length})</p>` + TR.reqs.map(q => `<div class="trreq"><b>${q.kind === 'remove' ? '🗑️ طلب إزالة محتوى (صاحب حقوق)' : q.kind === 'report' ? '🚩 بلاغ معلومة غلط' : '🔎 طلب تحقق'}</b><span>${esc(q.text)}</span>${q.link ? `<a class="smp" href="${esc(q.link)}" target="_blank" rel="noopener nofollow" dir="ltr">${esc(q.link)}</a>` : ''}${q.target ? `<a class="smp" href="${esc(q.target)}" target="_blank">الصفحة: ${esc(q.target)}</a>` : ''}<span class="smp">${new Date(q.at).toLocaleString('ar-AE')}</span>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${q.kind === 'check' ? `<button class="btn primary sm" type="button" data-rqc="${esc(q.id)}">ابدأ التحقق منه</button>` : ''}<button class="btn outline sm" type="button" data-rqd="${esc(q.id)}" data-st="done">تمت المراجعة</button><button class="btn outline sm" type="button" data-rqd="${esc(q.id)}" data-st="dismissed">تجاهل</button></div></div>`).join('') : '';
   $('fcList').innerHTML = TR.items.map(c => `<li><span>${c.published ? '🟢' : '⚪️'} <b>${esc(c.label)}</b> · ${esc(c.title)}<span class="smp">${c.sources.length} مصدر · ${c.clips.length} مقطع · ${new Date(c.checkedAt).toLocaleDateString('ar-AE')}</span></span><span style="display:flex;gap:4px"><button class="mini" data-fce="${esc(c.id)}">تعديل</button><button class="mini" data-fcd="${esc(c.id)}">حذف</button></span></li>`).join('') || '<li><span class="sub">ما في أخبار للحين</span></li>';
 }
@@ -813,6 +815,51 @@ document.addEventListener('click', async e => {
     if (D.sttre) { if (confirm('تعيد تفريغ هالبث من البداية؟ (التصحيحات اليدوية بتنمسح)')) { await api('stt-requeue', { uuid: D.sttre, fresh: true }); sttLoad(); } }
     else if (D.sttskip) { await api('stt-skip', { uuid: D.sttskip }); sttLoad(); }
     else if (D.sttsave !== undefined) { const ta = document.querySelector(`[data-sttseg="${D.sttsave}"]`); await api('stt-seg-save', { uuid: $('sttVod').value, i: +D.sttsave, text: ta.value }); toast('انحفظ التصحيح ✓'); }
+  } catch (err) { toast(err.message); }
+});
+
+// ---- مين داخل + تشغيل الموقع ----
+let ME = { role: 'owner' };
+async function whoInit() {
+  try { ME = await api('whoami'); } catch { return; }
+  const lv = { owner: 3, editor: 2, reviewer: 1 }[ME.role] || 0;
+  $('whoAmI').textContent = `${ME.name} · ${ME.roleName}`;
+  document.querySelectorAll('[data-lv]').forEach(el => { if (+el.dataset.lv > lv) el.hidden = true; });
+  if (lv < 3) { ['sttOn', 'sttDl', 'sttModel', 'sttThreads'].forEach(i => { const e = $(i); if (e) e.closest('.arrow').hidden = true; }); }
+  if (lv >= 3) { opsJobs(); setInterval(() => { if (!document.hidden) opsJobs(); }, 30000); }
+}
+$('opsTabs').onclick = e => {
+  const b = e.target.closest('[data-ot]'); if (!b) return;
+  $('opsTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-op]').forEach(x => x.hidden = x.dataset.op !== b.dataset.ot);
+  ({ jobs: opsJobs, team: opsTeam, bk: opsBk })[b.dataset.ot]();
+};
+const when = t => t ? new Date(t).toLocaleString('ar-AE') : '—';
+async function opsJobs() {
+  let d; try { d = await api('jobs'); } catch { return; }
+  $('jobList').innerHTML = d.jobs.map(j => `<li><span>${j.run ? '⏳' : j.ok ? '🟢' : '🔴'} <b>${esc(j.k)}</b><span class="smp">${j.note ? esc(j.note) + ' · ' : ''}${j.last ? 'آخر تشغيل: ' + when(j.last) : ''}${j.err ? ' · <b style="color:#ef5b5b">' + esc(j.err) + '</b>' : ''}</span></span></li>`).join('')
+    + `<li><span>🖥️ <b>الموقع نفسه</b><span class="smp">شغّال من ${Math.round(d.uptime / 3600)} ساعة · يستهلك ${d.mem} ميغا رام</span></span></li>`;
+  $('errList').innerHTML = d.errors.map(x => `<li><span class="smp">${when(x.t)} · ${esc(x.msg)}</span></li>`).join('') || '<li><span class="sub">ما في أخطاء ✓</span></li>';
+}
+async function opsTeam() {
+  let d; try { d = await api('team-list'); } catch (err) { return toast(err.message); }
+  $('tmList').innerHTML = d.items.map(m => `<li><span>${m.off ? '⏸️' : '🟢'} <b>${esc(m.name)}</b> · ${esc(m.roleName)}<span class="smp" dir="ltr">${esc(m.user)}</span><span class="smp">آخر دخول: ${when(m.last)}</span></span><span style="display:flex;gap:4px"><button class="mini" data-tme="${esc(m.id)}">تعديل</button><button class="mini" data-tmo="${esc(m.id)}">${m.off ? 'فعّل' : 'وقّف'}</button><button class="mini" data-tmd="${esc(m.id)}">حذف</button></span></li>`).join('') || '<li><span class="sub">ما في حسابات. أنت بس اللي تدخل اللوحة</span></li>';
+  $('tmList').dataset.j = JSON.stringify(d.items);
+}
+const tmFill = (m = {}) => { $('tmId').value = m.id || ''; $('tmName').value = m.name || ''; $('tmUser').value = m.user || ''; $('tmRole').value = m.role || 'editor'; $('tmPw').value = ''; $('tmPw').placeholder = m.id ? 'كلمة سر جديدة (خلها فاضية إذا ما تبي تغيرها)' : 'كلمة السر (١٠ أحرف أو أكثر)'; };
+$('tmNew').onclick = () => tmFill();
+$('tmF').onsubmit = async e => { e.preventDefault(); try { await api('team-save', { id: $('tmId').value, name: $('tmName').value, user: $('tmUser').value, role: $('tmRole').value, password: $('tmPw').value }); toast('انحفظ ✓'); tmFill(); opsTeam(); } catch (err) { toast(err.message); } };
+async function opsBk() {
+  let d; try { d = await api('backup-list'); } catch (err) { return toast(err.message); }
+  $('bkList').innerHTML = d.items.map(b => `<li><span>💾 ${when(b.at)}<span class="smp">${(b.size / 1e6).toFixed(1)} ميغا</span></span></li>`).join('') || '<li><span class="sub">ما في نسخ للحين</span></li>';
+}
+$('bkNow').onclick = async () => { try { await api('backup-now', {}); toast('انحفظت النسخة ✓'); opsBk(); } catch (err) { toast(err.message); } };
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  try {
+    if (D.tme) { tmFill(JSON.parse($('tmList').dataset.j).find(m => m.id === D.tme)); $('tmName').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if (D.tmo) { await api('team-off', { id: D.tmo }); opsTeam(); }
+    else if (D.tmd) { if (confirm('تحذف الحساب؟')) { await api('team-delete', { id: D.tmd }); opsTeam(); } }
   } catch (err) { toast(err.message); }
 });
 }

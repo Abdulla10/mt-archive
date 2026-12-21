@@ -17,6 +17,7 @@
     <img src="/logo.svg" alt="" width="56" height="56">
     <h1>لوحة التحكم</h1>
     <p class="sub">أدخل كلمة السر عشان تدير الأرشيف.</p>
+    <label class="field"><input id="lu" type="text" autocomplete="username" autocapitalize="none" dir="ltr" placeholder="اسم الدخول (لفريق الإدارة بس، المالك يخليه فاضي)"></label>
     <label class="field"><input id="pw" type="password" autocomplete="current-password" placeholder="كلمة السر" required></label>
     <p class="err" id="loginErr"></p>
     <button class="btn primary" type="submit">دخول</button>
@@ -27,7 +28,8 @@
   <header class="top">
     <a class="brand" href="/" target="_blank"><img src="/logo.svg" alt="" width="34" height="34"><span>لوحة التحكم</span></a>
     <div class="top-btns">
-      <button class="btn primary sm" id="fetchNow">اجمع من يوتيوب الحين</button>
+      <span class="sub" id="whoAmI"></span>
+      <button class="btn primary sm" id="fetchNow" data-lv="3">اجمع من يوتيوب الحين</button>
       <button class="btn outline sm" id="logout">خروج</button>
     </div>
   </header>
@@ -37,14 +39,30 @@
 
     <section class="cards" id="cards"></section>
 
-    <section class="panel" style="margin-bottom:18px">
+    <section data-lv="3" class="panel" style="margin-bottom:18px" id="opsPanel">
+      <h2>🧰 تشغيل الموقع</h2>
+      <div class="trtabs" id="opsTabs"><button type="button" class="on" data-ot="jobs">المهام الخلفية والأخطاء</button><button type="button" data-ot="team">👥 فريق الإدارة</button><button type="button" data-ot="bk">💾 النسخ الاحتياطية</button></div>
+      <div data-op="jobs"><ul class="chlist" id="jobList"></ul><p class="sub" style="font-weight:700;margin-top:10px">آخر أخطاء جلب البيانات</p><ul class="chlist" id="errList"></ul></div>
+      <div data-op="team" hidden>
+        <p class="sub">سوّ حساب لكل واحد يساعدك. <b>محرر المحتوى</b>: الأخبار والموسوعة والقضايا والوثائقيات والتحقق. <b>المراجع</b>: يراجع ويعتمد الأخبار المفحوصة والترقيات والأحداث وتصحيح نص البثوث بس. الإعدادات والمفاتيح والفريق والنسخ لك أنت بس.</p>
+        <p class="sub">⚠️ كلمة سر كل واحد تكتبها أنت هني وتعطيه إياها بنفسك. لا ترسلها في محادثة.</p>
+        <form id="tmF" class="stack"><input type="hidden" id="tmId">
+          <div class="arrow"><input id="tmName" maxlength="40" placeholder="الاسم"><input id="tmUser" dir="ltr" autocapitalize="none" placeholder="اسم الدخول (إنجليزي)"><select id="tmRole"><option value="editor">محرر محتوى</option><option value="reviewer">مراجع وتحقق</option></select></div>
+          <input id="tmPw" type="password" autocomplete="new-password" placeholder="كلمة السر (١٠ أحرف أو أكثر)">
+          <div style="display:flex;gap:8px"><button class="btn primary sm">حفظ الحساب</button><button type="button" class="btn outline sm" id="tmNew">حساب جديد</button></div></form>
+        <ul class="chlist" id="tmList"></ul>
+      </div>
+      <div data-op="bk" hidden><p class="sub">السيرفر ياخذ نسخة من قاعدة البيانات كل يوم بروحه، ويحتفظ بآخر ١٤ نسخة داخل السيرفر.</p><button class="btn outline sm" type="button" id="bkNow">💾 خذ نسخة الحين</button><ul class="chlist" id="bkList" style="margin-top:8px"></ul></div>
+    </section>
+
+    <section data-lv="3" class="panel" style="margin-bottom:18px">
       <h2>🛡️ سجل الحماية</h2>
       <p class="sub">هنا يطلع أي شي مشبوه: أحد يحاول يدخل اللوحة بكلمة سر غلط، أو جهاز يرسل طلبات كثيرة عشان يطيّح الموقع. ويطلع بعد كل دخول ناجح للوحة، عشان تعرف إذا أحد غيرك دخل.</p>
       <div id="secLog" style="margin-top:10px"></div>
       <button class="btn outline sm" id="secClear" style="margin-top:10px">مسح السجل</button>
     </section>
 
-    <section class="panel" style="margin-bottom:18px">
+    <section data-lv="3" class="panel" style="margin-bottom:18px">
       <h2>زر الدعم ☕</h2>
       <p class="sub">الصق رابط صفحتك في Ko-fi واضغط حفظ، ويطلع زر «ادعم الموقع» آخر كل صفحة. إذا تبي تشيل الزر، امسح الرابط واضغط حفظ.</p>
       <form id="supForm" class="stack" style="margin-top:10px">
@@ -54,7 +72,7 @@
       </form>
     </section>
 
-    <section class="panel vs">
+    <section data-lv="3" class="panel vs">
       <div class="ph"><h2>زوّار الموقع 📈</h2><span class="sub" id="vsSince"></span></div>
       <p class="sub">أرقام حقيقية من موقعك، تشوفها أنت بس. كل زائر ينحسب مرة وحدة باليوم مهما فتح صفحات.</p>
       <div class="vsg" id="vsCards"></div>
@@ -70,7 +88,7 @@
 
 
 
-    <section class="panel" style="margin-bottom:18px">
+    <section data-lv="2" class="panel" style="margin-bottom:18px">
       <h2>🛡️ مباشر القطاعات</h2>
       <p class="sub">اكتب اسم القطاع، وتحته كل عضو في سطر بهالطريقة: <b>اسم الشخصية | قناة كيك | حساب إكس | الرتبة</b> (حساب إكس والرتبة اختياري). مثال: <span dir="ltr">سعيد عكفة | majah92 | itsmajah92</span></p>
       <form id="scForm" class="stack">
@@ -85,7 +103,7 @@
     </section>
 
     <div class="two">
-      <section class="panel">
+      <section data-lv="2" class="panel">
         <h2>اكتب خبر</h2>
         <form id="nwForm" class="stack">
           <input type="hidden" id="nwId">
@@ -101,7 +119,7 @@
         <ul class="chlist" id="nwList"></ul>
       </section>
 
-      <section class="panel">
+      <section data-lv="2" class="panel">
         <h2>أسئلة التحدّي</h2>
         <p class="sub">أغلب الأسئلة تتسوى بروحها من المقاطع. هني تقدر تضيف أسئلتك الخاصة عن السيرفر.</p>
         <form id="qzForm" class="stack">
@@ -120,7 +138,7 @@
       </section>
     </div>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <div class="ph"><h2>ملفات القضايا الغامضة 🗂️</h2><span><button class="btn outline sm" id="csNew" type="button">قضية جديدة</button></span></div>
       <p class="sub">اكتب القضية بنفسك، وحط روابط مقاطعها من يوتيوب كأدلة (لازم تكون موجودة في أرشيف الموقع). الشخصيات المرتبطة تطلع بروحها من عناوين المقاطع.</p>
       <form id="csForm" class="stack" style="margin-top:10px">
@@ -139,7 +157,7 @@
       <ul class="chlist" id="csList"></ul>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <div class="ph"><h2>الملفات السوداء 🗄️</h2><span><button class="btn outline sm" id="bfNew" type="button">ملف جديد</button></span></div>
       <p class="sub" id="bfInfo"></p>
       <form id="bfForm" class="stack" style="margin-top:10px">
@@ -191,7 +209,7 @@
       <h3 style="margin-top:18px">آخر العمليات</h3><ul class="chlist" id="bfLog"></ul>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <div class="ph"><h2>لعبة المحققين 🕵️</h2><span><button class="btn outline sm" id="dzNew" type="button">لغز جديد</button></span></div>
       <p class="sub" id="dzInfo">اكتب لغز عن قصة صارت في ميستري، وحط الخيارات والجواب الصح. الجواب ما يطلع للزوار إلا بعد ما يجاوبون.</p>
       <form id="dzForm" class="stack" style="margin-top:10px">
@@ -214,7 +232,7 @@
       <ul class="chlist" id="dzList"></ul>
     </section>
 
-    <section class="panel">
+    <section data-lv="3" class="panel">
       <h2>ستريمرز ميستري على كيك</h2>
       <p class="sub">اكتب أسماء حساباتهم في كيك، كل اسم في سطر. يطلعون في صفحة «ستريمرز كيك» وصفحة مباشر.</p>
       <form id="kickForm" class="stack">
@@ -224,19 +242,19 @@
       </form>
     </section>
 
-    <section class="panel">
+    <section data-lv="3" class="panel">
       <div class="ph"><h2>أرشيف بثوث كيك والتنبيهات</h2><span><button class="btn outline sm" id="pushTest" type="button">أرسل تنبيه تجربة</button> <button class="btn outline sm" id="kickRun" type="button">شيّك الحين</button></span></div>
       <p class="sub" id="kickStat">…</p>
       <ul class="chlist" id="kickVods"></ul>
     </section>
 
-    <section class="panel" style="margin-bottom:18px">
+    <section data-lv="1" class="panel" style="margin-bottom:18px">
       <div class="ph"><h2>🛰️ أحداث مكتشفة</h2><span><button class="btn outline sm" type="button" id="dtRun">افحص الحين</button></span></div>
       <p class="sub">كل نص ساعة الموقع يراقب المقاطع: إذا موضوع ارتفعت مقاطعه فجأة ومن أكثر من قناة، يطلع هني. <b>ما ينشر شي بروحه</b>. شوف المقاطع، وإذا الحدث صحيح اكتب عنه خبر.</p>
       <div id="dtList"></div>
     </section>
 
-    <section class="panel" style="margin-bottom:18px" id="sttPanel">
+    <section data-lv="1" class="panel" style="margin-bottom:18px" id="sttPanel">
       <div class="ph"><h2>🗣️ التفريغ الصوتي (البحث في كلام البثوث)</h2><span id="sttBadge" class="sub"></span></div>
       <p class="sub">السيرفر يحوّل كلام البثوث المحفوظة لنص، بث بث بالخلفية وبأولوية منخفضة، عشان الزوار يبحثون فيه من صفحة «مين قال؟». مفتوح المصدر (whisper.cpp) وبدون أي خدمة مدفوعة.</p>
       <div id="sttInfo"></div>
@@ -246,7 +264,7 @@
         <div class="arrow" style="margin:8px 0"><select id="sttVod"></select><input id="sttFind" placeholder="ابحث في نص البث"></div><div id="sttSegs"></div></details>
     </section>
 
-    <section class="panel" style="margin-bottom:18px" id="trPanel">
+    <section data-lv="1" class="panel" style="margin-bottom:18px" id="trPanel">
       <h2>🧐 حقيقة أم إشاعة · 🎞️ الوثائقيات</h2>
       <p class="sub">ما ينعرض للزوار إلا اللي تعلّم عليه «منشور». <b>«مؤكد» و«خاطئ» لازم لهم مصدر أو مقطع.</b> المصادر: سطر لكل مصدر — <code>العنوان | https://…</code>. المقاطع: سطر لكل رابط يوتيوب أو رابط ريل من الموقع.</p>
       <div class="trtabs"><button type="button" class="on" data-tt="fc">حقيقة أم إشاعة <b id="trReqN"></b></button><button type="button" data-tt="dc">الوثائقيات</button></div>
@@ -294,7 +312,7 @@
       </div>
     </section>
 
-    <section class="panel" style="margin-bottom:18px" id="arPanel">
+    <section data-lv="1" class="panel" style="margin-bottom:18px" id="arPanel">
       <h2>📁 الأرشيف الموثّق</h2>
       <p class="sub">ملف كل شخصية، والترقيات والتعيينات، والعلاقات. <b>أي معلومة «مؤكدة» لازم يكون لها مصدر</b> (رابط مقطع أو بث أو خبر). اكتب كل مصدر في سطر: <span dir="ltr">العنوان | الرابط</span></p>
       <div class="artabs"><button type="button" class="on" data-at="dos">ملف شخصية</button><button type="button" data-at="pro">الترقيات <b id="arPend"></b></button><button type="button" data-at="rel">العلاقات</button><button type="button" data-at="log">سجل التعديلات</button></div>
@@ -329,7 +347,7 @@
       <div data-ap="log" hidden><ul class="chlist" id="arLog"></ul></div>
     </section>
 
-    <section class="panel" style="margin-bottom:18px">
+    <section data-lv="3" class="panel" style="margin-bottom:18px">
       <div class="ph"><h2>📡 قناة البلدة على كيك (٢٤ ساعة)</h2><span id="kcBadgeX" class="sub"></span></div>
       <p class="sub">السيرفر يبث بروحه على حساب كيك تسويه للقناة: لقطات الريلز وفيديوهات الأخبار واللحظات من كل الزوايا ورا بعض، مع شريط أخبار البلدة، ومين يبث الحين، ولغز اليوم، ورابط الموقع.</p>
       <p class="sub">⚠️ تنبيه: القناة تعرض مقاطع من بثوث ستريمرز ثانيين. كيك ممكن يقفل القناة إذا صاحب البث اشتكى، فالأحسن تاخذ موافقة الستريمرز قبل.</p>
@@ -351,13 +369,13 @@
       <img id="kcImgX" alt="" style="display:none;width:100%;border-radius:10px;margin-top:8px">
     </section>
 
-    <section class="panel" style="margin-bottom:18px">
+    <section data-lv="3" class="panel" style="margin-bottom:18px">
       <h2>📨 ترتيب الدعوات</h2>
       <p class="sub">الأسماء اللي تطلع للزوار في ترتيب «أكثر واحد جاب ناس للبلدة». إذا شفت اسم مو لايق، اضغط «إخفاء».</p>
       <ul class="chlist" id="refList"></ul>
     </section>
 
-    <section class="panel" style="margin-bottom:18px">
+    <section data-lv="1" class="panel" style="margin-bottom:18px">
       <div class="ph"><h2>✂️ لقطات تلقائية</h2><span><label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="hlOn"> شغّالة</label></span></div>
       <p class="sub">لما يقفز عدد المشاهدين فجأة في بث ميستري، الموقع يسجّل دقيقة وربع من البث بروحه وتنتظر هني. شوفها، عدّل العنوان إذا تبي، واضغط «انشر» عشان تنزل في الريلز، أو «احذف». اللي ما تراجعها خلال أسبوع تنحذف بروحها.</p>
       <p class="sub" id="hlStat">…</p>
@@ -372,19 +390,19 @@
       <div id="hlList"></div>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <div class="ph"><h2>الريلز (كلبات كيك) 🎬</h2><span><button class="btn outline sm" id="kcRun" type="button">اسحب الحين</button></span></div>
       <p class="sub" id="kcStat">…</p>
       <ul class="chlist" id="kcList"></ul>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <h2>لقطات الجمهور ✂️</h2>
       <p class="sub">اللقطات اللي قصّها الزوار من البثوث المحفوظة. إذا شفت لقطة عنوانها مو زين احذفها.</p>
       <ul class="chlist" id="clipList"></ul>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <h2>نبذة الموسوعة</h2>
       <p class="sub">اختار شخصية أو عصابة واكتب نبذة عنها، تطلع في صفحتها في الموسوعة.</p>
       <form id="bioForm" class="stack">
@@ -395,7 +413,7 @@
       </form>
     </section>
 
-    <section class="panel">
+    <section data-lv="3" class="panel">
       <h2>جمع المقاطع القديمة</h2>
       <p class="sub" id="bfText"></p>
       <div class="bar"><i id="bfBar"></i></div>
@@ -404,7 +422,7 @@
     </section>
 
     <div class="two">
-      <section class="panel">
+      <section data-lv="2" class="panel">
         <h2>أضف مقطع بنفسك</h2>
         <p class="sub">لو في مقطع يوتيوب ما انجمع تلقائي، الصق رابطه هنا.</p>
         <form class="inline" id="addForm">
@@ -414,7 +432,7 @@
         <p class="msg" id="addMsg"></p>
       </section>
 
-      <section class="panel">
+      <section data-lv="3" class="panel">
         <h2>قنوات الستريمرز</h2>
         <p class="sub">أضف قناة ستريمر، والموقع يسحب كل مقاطعه اللي عن مستري تاون، القديمة والجديدة.</p>
         <form class="inline" id="chForm">
@@ -426,7 +444,7 @@
       </section>
     </div>
 
-    <section class="panel" id="evPanel">
+    <section data-lv="3" class="panel" id="evPanel">
       <div class="ph"><h2 id="evFormTitle">سوّ حدث جديد</h2><button class="btn outline sm" id="evNew" hidden>حدث جديد</button></div>
       <p class="sub">الحدث يجمع كل المقاطع اللي صوّرت نفس اللحظة من أكثر من ستريمر (حرب، مداهمة، إعدام، افتتاح موسم...). ويطلع في الصفحة الرئيسية في قسم «أحداث ميستري تاون».</p>
       <form id="evForm" class="setf">
@@ -450,7 +468,7 @@
       <ul class="evlist" id="evList"></ul>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <h2>العصابات والفصائل</h2>
       <p class="sub">نفس طريقة الشخصيات: كل سطر جهة، وبعد النقطتين الكلمات اللي تدل عليها في العناوين.</p>
       <form id="facForm" class="setf">
@@ -459,7 +477,7 @@
       </form>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <h2>الشخصيات</h2>
       <p class="sub">كل سطر شخصية: الاسم، وبعده نقطتين، وبعدها الكلمات اللي تدل عليها في عناوين المقاطع، بينها فاصلة. الموقع يجمع مقاطع كل شخصية بروحه.</p>
       <form id="chForm2" class="setf">
@@ -468,7 +486,7 @@
       </form>
     </section>
 
-    <section class="panel">
+    <section data-lv="2" class="panel">
       <div class="ph">
         <h2>المقاطع</h2>
         <div class="tabs" id="tabs">
@@ -482,7 +500,7 @@
       <div class="more-wrap"><button class="btn outline sm" id="vmore" hidden>عرض المزيد</button></div>
     </section>
 
-    <section class="panel">
+    <section data-lv="3" class="panel">
       <h2>إعدادات البحث والموقع</h2>
       <form id="setForm" class="setf">
         <label>اسم الموقع<span class="field"><input id="sName" maxlength="60"></span></label>
@@ -493,7 +511,7 @@
       </form>
     </section>
 
-    <section class="panel">
+    <section data-lv="3" class="panel">
       <h2>آخر العمليات</h2>
       <ul class="log" id="log"></ul>
     </section>

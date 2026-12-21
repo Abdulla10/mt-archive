@@ -3,7 +3,7 @@
 'use strict';
 const crypto = require('node:crypto');
 
-module.exports = function archive({ db, save, log, people, ents, rawVideos, mentions }) {
+module.exports = function archive({ db, save, log, people, ents, rawVideos, mentions, actor = () => '' }) {
   db.dossier ??= {};     // key → { facts: [...], updated }
   db.promos ??= [];      // سجل الترقيات
   db.rels ??= [];        // العلاقات
@@ -19,7 +19,7 @@ module.exports = function archive({ db, save, log, people, ents, rawVideos, ment
       .filter(s => /^https:\/\/[^\s]+$/.test(s.url) || /^\/[\w\-/#?=&%.]*$/.test(s.url)).slice(0, 10)
       .map(s => ({ label: s.label || (s.url.startsWith('/') ? 'من الموقع' : new URL(s.url).hostname.replace(/^www\./, '')), url: s.url }));
   }
-  function audit(action, detail) { db.auditLog.unshift({ at: now(), action, detail: clean(detail, 300) }); db.auditLog.length = Math.min(db.auditLog.length, 500); }
+  function audit(action, detail) { db.auditLog.unshift({ at: now(), action, detail: clean(detail, 300), by: actor() }); db.auditLog.length = Math.min(db.auditLog.length, 500); }
 
   // ---- كل الأشخاص والجهات في مكان واحد ----
   // c1 / f2 = شخصيات وعصابات الموسوعة، p:slug = أعضاء القطاعات

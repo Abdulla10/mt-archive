@@ -663,7 +663,9 @@ function likeKey(ip, id) { return crypto.createHash('sha256').update(SALT + ip +
 const sessions = new Map(); // token -> expiry
 const fails = new Map();    // ip -> {n, until}
 function cookies(req) { return Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p[0])); }
-function isAdmin(req) { const t = cookies(req).mt_admin; const exp = t && sessions.get(t); return !!exp && exp > Date.now(); }
+function sessOf(req) { const t = cookies(req).mt_admin, x = t && sessions.get(t); return x && x.exp > Date.now() ? x.who : null; }
+function isAdmin(req) { return !!sessOf(req); }
+const ACTOR = { name: 'المالك' };
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 
 // ---------- HTTP ----------
@@ -755,7 +757,7 @@ function peopleList() {
   }
   return out;
 }
-const ar = require('./archive.js')({ db, save, log, people: peopleList, ents: () => portal.ents(), rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e) });
+const ar = require('./archive.js')({ db, save, log, actor: () => ACTOR.name, people: peopleList, ents: () => portal.ents(), rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e) });
 // تغييرات الرتب: نقارن قائمة القطاعات بآخر نسخة شفناها (أول مرة بس نحفظ النسخة بدون ما نسجل شي)
 function syncPromos() { const cur = ar.snapshot(); if (db.state.secSnap) ar.detect(db.state.secSnap, cur); db.state.secSnap = cur; save(); }
 syncPromos();
@@ -763,6 +765,21 @@ const ins = require('./insight.js')({ db, save, log, rawVideos: () => portal.raw
 const tr = require('./truth.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), kickClips: () => db.kickClips, mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents() });
 const mine = require('./me.js')({ db, save, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList });
 let sttM = null; setImmediate(() => { sttM = require('./stt.js')({ db, save, log, DATA_DIR, audit: (a, d) => ar.audit(a, d) }); });
+const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl });
+const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d) => ar.audit(a, d), jobs: () => {
+  const K = kick.status(), C = kclips.status(), H = hl.status(), CH = ch.status(), S = sttM ? sttM.status() : null;
+  const at = x => x ? new Date(x).toISOString() : null;
+  return [
+    { k: 'يوتيوب: جمع المقاطع', ok: !db.state.lastError, last: db.state.lastFetch, err: db.state.lastError || null, run: !!running },
+    { k: 'كيك: حفظ البثوث', ok: !K.lastError, last: at(K.lastRun), err: K.lastError || null, run: !!K.running, note: `${K.saved} محفوظ · ${K.queued} بالدور · ${K.failed} فشل · ${K.usedGB}/${K.maxGB} غيغا` },
+    { k: 'كيك: الريلز (الكلبات)', ok: !C.lastError, last: at(C.lastRun), err: C.lastError || null, run: !!C.running, note: `${C.ready} جاهز · ${C.queued} بالدور · ${C.failed} فشل` },
+    { k: 'اللقطات التلقائية', ok: !H.lastError, err: H.lastError || null, note: H.on ? 'شغّالة' : 'موقفة' },
+    { k: 'قناة البلدة على كيك', ok: !CH.lastError, err: CH.lastError || null, run: !!CH.running, note: CH.on ? 'مفعّلة' : 'موقفة' },
+    { k: 'اكتشاف الأحداث', ok: true, last: db.state.lastDetect || null, note: `${(db.events || []).filter(e => e.status === 'suggested').length} حدث ينتظر المراجعة` },
+    { k: 'التفريغ الصوتي', ok: true, note: S ? (S.ready ? `شغّال · ${S.items.filter(x => x.st === 'done').length} بث مفرّغ من ${S.items.length}` : 'موقف أو المحرك مو مركّب') : '…' },
+    { k: 'النسخ الاحتياطية', ok: !!db.state.lastBackup, last: db.state.lastBackup || null, note: 'كل يوم نسخة، نحتفظ بآخر ١٤' },
+  ];
+} });
 const srch = require('./search.js')({ db, portal, sectors: () => sec.list(), moments: () => hl.moments(), PUB, ALIAS: { majah92: ['أبو عكفة'] } });
 srch.setPub(v => v && publicVideo(v));
 portal.setMoments(() => { try { return hl.moments(); } catch { return []; } });
@@ -801,15 +818,27 @@ const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 let indexTpl = null;
 function sharePage(req, res, info) {
   try { indexTpl ??= fs.readFileSync(path.join(PUB, 'index.html'), 'utf8'); } catch { return serveFile(res, PUB, 'index.html'); }
-  const host = /^[\w.-]+(:\d+)?$/.test(req.headers.host || '') ? req.headers.host : 'ghamida.my';
-  const base = 'https://' + host;
-  const img = info.image.startsWith('http') ? info.image : base + info.image;
-  const tags = `<meta property="og:type" content="video.other"><meta property="og:site_name" content="البلدة الغامضة">
-<meta property="og:title" content="${escH(info.title)}"><meta property="og:description" content="${escH(info.desc)}">
+  const base = 'https://ghamida.my';   // الرابط الأساسي ثابت، ما ناخذه من الطلب
+  const image = info.image || '/img/og-frame.png', img = image.startsWith('http') ? image : base + image;
+  const full = info.path === '/' || info.generic ? info.title : `${info.title} — البلدة الغامضة`;
+  const desc = String(info.desc || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const tags = `<link rel="canonical" href="${escH(base + info.path)}">${info.noindex ? '<meta name="robots" content="noindex, follow">' : ''}
+<meta property="og:type" content="${info.type || 'website'}"><meta property="og:site_name" content="البلدة الغامضة"><meta property="og:locale" content="ar_AR">
+<meta property="og:title" content="${escH(info.title)}"><meta property="og:description" content="${escH(desc)}">
 <meta property="og:image" content="${escH(img)}"><meta property="og:url" content="${escH(base + info.path)}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escH(info.title)}"><meta name="twitter:image" content="${escH(img)}">`;
-  const html = indexTpl.replace(/<title>[^<]*<\/title>/, `<title>${escH(info.title)} — البلدة الغامضة</title>\n${tags}`);
-  return send(res, 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache' });
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escH(info.title)}"><meta name="twitter:description" content="${escH(desc)}"><meta name="twitter:image" content="${escH(img)}">
+${(info.ld || []).map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}`;
+  // نسخة نصية بسيطة للصفحة داخل الصفحة نفسها (لمحركات البحث واللي متصفحهم بدون جافاسكربت). الموقع يبدلها أول ما يشتغل
+  const body = `<div class="wrap ssr"><h1>${escH(info.title)}</h1>${desc ? `<p>${escH(desc)}</p>` : ''}${(info.links || []).length ? `<ul>${info.links.map(([u, t]) => `<li><a href="${escH(u)}">${escH(t)}</a></li>`).join('')}</ul>` : ''}</div>`;
+  const html = indexTpl.replace(/<title>[^<]*<\/title>/, `<title>${escH(full)}</title>\n${tags}`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escH(desc)}">`)
+    .replace('<main id="view" tabindex="-1"></main>', `<main id="view" tabindex="-1">${body}</main>`);
+  return send(res, info.status || 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-cache', 'X-MT-Shell': '1', ...(info.noindex ? { 'X-Robots-Tag': 'noindex, follow' } : {}) });
+}
+function seoPage(req, res, p) {
+  const m = seoM.meta(p);
+  if (!m) return sharePage(req, res, { title: 'الصفحة مو موجودة', desc: 'الرابط هذا مو موجود في البلدة الغامضة.', path: p, noindex: true, status: 404 });
+  return sharePage(req, res, { ...m, path: m.generic ? p : p });
 }
 
 // ---- عناوين Cloudflare الرسمية (cloudflare.com/ips) ----
@@ -847,6 +876,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
     const p = u.pathname, Q = Object.fromEntries(u.searchParams);
+    if (p.startsWith('/api/') || p.startsWith(ADMIN_PATH)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res._gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     // عنوان الزائر الحقيقي: آخر عنوان في السلسلة (يضيفه nginx نفسه، الزائر ما يقدر يزوّره)
     let ip = (req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress || '').trim();
@@ -868,11 +898,13 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/push/follows') return push.setFollows(String(b.endpoint || ''), b.follows) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'فعّل التنبيه أول' });
       return push.subscribe(b) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'ما قدرنا نفعّل التنبيه' });
     }
+    if (p === '/sitemap.xml') return send(res, 200, seoM.sitemap(), 'application/xml; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
+    if (p === '/robots.txt') return send(res, 200, `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /me\nDisallow: /search\n\nSitemap: https://ghamida.my/sitemap.xml\n`, 'text/plain; charset=utf-8', { 'Cache-Control': 'public, max-age=86400' });
     if (p === '/sw.js') return send(res, 200, fs.readFileSync(path.join(PUB, 'sw.js')), 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
     // ---- روابط المشاركة ----
     if (/^\/v\/[\w-]{11}$/.test(p)) {
       const v = db.videos[p.slice(3)];
-      if (v && portal.verified(v)) return sharePage(req, res, { title: cleanTitle(v.title), desc: `${v.channelTitle} · مقطع من سيرفر ميستري تاون`, image: v.thumb, path: p });
+      if (v && portal.verified(v)) return sharePage(req, res, { type: 'video.other', ld: [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: cleanTitle(v.title), description: `${v.channelTitle} · مقطع من سيرفر ميستري تاون`, thumbnailUrl: v.thumb, uploadDate: v.publishedAt, embedUrl: 'https://www.youtube-nocookie.com/embed/' + v.id, interactionStatistic: { '@type': 'InteractionCounter', interactionType: { '@type': 'WatchAction' }, userInteractionCount: v.views || 0 } }], title: cleanTitle(v.title), desc: `${v.channelTitle} · مقطع من سيرفر ميستري تاون`, image: v.thumb, path: p });
     }
     if (/^\/k\/[0-9a-f-]{36}$/.test(p)) {
       const v = (db.kickVods || {})[p.slice(3)];
@@ -895,7 +927,7 @@ const server = http.createServer(async (req, res) => {
       if (n) {
         const f = n.file && db.newsVids?.[n.file]?.status === 'ready' ? n.file : '';
         const yt = !f && n.video && db.videos[n.video] ? db.videos[n.video].thumb : '';
-        return sharePage(req, res, { title: n.title, desc: String(n.body || 'خبر من البلدة الغامضة').replace(/\s+/g, ' ').slice(0, 160), image: f ? `/nvid/${f}-og.jpg` : yt || '/img/og-frame.png', path: p });
+        return sharePage(req, res, { type: 'article', ld: [{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: n.title.slice(0, 110), datePublished: n.date, inLanguage: 'ar', publisher: { '@type': 'Organization', name: 'البلدة الغامضة', url: 'https://ghamida.my' } }], title: n.title, desc: String(n.body || 'خبر من البلدة الغامضة').replace(/\s+/g, ' ').slice(0, 160), image: f ? `/nvid/${f}-og.jpg` : yt || '/img/og-frame.png', path: p });
       }
     }
     if (/^\/m\/mg-[a-f0-9]{10}$/.test(p)) {
@@ -1070,20 +1102,27 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/admin/login' && req.method === 'POST') {
       const f = fails.get(ip);
       if (f && f.until > Date.now()) { secLog('admin-locked-try', ip, 'يحاول وهو مقفول'); return send(res, 429, { error: 'محاولات كثيرة، جرّب بعد ربع ساعة' }); }
-      const { password } = await readBody(req);
-      if (!ADMIN_PASSWORD || !safeEq(password || '', ADMIN_PASSWORD)) {
+      const { password, user } = await readBody(req);
+      // بدون اسم دخول = المالك (كلمة السر اللي في إعدادات السيرفر). باسم دخول = حساب من فريق الإدارة
+      const who = user ? ops.login(user, password) : (ADMIN_PASSWORD && safeEq(password || '', ADMIN_PASSWORD) ? { id: 'owner', name: 'المالك', role: 'owner' } : null);
+      if (!who) {
         const n = (f?.n || 0) + 1; fails.set(ip, { n, until: n >= 5 ? Date.now() + 15 * 60e3 : 0 });
         if (n >= 5) secLog('admin-lock', ip, 'انقفل ربع ساعة بعد ٥ محاولات غلط'); else if (n >= 2) secLog('admin-fail', ip, `كلمة سر غلط (${n})`);
         return send(res, 401, { error: 'كلمة السر غلط' });
       }
-      fails.delete(ip); secLog('admin-login', ip, 'دخول ناجح للوحة التحكم');
-      const t = crypto.randomBytes(32).toString('hex'); sessions.set(t, Date.now() + 7 * 864e5);
+      fails.delete(ip); secLog('admin-login', ip, 'دخول ناجح للوحة التحكم' + (who.role === 'owner' ? '' : ` (${who.name})`));
+      const t = crypto.randomBytes(32).toString('hex'); sessions.set(t, { exp: Date.now() + (who.role === 'owner' ? 7 : 1) * 864e5, who });
+      if (sessions.size > 500) for (const [k, v] of sessions) if (v.exp < Date.now()) sessions.delete(k);
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       return send(res, 200, { ok: true }, undefined, { 'Set-Cookie': `mt_admin=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${secure}` });
     }
     if (p.startsWith('/api/admin/')) {
-      if (!isAdmin(req)) return send(res, 401, { error: 'سجّل دخول' });
+      const who = sessOf(req);
+      if (!who) return send(res, 401, { error: 'سجّل دخول' });
       if (req.method !== 'GET' && req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      { const rt = p.slice('/api/admin/'.length), rr = rt === 'news-upload' || rt === 'news-vid' ? 'news-save' : rt;
+        if (!ops.allowed(who, rr)) { if (!(who.role !== 'owner' && !ops.allowed(who, 'status'))) return send(res, 403, { error: 'ما عندك صلاحية لهالشي' }); sessions.delete(cookies(req).mt_admin); return send(res, 401, { error: 'سجّل دخول' }); } }
+      ACTOR.name = who.name;
       // رفع فيديو خبر على أجزاء (الجسم ملف، مو JSON)
       if (p === '/api/admin/news-upload' && req.method === 'POST') return nv.upload(req, res, Q, send);
       if (p === '/api/admin/news-vid' && req.method === 'GET') return send(res, 200, nv.status(String(Q.id || '')) || { status: 'missing' });
@@ -1179,6 +1218,7 @@ const server = http.createServer(async (req, res) => {
       { const r = ins.admin(route, body, send, res); if (r !== false) return; }
       { const r = tr.admin(route, body, send, res); if (r !== false) return; }
       if (sttM) { const r = sttM.admin(route, body, send, res); if (r !== false) return; }
+      { const r = ops.admin(route, body, send, res, who); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -1230,8 +1270,9 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|said)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
-    if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|said|privacy|terms)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (p === '/') return seoPage(req, res, p);
+    if (/^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
   } catch (e) {
     console.error(e);

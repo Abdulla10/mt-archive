@@ -1,15 +1,26 @@
 {
+  "id": "/",
   "name": "البلدة الغامضة — أرشيف معجبين لسيرفر ميستري تاون",
   "short_name": "البلدة الغامضة",
+  "description": "موقع معجبين غير رسمي لسيرفر ميستري تاون: الموسوعة، الأخبار، البثوث، الريلز، وكل مقاطع البلدة.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "/?src=app",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#070605",
-  "theme_color": "#070605",
+  "orientation": "portrait",
+  "background_color": "#04100c",
+  "theme_color": "#04100c",
+  "categories": ["entertainment", "games", "news"],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "البث المباشر", "url": "/live", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "الريلز", "url": "/reels", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "بلدتي", "url": "/me", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "مين قال؟", "url": "/said", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }
