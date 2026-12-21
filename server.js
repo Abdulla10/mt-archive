@@ -771,6 +771,7 @@ const strm = require('./streams.js')({ db, save, ar, sec, evx, DATA_DIR, cutOf: 
 const obsM = require('./obs.js')({ db, save, ins, evx, log, kickLast: () => kick.status().lastRun });
 const teamsM = require('./teams.js')({ db, save, buildQuiz: (sd, n) => portal.buildQuiz(sd, n), SALT });
 const muM = require('./museum.js')({ db, save, ar, ins, evx, hl, DATA_DIR });
+const orM = require('./opsroom.js')({ db, save, log, DATA_DIR, ar, sec, clips, audit: (x, y) => ar.audit(x, y) });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
 const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, onRestore: () => { RESTORING = true; }, audit: (a, d) => ar.audit(a, d), jobs: () => {
@@ -784,6 +785,7 @@ const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, onRestore: (
     { k: 'قناة البلدة على كيك', ok: !CH.lastError, err: CH.lastError || null, run: !!CH.running, note: CH.on ? 'مفعّلة' : 'موقفة' },
     { k: 'اكتشاف الأحداث', ok: true, last: db.state.lastDetect || null, note: `${(db.detected || []).filter(e => e.status === 'suggested').length} حدث ينتظر المراجعة` },
     { k: 'بصمات المقاطع (كشف المكرر)', ok: true, note: db.settings.dupOn ? `محلّل ${Object.values(db.fp || {}).filter(f => !f.err).length} · ${(db.dups?.pairs || []).filter(p => p.status === 'review').length} تنتظر مراجعة` : 'موقف' },
+    { k: 'غرفة العمليات (سماع البثوث)', ok: !(db.or?.errors || []).some(e => Date.now() - Date.parse(e.at) < 3600e3), err: (db.or?.errors || [])[0]?.msg || null, note: (() => { const x = orM.status(); return x.ready ? `يسمع ${x.caps.length} بث · متأخر ${Math.round(x.state.lag / 60)} دقيقة · ${x.counts.pending} خبر محتمل ينتظر` : (x.engine ? 'موقف أو النموذج ما نزل' : 'المحرك مو مركّب للحين'); })() },
     { k: 'النسخ الاحتياطية', ok: !!db.state.lastBackup, last: db.state.lastBackup || null, note: 'كل يوم نسخة، نحتفظ بآخر ١٤' },
   ];
 } });
@@ -814,7 +816,7 @@ function sinceInfo(t) {
     streams: streams.slice(0, 5), streamsTotal: streams.reduce((s, x) => s + x.n, 0), streamers: streams.length };
 }
 let hlPb = {};
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); }, extra: sec.slugs, onLive: (k, main) => {
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); try { orM.onPoll(items, pb); } catch (e) { log('غرفة العمليات: ' + e.message); } }, extra: sec.slugs, onLive: (k, main) => {
   // قنوات الأرشيف: تنبيه لكل الأجهزة. أعضاء القطاعات: بس للي ضغط «نبّهني لما يبث» في صفحته
   if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
   else { const m = sec.slugs().find(x => x.slug === k.slug); push.sendWhere(s => (s.live || []).includes(k.slug), { title: `🔴 ${m ? m.name : k.name} بدأ يبث الحين`, body: k.title, url: '/p/' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }); }
@@ -1262,6 +1264,7 @@ const server = http.createServer(async (req, res) => {
       { const r = dupM.admin(route, body, send, res); if (r !== false) return; }
       { const r = teamsM.admin(route, body, send, res); if (r !== false) return; }
       { const r = muM.admin(route, body, send, res); if (r !== false) return; }
+      { const r = orM.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {

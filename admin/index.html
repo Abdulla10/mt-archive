@@ -40,6 +40,19 @@
     <div class="admnav" id="admNav"><button type="button" class="btn outline sm" id="admNavB">☰ أقسام اللوحة</button><div id="admNavL" hidden><input id="admNavQ" placeholder="ابحث عن قسم…"><ul id="admNavU"></ul></div></div>
     <section class="cards" id="cards"></section>
 
+    <section data-lv="2" class="panel" style="margin-bottom:18px" id="orPanel">
+      <div class="ph"><h2>🎛️ غرفة العمليات الإعلامية</h2><span class="sub" id="orBadge"></span></div>
+      <p class="sub">الموقع يسمع بثوث ستريمرز ميستري ويحوّل كلامهم لنص على سيرفرك (مجاني)، ويلقط الأخبار المحتملة ويجمعها في قصص. <b>ما ينشر شي بروحه، وكل خبر ينتظر مراجعتك.</b> دردشة الجمهور ما نقراها أبد.</p>
+      <div class="trtabs" id="orTabs"><button type="button" class="on" data-ort="st">الحالة</button><button type="button" data-ort="lv">🔴 مباشر + النص</button><button type="button" data-ort="cd">📰 أخبار محتملة <b id="orPend"></b></button><button type="button" data-ort="sy">🧵 القصص</button><button type="button" data-ort="ed">✍️ المحرر</button><button type="button" data-ort="sr">🔎 البحث</button><button type="button" data-ort="dc" data-lv="3">📖 القاموس</button></div>
+      <div data-orp="st"><div id="orSt"></div></div>
+      <div data-orp="lv" hidden><label class="field"><select id="orSess"></select></label><div class="orlive"><div id="orPlayer" class="orpl"></div><div id="orFeed" class="orfeed"></div></div></div>
+      <div data-orp="cd" hidden><div class="ftypes" id="orCdF"><button class="on" data-s="pending">تنتظر</button><button data-s="approved">معتمدة</button><button data-s="rejected">مرفوضة</button></div><div id="orCands"></div></div>
+      <div data-orp="sy" hidden><div id="orStories"></div></div>
+      <div data-orp="ed" hidden><div id="orEd"><p class="sub">افتح قصة من تبويب «القصص» واضغط «جهّز خبر».</p></div></div>
+      <div data-orp="sr" hidden><form id="orSrF" class="arrow"><input id="orQ" placeholder="كلمة أو جملة أو اسم شخصية"><select id="orSrS"><option value="">كل الستريمرز</option></select><input type="date" id="orSrA"><input type="date" id="orSrB"><button class="btn primary sm">ابحث</button></form><div id="orSr"></div></div>
+      <div data-orp="dc" hidden><p class="sub">الكلمات اللي يدوّر عليها النظام لكل نوع خبر. اكتب كل كلمة بسطر. أسماء الشخصيات والقطاعات والرتب تنجاب بروحها من الموقع، وتقدر تضيف أسماء مستعارة (سطر لكل شخصية: <code>الاسم: اسم ثاني، اسم ثالث</code>).</p><div id="orDict"></div><div class="inline"><button class="btn primary sm" type="button" id="orDictSave">حفظ القاموس</button><button class="btn outline sm" type="button" id="orDictReset">رجّع الافتراضي</button></div></div>
+    </section>
+
     <section data-lv="3" class="panel" style="margin-bottom:18px" id="opsPanel">
       <h2>🧰 تشغيل الموقع</h2>
       <div class="trtabs" id="opsTabs"><button type="button" class="on" data-ot="jobs">المهام الخلفية والأخطاء</button><button type="button" data-ot="team">👥 فريق الإدارة</button><button type="button" data-ot="bk">💾 النسخ الاحتياطية</button><button type="button" data-ot="sys">🖥️ استهلاك السيرفر</button></div>

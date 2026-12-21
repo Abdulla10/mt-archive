@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const LV = { owner: 3, editor: 2, reviewer: 1 };
 const ROLE = { editor: 'محرر محتوى', reviewer: 'مراجع وتحقق' };
 const R1 = /^(status|logout|whoami|ar-(universe|dossier|promos|promo-save|rels|audit)|tr-.+|ev-(list|set)|dup-(status|set|primary)|hl-(status|reels|publish|reject|moment-publish|moment-reject))$/;
-const R2 = /^(news-.+|ar-.+|ev-run|cases|case-.+|det|det-.+|bf|bf-.+|quiz-.+|bio|characters|factions|events?|event-delete|clips|clip-remove|approve|add|hl-moment-create|kclip-status|kclip-remove|sectors|sector-(save|move|delete)|rx-.+|vd-.+|tm-.+|mu-.+)$/;
+const R2 = /^(news-.+|ar-.+|ev-run|cases|case-.+|det|det-.+|bf|bf-.+|quiz-.+|bio|characters|factions|events?|event-delete|clips|clip-remove|approve|add|hl-moment-create|kclip-status|kclip-remove|sectors|sector-(save|move|delete)|rx-.+|vd-.+|tm-.+|mu-.+|or-.+)$/;
 const need = route => R1.test(route) ? 1 : R2.test(route) ? 2 : 3;
 
 module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs, onRestore = () => {} }) {
@@ -64,7 +64,7 @@ module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs, o
   function sys() {
     if (sysC && Date.now() - sysAt < 60e3) return sysC;
     let disk = null; try { const st = fs.statfsSync(DATA_DIR); disk = { total: st.blocks * st.bsize, free: st.bavail * st.bsize }; } catch {}
-    const folders = {}; for (const [k, n] of Object.entries({ vods: 'البثوث المحفوظة', kclips: 'الريلز واللقطات', news: 'فيديوهات الأخبار', clips: 'لقطات الجمهور', fp: 'بصمات المقاطع', backups: 'النسخ الاحتياطية', mimg: 'صور المتحف', subs: 'الترجمات' })) folders[k] = { name: n, bytes: dirSize(path.join(DATA_DIR, k)) };
+    const folders = {}; for (const [k, n] of Object.entries({ vods: 'البثوث المحفوظة', kclips: 'الريلز واللقطات', news: 'فيديوهات الأخبار', clips: 'لقطات الجمهور', fp: 'بصمات المقاطع', backups: 'النسخ الاحتياطية', mimg: 'صور المتحف', subs: 'الترجمات', or: 'غرفة العمليات (نصوص وصوت مؤقت)', whisper: 'نموذج التفريغ' })) folders[k] = { name: n, bytes: dirSize(path.join(DATA_DIR, k)) };
     let dbBytes = 0; try { dbBytes = fs.statSync(DB_FILE).size; } catch {}
     sysC = { cpus: os.cpus().length, load: os.loadavg().map(x => Math.round(x * 100) / 100), memTotal: os.totalmem(), memFree: os.freemem(), rss: process.memoryUsage().rss, heap: process.memoryUsage().heapUsed, uptime: Math.round(process.uptime()), osUptime: Math.round(os.uptime()), disk, folders, dbBytes, node: process.version };
     sysAt = Date.now(); return sysC;
