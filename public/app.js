@@ -69,6 +69,8 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/promotions', '📋', 'الترقيات والتعيينات', 'تغييرات المناصب بمصادرها'],
+    ['/relations', '🕸️', 'شبكة العلاقات', 'التحالفات والخلافات بين الشخصيات'],
     ['/kick', '📼', 'البثوث المحفوظة', 'بثوث كيك محفوظة في الموقع'],
     ['/clips', '✂️', 'لقطات الجمهور', 'لقطات قصّها الزوار من البثوث'],
   ]],
@@ -520,7 +522,8 @@ async function pagePerson(slug) {
     ${myNews.length ? `<div class="news">${myNews.map(newsCard).join('')}</div>` : '<div class="empty">ما في أخبار ذكرته للحين</div>'}
     ${head('بثوثه المحفوظة في الموقع')}
     ${myVods.length ? `<div class="grid">${myVods.map(vodCard).join('')}</div>` : '<div class="empty">ما في بثوث محفوظة له للحين</div>'}
-  </section></div>`;
+  </section><div id="dosBox"></div></div>`;
+  dossierInto($('dosBox'), 'p:' + slug);
 }
 
 // ---------- الموسوعة ----------
@@ -556,10 +559,12 @@ async function pageEntity(id) {
     <button class="btn followbtn ${isFollow(e.id) ? 'on' : ''}" data-follow="${esc(e.id)}" data-fname="${esc(e.name)}">${isFollow(e.id) ? '⭐ تتابعه' : '☆ تابع'}</button>
   </div></section>
   <div class="wrap">
-    ${e.related.length ? `<section class="sec" style="padding-top:4px">${head('أسماء تنكتب معه في نفس العنوان')}<div class="chips">${e.related.map(r => `<a class="chip" href="/wiki/${esc(r.id)}" data-go>${esc(r.name)} · ${nf.format(r.n)}</a>`).join('')}</div></section>` : ''}
+    <div id="dosBox"></div>
+    ${e.related.length ? `<section class="sec" style="padding-top:4px">${head('أسماء تنكتب معه في نفس العنوان', 'هذا ذكر في العناوين بس، مو دليل إنه شارك معهم في نفس الحدث')}<div class="chips">${e.related.map(r => `<a class="chip" href="/wiki/${esc(r.id)}" data-go>${esc(r.name)} · ${nf.format(r.n)}</a>`).join('')}</div></section>` : ''}
     <section class="sec">${head('الأكثر مشاهدة')}<div class="grid">${e.top.map(v => card(v)).join('') || '<div class="empty">ما في مقاطع للحين</div>'}</div></section>
     ${e.latest.length > 3 ? `<section class="sec">${head('آخر المقاطع')}<div class="row">${e.latest.map(v => card(v)).join('')}</div></section>` : ''}
   </div>`;
+  dossierInto($('dosBox'), id);
 }
 async function pageYear(y) {
   const d = await get('wiki/year/' + y);
@@ -1636,6 +1641,8 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/promotions$/, 'wiki', pagePromotions, 'الترقيات والتعيينات — البلدة الغامضة'],
+  [/^\/relations$/, 'wiki', pageRelations, 'شبكة العلاقات — البلدة الغامضة'],
   [/^\/theme$/, 'more', pageTheme, 'لون قطاعك — البلدة الغامضة'],
   [/^\/id$/, 'more', pageId, 'هوية مواطن — البلدة الغامضة'],
   [/^\/match$/, 'more', pageMatch, 'وين مكانك في البلدة؟ — البلدة الغامضة'],
@@ -2212,6 +2219,101 @@ async function pageTheme() {
     view.querySelectorAll('.th').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.querySelector('em')?.remove(); if (on) x.insertAdjacentHTML('beforeend', '<em>✓ مختار</em>'); });
     toast(`صار الموقع بلون ${THM.find(x => x[0] === b.dataset.th)[1]} ✔`);
   };
+}
+
+// =================== الأرشيف الموثّق ===================
+const srcHtml = s => s && s.length ? `<span class="dsrc">المصدر: ${s.map(x => `<a href="${esc(x.url)}" ${x.url.startsWith('/') ? 'data-go' : 'target="_blank" rel="noopener nofollow"'}>${esc(x.label)}</a>`).join('، ')}</span>` : '';
+const okBadge = ok => ok ? '<i class="dok">✓ مؤكد</i>' : '<i class="dno">⚠️ غير مؤكد</i>';
+async function dossierInto(box, key) {
+  if (!box) return;
+  let d; try { d = await get('dossier?key=' + encodeURIComponent(key)); } catch { box.innerHTML = ''; return; }
+  const facts = d.facts.filter(f => f.type !== 'alias'), aliases = d.facts.filter(f => f.type === 'alias');
+  const empty = !d.current && !d.career.length && !d.facts.length && !d.rels.length;
+  box.innerHTML = `<section class="sec dos">${head('📁 الملف الموثّق', d.updated ? `آخر تحديث: ${date(d.updated)}` : 'كل معلومة هني لها مصدر، واللي ما تأكدت مكتوب عليها «غير مؤكد»')}
+    ${empty ? '<div class="empty">ما في معلومات موثّقة عنه للحين. المعلومات تنضاف بس لما يكون لها مصدر يثبتها.</div>' : ''}
+    ${d.current ? `<div class="dcur"><small>المنصب الحالي</small><b>${esc(d.current.rank)}</b><span>${esc(d.current.sector)}</span><em>المصدر: ${esc(d.current.src)}</em></div>` : ''}
+    ${aliases.length ? `<div class="dblk"><h3>أسماء ثانية</h3><div class="chips">${aliases.map(a => `<span class="chip">${esc(a.text)} ${okBadge(a.status === 'confirmed')}</span>`).join('')}</div></div>` : ''}
+    ${d.career.length ? `<div class="dblk"><h3>التسلسل الوظيفي</h3><ol class="dtl">${d.career.map(c => `<li><time>${c.date ? date(c.date) : 'بدون تاريخ'}</time><b>${esc(c.typeName)}${c.toRank ? ': ' + esc(c.toRank) : ''}</b><span>${c.fromRank ? `من ${esc(c.fromRank)}` : ''}${c.fromSector ? ` (${esc(c.fromSector)})` : ''}${c.sector ? ` · ${esc(c.sector)}` : ''}</span>${srcHtml(c.sources)}</li>`).join('')}</ol></div>` : ''}
+    ${facts.length ? `<div class="dblk"><h3>تاريخه في البلدة والأحداث</h3><ol class="dtl">${facts.map(f => `<li class="${f.status === 'confirmed' ? '' : 'unc'}"><time>${f.date ? date(f.date) : ''} <small>${esc(d.types[f.type] || '')}</small></time><p>${esc(f.text)} ${okBadge(f.status === 'confirmed')}</p>${srcHtml(f.sources)}</li>`).join('')}</ol></div>` : ''}
+    ${d.rels.length ? `<div class="dblk"><h3>علاقاته <a href="/relations?focus=${encodeURIComponent(key)}" data-go>شوفها في الشبكة ‹</a></h3><ul class="drel">${d.rels.map(r => `<li><span class="rt rt-${r.type}">${esc(r.typeName)}</span><a href="${esc(r.otherUrl)}" data-go>${esc(r.other)}</a><small>${r.status === 'past' ? 'علاقة سابقة' : 'علاقة حالية'}${r.since ? ` · من ${date(r.since)}` : ''}${r.until ? ` لين ${date(r.until)}` : ''}</small>${okBadge(r.ok)}${r.note ? `<p>${esc(r.note)}</p>` : ''}${srcHtml(r.sources)}</li>`).join('')}</ul></div>` : ''}
+  </section>`;
+}
+
+// ---------- سجل الترقيات والتعيينات ----------
+async function pagePromotions() {
+  const P = new URLSearchParams(location.search), st = { person: P.get('person') || '', sector: P.get('sector') || '', type: P.get('type') || '', rank: P.get('rank') || '', from: P.get('from') || '', to: P.get('to') || '' };
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">📋 سجل البلدة الإداري</span>${head('الترقيات والتعيينات', 'كل تغيير في المناصب داخل القطاعات، بتاريخه ومصدره. ما ينعرض أي تغيير إلا بعد ما يتأكد بمصدر')}
+    <div class="fgrid fbox" id="prF"><label>الشخص<select data-f="person"><option value="">الكل</option></select></label><label>القطاع<select data-f="sector"><option value="">الكل</option></select></label><label>النوع<select data-f="type"><option value="">الكل</option></select></label><label>الرتبة<input data-f="rank" placeholder="مثلاً: نائب مدير"></label><label>من تاريخ<input type="date" data-f="from"></label><label>إلى تاريخ<input type="date" data-f="to"></label></div>
+    <div id="prL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div></section></div>`;
+  let first = true;
+  async function load() {
+    history.replaceState(null, '', '/promotions' + (Object.values(st).some(Boolean) ? '?' + Object.entries(st).filter(([, v]) => v).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&') : ''));
+    let d; try { d = await get('promos?' + Object.entries(st).filter(([, v]) => v).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&')); } catch (e) { $('prL').innerHTML = `<div class="empty">ما قدرنا نجيب السجل، جرّب مرة ثانية</div>`; return; }
+    if (first) {
+      first = false;
+      const f = $('prF');
+      f.querySelector('[data-f=person]').insertAdjacentHTML('beforeend', d.people.map(p => `<option value="${esc(p.key)}">${esc(p.name)}</option>`).join(''));
+      f.querySelector('[data-f=sector]').insertAdjacentHTML('beforeend', d.sectors.map(s => `<option>${esc(s)}</option>`).join(''));
+      f.querySelector('[data-f=type]').insertAdjacentHTML('beforeend', Object.entries(d.types).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
+      f.querySelectorAll('[data-f]').forEach(el => { el.value = st[el.dataset.f]; el.onchange = () => { st[el.dataset.f] = el.value.trim(); load(); }; });
+    }
+    $('prL').innerHTML = d.items.length ? `<p class="hint">${nf.format(d.total)} تغيير موثّق</p><ol class="dtl prl">${d.items.map(c => `<li><time>${c.date ? date(c.date) : 'بدون تاريخ'}</time><b><a href="${esc(c.url)}" data-go>${esc(c.name)}</a> · ${esc(c.typeName)}</b><span>${c.fromRank ? `من «${esc(c.fromRank)}»` : ''}${c.toRank ? ` إلى «${esc(c.toRank)}»` : ''}${c.fromSector ? ` · من قطاع ${esc(c.fromSector)}` : ''}${c.sector ? ` · ${esc(c.sector)}` : ''}</span>${c.note ? `<p>${esc(c.note)}</p>` : ''}${srcHtml(c.sources)}</li>`).join('')}</ol>`
+      : `<div class="empty">${Object.values(st).some(Boolean) ? 'ما في تغييرات موثّقة بهالفلاتر' : 'للحين ما في تغييرات موثّقة. أي تغيير في رتب القطاعات يوصل للإدارة، وينعرض هني بعد ما يتأكد بمصدر'}</div>`;
+  }
+  load();
+}
+
+// ---------- شبكة العلاقات ----------
+async function pageRelations() {
+  const P = new URLSearchParams(location.search);
+  const d = await get('relations');
+  const st = { types: new Set(Object.keys(d.types)), status: 'all', co: false, focus: P.get('focus') || '', q: '' };
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🕸️ علاقات الشخصيات</span>${head('شبكة العلاقات', 'التحالفات والخلافات والعلاقات الإدارية بين شخصيات البلدة (داخل اللعبة بس)، وكل علاقة مع المقاطع اللي تثبتها')}
+    <div class="ftypes" id="rlT">${Object.entries(d.types).map(([k, v]) => `<button class="on rt-b rt-${k}" data-t="${k}">${esc(v)}</button>`).join('')}</div>
+    <div class="rl-ctl"><select id="rlS"><option value="all">كل الفترات</option><option value="current">العلاقات الحالية</option><option value="past">العلاقات السابقة</option></select>
+      <input id="rlQ" type="search" placeholder="دوّر على شخصية…"><label class="rl-co"><input type="checkbox" id="rlCo"> اعرض الظهور المشترك</label></div>
+    <p class="hint">الخطوط الملوّنة علاقات مسجّلة بمصادر (المتقطعة غير مؤكدة). الخطوط الرمادية «ظهور مشترك»: يعني الاسمين انكتبوا مع بعض في عناوين مقاطع، <b>وهذا مو دليل على علاقة</b>.</p>
+    <div class="rl-g"><svg id="rlSvg" viewBox="0 0 800 600" role="img" aria-label="شبكة العلاقات"></svg></div>
+    <div id="rlInfo"></div><div id="rlList"></div></section></div>`;
+  const svg = $('rlSvg');
+  if (!d.nodes.length) { svg.parentElement.outerHTML = '<div class="empty">للحين ما في علاقات مسجّلة. العلاقات تنضاف من الإدارة مع المقاطع اللي تثبتها.</div>'; return; }
+  // توزيع النقاط بقوى بسيطة (تجاذب على الخطوط وتنافر بين النقاط)
+  const N = d.nodes.map((n, i) => ({ ...n, x: 400 + 260 * Math.cos(i / d.nodes.length * 6.283), y: 300 + 200 * Math.sin(i / d.nodes.length * 6.283), vx: 0, vy: 0 }));
+  const ix = Object.fromEntries(N.map((n, i) => [n.key, i]));
+  const E = [...d.rels.map(r => ({ ...r, kind: 'rel' })), ...d.co.map(c => ({ ...c, kind: 'co' }))].filter(e => e.a in ix && e.b in ix);
+  for (let it = 0; it < 300; it++) {
+    for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) { const a = N[i], b = N[j]; let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + .01, f = 1800 / d2; a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f; }
+    for (const e of E) { const a = N[ix[e.a]], b = N[ix[e.b]], dx = b.x - a.x, dy = b.y - a.y, dd = Math.sqrt(dx * dx + dy * dy) || 1, f = (dd - 140) * (e.kind === 'rel' ? .02 : .006); a.vx += dx / dd * f * 10; a.vy += dy / dd * f * 10; b.vx -= dx / dd * f * 10; b.vy -= dy / dd * f * 10; }
+    for (const n of N) { n.vx += (400 - n.x) * .002; n.vy += (300 - n.y) * .002; n.x += Math.max(-8, Math.min(8, n.vx)); n.y += Math.max(-8, Math.min(8, n.vy)); n.vx *= .6; n.vy *= .6; n.x = Math.max(60, Math.min(740, n.x)); n.y = Math.max(30, Math.min(570, n.y)); }
+  }
+  // نوزّع الشبكة على كامل المساحة
+  { const xs = N.map(n => n.x), ys = N.map(n => n.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (const n of N) { n.x = x1 - x0 < 1 ? 400 : 90 + (n.x - x0) / (x1 - x0) * 620; n.y = y1 - y0 < 1 ? 300 : 60 + (n.y - y0) / (y1 - y0) * 470; } }
+  function draw() {
+    const vis = e => e.kind === 'co' ? st.co : st.types.has(e.type) && (st.status === 'all' || e.status === st.status);
+    const ee = E.filter(vis), on = new Set(ee.flatMap(e => [e.a, e.b]));
+    const nq = normAr(st.q), match = n => nq && normAr(n.name).includes(nq);
+    const nb = st.focus ? new Set([st.focus, ...ee.filter(e => e.a === st.focus || e.b === st.focus).flatMap(e => [e.a, e.b])]) : null;
+    svg.innerHTML = ee.map(e => { const a = N[ix[e.a]], b = N[ix[e.b]], dim = nb && !(nb.has(e.a) && nb.has(e.b));
+      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${e.kind === 'co' ? 'eco' : 'er er-' + e.type}${e.kind === 'rel' && !e.ok ? ' eun' : ''}${e.status === 'past' ? ' epast' : ''}" style="opacity:${dim ? .12 : 1}" ${e.kind === 'co' ? `stroke-width="${Math.min(6, 1 + e.n / 4)}"` : ''}/>`; }).join('')
+      + N.filter(n => on.has(n.key) || match(n)).map(n => { const dim = nb && !nb.has(n.key);
+        return `<g class="nd${match(n) || n.key === st.focus ? ' hi' : ''}" data-k="${esc(n.key)}" style="opacity:${dim ? .25 : 1}"><circle cx="${n.x}" cy="${n.y}" r="26" class="hit"/><circle cx="${n.x}" cy="${n.y}" r="${n.kind === 'person' ? 9 : 11}" class="nk-${n.kind}"/><text x="${n.x}" y="${n.y + 26}" text-anchor="middle">${esc(n.name)}</text></g>`; }).join('');
+    // القائمة تحت
+    const list = ee.filter(e => e.kind === 'rel' && (!st.focus || e.a === st.focus || e.b === st.focus));
+    $('rlList').innerHTML = list.length ? `<h3 class="sh3">العلاقات ${st.focus ? `<small>${esc(N[ix[st.focus]]?.name || '')}</small>` : ''}</h3><ul class="drel">${list.map(r => `<li><span class="rt rt-${r.type}">${esc(r.typeName)}</span><a href="${esc(r.aUrl)}" data-go>${esc(r.aName)}</a> ↔ <a href="${esc(r.bUrl)}" data-go>${esc(r.bName)}</a><small>${r.status === 'past' ? 'سابقة' : 'حالية'}${r.since ? ` · من ${date(r.since)}` : ''}${r.until ? ` لين ${date(r.until)}` : ''}</small>${okBadge(r.ok)}${r.note ? `<p>${esc(r.note)}</p>` : ''}${srcHtml(r.sources)}</li>`).join('')}</ul>`
+      : st.co ? '' : '<p class="hint">ما في علاقات مسجّلة بهالفلاتر</p>';
+    const co = st.co ? ee.filter(e => e.kind === 'co' && (!st.focus || e.a === st.focus || e.b === st.focus)).slice(0, 20) : [];
+    if (co.length) $('rlList').insertAdjacentHTML('beforeend', `<h3 class="sh3">ظهور مشترك في العناوين <small>مو دليل على علاقة</small></h3><ul class="drel">${co.map(c => `<li><a href="${esc(c.aUrl)}" data-go>${esc(c.aName)}</a> و<a href="${esc(c.bUrl)}" data-go>${esc(c.bName)}</a><small>انكتبوا مع بعض في ${nf.format(c.n)} عنوان مقطع</small></li>`).join('')}</ul>`);
+    $('rlInfo').innerHTML = st.focus ? `<p class="hint">مختار: <b>${esc(N[ix[st.focus]]?.name || '')}</b> · <a href="${esc(N[ix[st.focus]]?.url || '#')}" data-go>صفحته</a> · <button class="lnk" id="rlX">إلغاء الاختيار</button></p>` : '';
+    const x = $('rlX'); if (x) x.onclick = () => { st.focus = ''; draw(); };
+  }
+  svg.onclick = e => { const g = e.target.closest('.nd'); if (!g) return; st.focus = st.focus === g.dataset.k ? '' : g.dataset.k; draw(); };
+  $('rlT').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; st.types.has(b.dataset.t) ? st.types.delete(b.dataset.t) : st.types.add(b.dataset.t); b.classList.toggle('on'); draw(); };
+  $('rlS').onchange = e => { st.status = e.target.value; draw(); };
+  $('rlCo').onchange = e => { st.co = e.target.checked; draw(); };
+  $('rlQ').oninput = e => { st.q = e.target.value.trim(); const m = N.find(n => st.q && normAr(n.name).includes(normAr(st.q))); if (m) st.focus = m.key; draw(); };
+  if (st.focus && !(st.focus in ix)) st.focus = '';
+  draw();
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)

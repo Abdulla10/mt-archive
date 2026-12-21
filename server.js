@@ -744,6 +744,21 @@ const sec = require('./sectors.js')({ db, save });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
 const soc = require('./social.js')({ db, save });
+// الأشخاص (أعضاء القطاعات) بأسمائهم الثانية
+const PALIAS = { majah92: ['أبو عكفة'] };
+function peopleList() {
+  const out = [];
+  for (const s of sec.list().sectors) for (const m of s.members) {
+    const main = m.name.replace(/\(.*?\)/g, '').trim(), alt = (m.name.match(/\((.*?)\)/) || [])[1] || '';
+    const keys = [main, alt, ...(PALIAS[m.slug] || [])].map(k => k.trim()).filter(k => k.split(/\s+/).length >= 2);
+    out.push({ slug: m.slug, name: m.name, rank: m.rank, sector: s.name, keys });
+  }
+  return out;
+}
+const ar = require('./archive.js')({ db, save, log, people: peopleList, ents: () => portal.ents(), rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e) });
+// تغييرات الرتب: نقارن قائمة القطاعات بآخر نسخة شفناها (أول مرة بس نحفظ النسخة بدون ما نسجل شي)
+function syncPromos() { const cur = ar.snapshot(); if (db.state.secSnap) ar.detect(db.state.secSnap, cur); db.state.secSnap = cur; save(); }
+syncPromos();
 const srch = require('./search.js')({ db, portal, sectors: () => sec.list(), moments: () => hl.moments(), PUB, ALIAS: { majah92: ['أبو عكفة'] } });
 srch.setPub(v => v && publicVideo(v));
 portal.setMoments(() => { try { return hl.moments(); } catch { return []; } });
@@ -924,6 +939,10 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/mvid/') && (req.method === 'GET' || req.method === 'HEAD')) return hl.serveMoment(req, res, p.slice(6), SEC);
     if (p === '/api/moments' && req.method === 'GET') return send(res, 200, { items: hl.moments() }, undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/moment\/mg-[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const m = hl.moment(p.slice(12)); return m ? send(res, 200, m, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'اللحظة مو موجودة' }); }
+    // ---- الأرشيف الموثّق ----
+    if (p === '/api/dossier' && req.method === 'GET') { const d = ar.dossier(String(Q.key || '')); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'مو موجود' }); }
+    if (p === '/api/promos' && req.method === 'GET') return send(res, 200, ar.promos(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
+    if (p === '/api/relations' && req.method === 'GET') return send(res, 200, ar.graph(), undefined, { 'Cache-Control': 'public, max-age=120' });
     // ---- البحث المتطوّر ----
     if (p === '/api/find' && req.method === 'GET') {
       const o = {}; for (const k of ['q', 'type', 'char', 'sector', 'channel', 'from', 'to', 'minViews', 'dur', 'sort', 'offset', 'limit']) if (Q[k]) o[k] = String(Q[k]).slice(0, 80);
@@ -1138,7 +1157,8 @@ const server = http.createServer(async (req, res) => {
       { const r = portal.admin(route, body, res, send); if (r !== false) return; }
       { const r = det.admin(route, body, res, send); if (r !== false) return; }
       { const r = bf.admin(route, body, res, send); if (r !== false) return; }
-      { const r = sec.admin(route, body, send, res); if (r !== false) return; }
+      { const r = sec.admin(route, body, send, res); if (r !== false) { if (/^sector-(save|delete)$/.test(route)) syncPromos(); return; } }
+      { const r = ar.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -1190,7 +1210,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
   } catch (e) {

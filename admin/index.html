@@ -230,6 +230,41 @@
       <ul class="chlist" id="kickVods"></ul>
     </section>
 
+    <section class="panel" style="margin-bottom:18px" id="arPanel">
+      <h2>📁 الأرشيف الموثّق</h2>
+      <p class="sub">ملف كل شخصية، والترقيات والتعيينات، والعلاقات. <b>أي معلومة «مؤكدة» لازم يكون لها مصدر</b> (رابط مقطع أو بث أو خبر). اكتب كل مصدر في سطر: <span dir="ltr">العنوان | الرابط</span></p>
+      <div class="artabs"><button type="button" class="on" data-at="dos">ملف شخصية</button><button type="button" data-at="pro">الترقيات <b id="arPend"></b></button><button type="button" data-at="rel">العلاقات</button><button type="button" data-at="log">سجل التعديلات</button></div>
+      <div data-ap="dos">
+        <label class="field"><select id="arWho"><option value="">اختار الشخصية…</option></select></label>
+        <div id="arFacts"></div>
+        <form id="arFF" class="stack" hidden>
+          <input type="hidden" id="arFId">
+          <div class="arrow"><select id="arFType"></select><input type="date" id="arFDate"><select id="arFSt"><option value="unconfirmed">⚠️ غير مؤكد</option><option value="confirmed">✓ مؤكد (له مصدر)</option></select></div>
+          <textarea id="arFText" rows="3" maxlength="600" placeholder="المعلومة (من أحداث اللعبة بس، مو حياة اللاعب الشخصية)"></textarea>
+          <textarea id="arFSrc" rows="2" dir="auto" placeholder="المصادر: سطر لكل مصدر — العنوان | https://…"></textarea>
+          <div style="display:flex;gap:8px"><button class="btn primary sm">حفظ المعلومة</button><button type="button" class="btn outline sm" id="arFNew">معلومة جديدة</button></div>
+        </form>
+      </div>
+      <div data-ap="pro" hidden>
+        <p class="sub">التغييرات اللي انلقطت من قائمة القطاعات تنتظرك هني. حط المصدر واضغط «اعتمد»، أو «ارفض» إذا كانت غلط.</p>
+        <div id="arPro"></div>
+        <details style="margin-top:12px"><summary class="sub" style="cursor:pointer;font-weight:700">➕ أضف تغيير بيدك</summary><div id="arProNew"></div></details>
+      </div>
+      <div data-ap="rel" hidden>
+        <form id="arRF" class="stack">
+          <input type="hidden" id="arRId">
+          <div class="arrow"><select id="arRA"></select><select id="arRType"></select><select id="arRB"></select></div>
+          <div class="arrow"><select id="arRSt"><option value="current">علاقة حالية</option><option value="past">علاقة سابقة</option></select><label class="sub">من <input type="date" id="arRSince"></label><label class="sub">لين <input type="date" id="arRUntil"></label></div>
+          <textarea id="arRNote" rows="2" maxlength="300" placeholder="ملاحظة (اختياري)"></textarea>
+          <textarea id="arRSrc" rows="2" dir="auto" placeholder="المقاطع اللي تثبت العلاقة — العنوان | https://…"></textarea>
+          <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="arROk"> علاقة مؤكدة (لازم مصدر)</label>
+          <button class="btn primary sm">حفظ العلاقة</button>
+        </form>
+        <div id="arRels"></div>
+      </div>
+      <div data-ap="log" hidden><ul class="chlist" id="arLog"></ul></div>
+    </section>
+
     <section class="panel" style="margin-bottom:18px">
       <div class="ph"><h2>📡 قناة البلدة على كيك (٢٤ ساعة)</h2><span id="kcBadgeX" class="sub"></span></div>
       <p class="sub">السيرفر يبث بروحه على حساب كيك تسويه للقناة: لقطات الريلز وفيديوهات الأخبار واللحظات من كل الزوايا ورا بعض، مع شريط أخبار البلدة، ومين يبث الحين، ولغز اليوم، ورابط الموقع.</p>

@@ -249,7 +249,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); arInit(); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -605,4 +605,77 @@ $('mlGo').onclick = async () => {
   const angles = [...document.querySelectorAll('[data-ml]:checked')].map(x => ({ id: x.dataset.ml, off: +document.querySelector(`[data-mlo="${x.dataset.ml}"]`).value || 0 }));
   try { await api('hl-moment-create', { title: $('mlTitle').value, angles, synced: $('mlSync').checked }); toast('انشرت اللحظة ✔'); $('mlTitle').value = ''; document.querySelectorAll('[data-ml]').forEach(x => x.checked = false); hlSig = ''; loadHl(); } catch (err) { toast(err.message); }
 };
+
+// ---- الأرشيف الموثّق ----
+let AR = null;
+const srcText = a => (a || []).map(x => `${x.label} | ${x.url}`).join('\n');
+const opts = (o, sel = '') => Object.entries(o).map(([k, v]) => `<option value="${esc(k)}"${k === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
+async function arInit() {
+  try { AR = await api('ar-universe'); } catch { return; }
+  const who = AR.items.map(u => `<option value="${esc(u.key)}">${esc(u.name)}${u.sector ? ' · ' + esc(u.sector) : u.kind === 'fac' ? ' · عصابة' : ' · الموسوعة'}</option>`).join('');
+  $('arWho').insertAdjacentHTML('beforeend', who);
+  $('arRA').innerHTML = '<option value="">الشخصية الأولى</option>' + who; $('arRB').innerHTML = '<option value="">الشخصية الثانية</option>' + who;
+  $('arFType').innerHTML = opts(AR.facts); $('arRType').innerHTML = opts(AR.relTypes);
+  $('arProNew').innerHTML = promoForm({ id: '', person: '', type: 'promotion', sources: [] }, true);
+  arPro(); arRels();
+}
+document.querySelector('.artabs').onclick = e => {
+  const b = e.target.closest('[data-at]'); if (!b) return;
+  document.querySelectorAll('.artabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-ap]').forEach(x => x.hidden = x.dataset.ap !== b.dataset.at);
+  if (b.dataset.at === 'log') arLog();
+};
+// ملف الشخصية
+async function arFacts() {
+  const key = $('arWho').value; $('arFF').hidden = !key; if (!key) { $('arFacts').innerHTML = ''; return; }
+  const d = await api('ar-dossier', { key });
+  $('arFacts').innerHTML = (d.current ? `<p class="sub">المنصب الحالي من قائمة القطاع: <b>${esc(d.current.rank)}</b> · ${esc(d.current.sector)}</p>` : '') + (d.facts.length ? `<ul class="chlist">${d.facts.map(f => `<li><span>${f.status === 'confirmed' ? '✓' : '⚠️'} <b>${esc(AR.facts[f.type] || '')}</b> ${f.date ? '· ' + esc(f.date) : ''}<span class="smp">${esc(f.text)} — ${f.sources.length} مصدر</span></span><span style="display:flex;gap:4px"><button class="mini" data-fe="${esc(f.id)}">تعديل</button><button class="mini" data-fd="${esc(f.id)}">حذف</button></span></li>`).join('')}</ul>` : '<p class="sub">ما في معلومات للحين</p>');
+  $('arFacts').dataset.f = JSON.stringify(d.facts);
+}
+$('arWho').onchange = arFacts;
+$('arFNew').onclick = () => { $('arFF').reset(); $('arFId').value = ''; };
+$('arFF').onsubmit = async e => { e.preventDefault(); try { await api('ar-fact-save', { key: $('arWho').value, id: $('arFId').value, type: $('arFType').value, date: $('arFDate').value, status: $('arFSt').value, text: $('arFText').value, sources: $('arFSrc').value }); toast('انحفظت ✔'); $('arFF').reset(); $('arFId').value = ''; arFacts(); } catch (err) { toast(err.message); } };
+// الترقيات
+function promoForm(p, isNew) {
+  const ppl = AR.items.filter(u => u.kind === 'person');
+  return `<form class="stack arpf" data-pid="${esc(p.id)}">
+    ${isNew ? `<select name="person"><option value="">الشخص…</option>${ppl.map(u => `<option value="${esc(u.key)}">${esc(u.name)}</option>`).join('')}</select>` : `<b>${esc(p.name)}</b> <span class="smp">${p.auto ? 'انلقط تلقائياً من قائمة القطاع' : ''}</span><input type="hidden" name="person" value="${esc(p.person)}">`}
+    <div class="arrow"><select name="type">${opts(AR.promoTypes, p.type)}</select><input name="fromRank" placeholder="الرتبة القديمة" value="${esc(p.fromRank || '')}"><input name="toRank" placeholder="الرتبة الجديدة" value="${esc(p.toRank || '')}"></div>
+    <div class="arrow"><input name="sector" placeholder="القطاع" value="${esc(p.sector || '')}"><input name="fromSector" placeholder="القطاع القديم (للنقل)" value="${esc(p.fromSector || '')}"><input type="date" name="date" value="${esc(p.date || '')}"></div>
+    <textarea name="sources" rows="2" dir="auto" placeholder="المصدر — العنوان | https://…">${esc(srcText(p.sources))}</textarea>
+    <input name="note" placeholder="ملاحظة (اختياري)" value="${esc(p.note || '')}">
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" data-act="approved">✓ اعتمد</button>${isNew ? '' : '<button class="btn outline sm" data-act="rejected">ارفض</button><button class="btn outline sm" data-act="delete">احذف</button>'}</div></form>`;
+}
+async function arPro() {
+  const r = await api('ar-promos');
+  $('arPend').textContent = r.pending.length ? `(${r.pending.length})` : '';
+  $('arPro').innerHTML = (r.pending.length ? r.pending.map(p => `<div class="hlc">${promoForm(p)}</div>`).join('') : '<p class="sub">ما في تغييرات تنتظرك</p>')
+    + (r.recent.length ? `<p class="sub" style="margin-top:12px">آخر اللي راجعته:</p><ul class="chlist">${r.recent.slice(0, 15).map(p => `<li><span>${p.status === 'approved' ? '✓' : '✗'} ${esc(p.name)} · ${esc(p.typeName)} ${p.toRank ? '← ' + esc(p.toRank) : ''}</span><button class="mini" data-pdel="${esc(p.id)}">حذف</button></li>`).join('')}</ul>` : '');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.arpf [data-act]');
+  if (b) {
+    e.preventDefault(); const f = b.closest('form'), fd = Object.fromEntries(new FormData(f));
+    try {
+      if (b.dataset.act === 'delete') await api('ar-promo-delete', { id: f.dataset.pid });
+      else await api('ar-promo-save', { ...fd, id: f.dataset.pid, status: b.dataset.act });
+      toast('تم ✔'); arPro(); if (!f.dataset.pid) f.reset();
+    } catch (err) { toast(err.message); }
+    return;
+  }
+  const pd = e.target.closest('[data-pdel]'); if (pd) { try { await api('ar-promo-delete', { id: pd.dataset.pdel }); arPro(); } catch (err) { toast(err.message); } return; }
+  const fe = e.target.closest('[data-fe]');
+  if (fe) { const f = JSON.parse($('arFacts').dataset.f).find(x => x.id === fe.dataset.fe); $('arFId').value = f.id; $('arFType').value = f.type; $('arFDate').value = f.date || ''; $('arFSt').value = f.status; $('arFText').value = f.text; $('arFSrc').value = srcText(f.sources); $('arFText').focus(); return; }
+  const fdl = e.target.closest('[data-fd]'); if (fdl) { if (!confirm('تحذف هالمعلومة؟')) return; try { await api('ar-fact-delete', { key: $('arWho').value, id: fdl.dataset.fd }); arFacts(); } catch (err) { toast(err.message); } return; }
+  const rd = e.target.closest('[data-rdel]'); if (rd) { if (!confirm('تحذف هالعلاقة؟')) return; try { await api('ar-rel-delete', { id: rd.dataset.rdel }); arRels(); } catch (err) { toast(err.message); } return; }
+  const re = e.target.closest('[data-redit]');
+  if (re) { const r = JSON.parse(re.dataset.redit); $('arRId').value = r.id; $('arRA').value = r.a; $('arRB').value = r.b; $('arRType').value = r.type; $('arRSt').value = r.status; $('arRSince').value = r.since; $('arRUntil').value = r.until; $('arRNote').value = r.note; $('arRSrc').value = srcText(r.sources); $('arROk').checked = r.ok; $('arRF').scrollIntoView({ behavior: 'smooth' }); }
+});
+// العلاقات
+async function arRels() {
+  const r = await api('ar-rels');
+  $('arRels').innerHTML = r.items.length ? `<ul class="chlist">${r.items.map(x => `<li><span>${x.ok ? '✓' : '⚠️'} ${esc(x.aName)} ↔ ${esc(x.bName)} · <b>${esc(x.typeName)}</b> <span class="smp">${x.status === 'past' ? 'سابقة' : 'حالية'} · ${x.sources.length} مصدر</span></span><span style="display:flex;gap:4px"><button class="mini" data-redit="${esc(JSON.stringify(x))}">تعديل</button><button class="mini" data-rdel="${esc(x.id)}">حذف</button></span></li>`).join('')}</ul>` : '<p class="sub">ما في علاقات للحين</p>';
+}
+$('arRF').onsubmit = async e => { e.preventDefault(); try { await api('ar-rel-save', { id: $('arRId').value, a: $('arRA').value, b: $('arRB').value, type: $('arRType').value, status: $('arRSt').value, since: $('arRSince').value, until: $('arRUntil').value, note: $('arRNote').value, sources: $('arRSrc').value, ok: $('arROk').checked }); toast('انحفظت ✔'); $('arRF').reset(); $('arRId').value = ''; arRels(); } catch (err) { toast(err.message); } };
+async function arLog() { const r = await api('ar-audit'); $('arLog').innerHTML = r.items.map(x => `<li><span>${esc(x.action)}<span class="smp">${esc(x.detail)} · ${new Date(x.at).toLocaleString('ar-AE')}</span></span></li>`).join('') || '<li class="sub">ما في تعديلات للحين</li>'; }
 }
