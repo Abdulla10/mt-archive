@@ -785,6 +785,7 @@ async function whoInit() {
   $('whoAmI').textContent = ME.name === ME.roleName ? ME.name : `${ME.name} · ${ME.roleName}`;
   document.querySelectorAll('[data-lv]').forEach(el => { if (+el.dataset.lv > lv) el.hidden = true; });
   admTabsBuild();
+  if (lv >= 2) wdLoad();
   if (lv >= 3) { opsJobs(); setInterval(() => { if (!document.hidden) opsJobs(); }, 30000); }
 }
 $('opsTabs').onclick = e => {
@@ -979,9 +980,10 @@ const ATABS = [
   ['streams', '🎬', 'البثوث والمقاطع', /ستريمرز ميستري على كيك|أرشيف بثوث كيك|فصول البثوث|الريلز|لقطات تلقائية|لقطات الجمهور|المقاطع المكررة|قناة البلدة|جمع المقاطع|أضف مقطع|قنوات الستريمرز|^المقاطع$/],
   ['wiki', '👤', 'الموسوعة', /مباشر القطاعات|نبذة الموسوعة|العصابات|الشخصيات|المتحف/],
   ['games', '🎮', 'الألعاب', /أسئلة التحدّي|القضايا|الملفات السوداء|المحققين|فصائل الجمهور|الدعوات/],
+  ['world', '🌆', 'Mystery World', /Mystery World/],
   ['set', '⚙️', 'الإعدادات', /تشغيل الموقع|سجل الحماية|زر الدعم|إعدادات البحث/],
 ];
-const panelTab = sec => { const t = (sec.querySelector('h2')?.textContent || '').trim(), id = sec.querySelector('h2')?.id || ''; return (ATABS.find(([, , , re]) => re.test(t) || re.test(id)) || ATABS[5])[0]; };
+const panelTab = sec => { const t = (sec.querySelector('h2')?.textContent || '').trim(), id = sec.querySelector('h2')?.id || ''; return (ATABS.find(([, , , re]) => re.test(t) || re.test(id)) || ATABS.at(-1))[0]; };
 function admTabsBuild() {
   const panels = [...document.querySelectorAll('#app main section.panel')];
   panels.forEach(p => { p.dataset.tab = panelTab(p); });
@@ -1016,7 +1018,7 @@ function admTab(k, first) {
   // البطاقات (أرقام الموقع) بس في «نظرة عامة»
   $('cards').classList.toggle('tabx', k !== 'home');
   // الصفوف اللي فيها قسمين: تنخفي إذا ما فيها شي ظاهر
-  document.querySelectorAll('#app main .two').forEach(w => w.classList.toggle('tabx', ![...w.querySelectorAll('section.panel')].some(p => !p.hidden && !p.classList.contains('tabx'))));
+  document.querySelectorAll('#app main > .two').forEach(w => w.classList.toggle('tabx', ![...w.querySelectorAll('section.panel')].some(p => !p.hidden && !p.classList.contains('tabx'))));
   const vis = [...document.querySelectorAll('#app main section.panel')].filter(p => !p.hidden && !p.classList.contains('tabx'));
   if (vis.length === 1) vis.forEach(p => p.classList.add('open'));
   $('admTabs').querySelector(`[data-at="${k}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -1186,4 +1188,92 @@ if ($('ingPanel')) {
 // التبويبات تلزق تحت الهيدر مهما كان طوله
 const topH = () => document.documentElement.style.setProperty('--topH', (document.querySelector('#app .top')?.offsetHeight || 64) + 'px');
 addEventListener('resize', topH); setTimeout(topH, 300); setTimeout(topH, 1500);
+
+// ================= Mystery World =================
+let WDT = 'pl';
+const wdE = s => esc(String(s ?? ''));
+const wdSrcTxt = L => (L || []).map(x => `${x.label} | ${x.url}`).join('\n');
+async function wdLoad() {
+  const box = $('wdBox'); if (!box) return;
+  box.innerHTML = '<p class="sub">يحمّل…</p>';
+  try {
+    if (WDT === 'pl') {
+      const d = await api('wd-places', {});
+      const kinds = Object.entries(d.kinds).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+      box.innerHTML = `<p class="sub">الأماكن على المدينة الرمزية (شبكة ١٠×١٠: أعمدة A–J وصفوف 1–10). ليلى تضيفها من نقطة الاستقبال، وإنت تقدر تعدّلها أو تأكدها هني. المكان «المؤكد» لازم له مصدر.</p>
+        <form id="wdPF" class="stack" style="margin-top:10px"><input type="hidden" name="id">
+          <div class="two"><input name="name" placeholder="اسم المكان" required><select name="kind">${kinds}</select></div>
+          <div class="two"><input name="sector" placeholder="القطاع (اختياري)"><input name="lot" placeholder="الخانة، مثل D4" dir="ltr"></div>
+          <textarea name="desc" rows="2" placeholder="وصف قصير (اختياري)"></textarea>
+          <textarea name="sources" rows="2" placeholder="المصادر: سطر لكل مصدر «العنوان | الرابط»" dir="auto"></textarea>
+          <div class="two"><label class="sub">موجود من <input type="date" name="since"></label><label class="sub">لين <input type="date" name="until"></label></div>
+          <div class="two"><select name="status"><option value="unconfirmed">غير مؤكد</option><option value="confirmed">مؤكد (له مصدر)</option><option value="hidden">مخفي</option></select><button class="btn primary" type="submit">احفظ المكان</button></div>
+          <p class="msg" id="wdPM"></p></form>
+        <h3 class="lbl" style="margin-top:14px">الأماكن (${d.items.length})</h3>
+        <ul class="chlist">${d.items.map(p => `<li><span><b>${wdE(p.name)}</b><span class="smp">${wdE(p.kindName)}${p.sector ? ' · ' + wdE(p.sector) : ''} · خانة ${wdE(p.lot)} · ${p.status === 'confirmed' ? '✅ مؤكد' : p.status === 'hidden' ? '🙈 مخفي' : '⚪ غير مؤكد'} · أضافه: ${wdE(p.by)}</span></span><span style="display:flex;gap:4px"><button class="mini" data-wpe='${wdE(JSON.stringify(p))}'>عدّل</button><a class="mini" href="/world?p=${wdE(p.id)}" target="_blank">شوفه</a><button class="mini" data-wpd="${wdE(p.id)}">احذف</button></span></li>`).join('') || '<li><span class="sub">للحين ما في أماكن</span></li>'}</ul>
+        <h3 class="lbl" style="margin-top:14px">مكان كل حدث</h3>
+        <ul class="chlist">${d.events.map(e => `<li><span><b>${wdE(e.title)}</b><span class="smp">${wdE(e.date || '')}</span></span><select data-wev="${wdE(e.id)}"><option value="">مكانه غير موثّق</option>${d.items.map(p => `<option value="${wdE(p.id)}" ${d.evPlace[e.id] === p.id ? 'selected' : ''}>${wdE(p.name)}</option>`).join('')}</select></li>`).join('') || '<li><span class="sub">ما في أحداث</span></li>'}</ul>`;
+      const F = $('wdPF');
+      F.onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(F)); try { await api('wd-place-save', b); toast('انحفظ ✔'); wdLoad(); } catch (err) { msg($('wdPM'), err.message, false); } };
+    }
+    if (WDT === 'ln') {
+      const d = await api('wd-links', {});
+      const evs = d.events.map(e => `<option value="${wdE(e.id)}">${wdE(e.title)} (${wdE(e.date || '')})</option>`).join('');
+      const T = d.events.reduce((m, e) => (m[e.id] = e.title, m), {});
+      box.innerHTML = `<p class="sub">رابط موثّق بين حدثين (مثلاً: «أدّى إلى»). لازم يكون له دليل. الموقع يقترح لحاله روابط بنفس الأشخاص، بس يكتب عليها إنها مو دليل سببية.</p>
+        <form id="wdLF" class="stack" style="margin-top:10px"><div class="two"><select name="a">${evs}</select><select name="type">${Object.entries(d.types).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
+          <select name="b">${evs}</select>
+          <div class="two"><label class="sub">الثقة٪ <input type="number" name="conf" min="0" max="100" value="60"></label><input name="note" placeholder="ملاحظة (اختياري)"></div>
+          <textarea name="sources" rows="2" placeholder="الدليل: سطر لكل مصدر «العنوان | الرابط»" required></textarea>
+          <button class="btn primary" type="submit">احفظ الرابط</button><p class="msg" id="wdLM"></p></form>
+        <ul class="chlist" style="margin-top:12px">${d.items.map(l => `<li><span><b>${wdE(T[l.a] || l.a)} ← ${wdE(d.types[l.type])} → ${wdE(T[l.b] || l.b)}</b><span class="smp">ثقة ${l.conf}٪ · ${(l.sources || []).length} مصدر${l.note ? ' · ' + wdE(l.note) : ''}</span></span><button class="mini" data-wld="${wdE(l.id)}">احذف</button></li>`).join('') || '<li><span class="sub">ما في روابط موثّقة للحين</span></li>'}</ul>`;
+      $('wdLF').onsubmit = async e => { e.preventDefault(); try { await api('wd-link-save', Object.fromEntries(new FormData(e.target))); toast('انحفظ ✔'); wdLoad(); } catch (err) { msg($('wdLM'), err.message, false); } };
+    }
+    if (WDT === 'hs') {
+      const d = await api('wd-hist', { q: $('wdHQ')?.value || '' });
+      const V = { confirmed: '✅ مؤكد', unconfirmed: '⚪ غير مؤكد', rejected: '❌ مرفوض' };
+      const val = v => v == null ? '—' : typeof v === 'object' ? Object.entries(v).map(([k, x]) => `${k}: ${x}`).join('، ') : String(v);
+      box.innerHTML = `<p class="sub">كل تغيير في القطاعات والأماكن والروابط ينحفظ هني ولا ينمسح: القيمة القديمة، الجديدة، تاريخ السريان، تاريخ التسجيل، المصدر، والتحقق. التصحيح ينضاف لسجل التصحيحات. بداية التوثيق: ${wdE((d.base?.at || '').slice(0, 10))}</p>
+        <input id="wdHQ" placeholder="ابحث باسم…" style="margin:8px 0" value="">
+        <ul class="chlist">${d.items.map(h => `<li style="display:block"><b>${wdE(h.name)}</b> <span class="smp">${wdE(h.ent)} · ${wdE(h.field)} · ${V[h.verified]}</span>
+          <div class="smp">قبل: ${wdE(val(h.prev))} ← بعد: ${wdE(val(h.next))}</div>
+          <div class="smp">يسري من: ${wdE(h.effective || 'غير معروف')}${h.exact ? '' : ' (تقريبي)'} · انسجّل: ${wdE(h.recorded.slice(0, 16).replace('T', ' '))} · بواسطة: ${wdE(h.by)} · ${(h.source || []).length} مصدر${h.corrections.length ? ' · ' + h.corrections.length + ' تصحيح' : ''}</div>
+          <details><summary class="smp" style="cursor:pointer">صحّح</summary><form class="stack" data-whc="${wdE(h.id)}" style="margin-top:6px"><div class="two"><input type="date" name="effective" value="${wdE(h.effective)}"><select name="verified">${Object.entries(V).map(([k, n]) => `<option value="${k}" ${h.verified === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div><textarea name="source" rows="2" placeholder="المصادر «العنوان | الرابط»">${wdE(wdSrcTxt(h.source))}</textarea><label class="sub"><input type="checkbox" name="exact" ${h.exact ? 'checked' : ''}> التاريخ دقيق</label><input name="note" placeholder="سبب التصحيح"><button class="btn outline sm" type="submit">احفظ التصحيح</button></form>
+          ${h.corrections.length ? `<ul class="smp">${h.corrections.map(c => `<li>${wdE(c.at.slice(0, 16).replace('T', ' '))} · ${wdE(c.by)}: ${wdE(Object.keys(c.changes).join('، '))}${c.note ? ' — ' + wdE(c.note) : ''}</li>`).join('')}</ul>` : ''}</details></li>`).join('') || '<li><span class="sub">السجل فاضي للحين. أول ما يتغيّر شي في القطاعات أو الأماكن بينحفظ هني.</span></li>'}</ul>`;
+      $('wdHQ').onchange = () => wdLoad();
+    }
+    if (WDT === 'rv') {
+      const d = await api('wd-impact', {});
+      box.innerHTML = `<p class="sub">${wdE(d.formula.text)}</p><p class="sub">${wdE(d.formula.note)}</p>
+        <ul class="chlist">${d.nodes.map(n => `<li style="display:block"><b>${n.score} · ${wdE(n.title)}</b> <span class="smp">${wdE(n.date || '')} · انتشار ${n.media} · أثر موثّق ${n.story}</span>
+          <div class="smp">${d.formula.parts.map(([k, nm]) => `${wdE(nm)}: ${n.parts[k] === null ? 'ما في بيانات' : n.parts[k]}`).join(' · ')}</div>
+          <div class="smp">خام: ${n.raw.clips} مقطع · ${n.raw.sources} مصدر · ${n.raw.views} مشاهدة · نمو ${n.raw.growth === null ? '—' : n.raw.growth + '٪'} · قبل ${n.raw.before} / بعد ${n.raw.after} · ${n.raw.changes.length} تغيير</div>
+          <form class="two" data-wrv="${wdE(n.id)}" style="margin-top:6px"><input name="note" placeholder="ملاحظة المراجعة (تطلع للزوار)" value="${wdE(n.review?.note || '')}"><button class="btn outline sm" type="submit">احفظ</button></form></li>`).join('') || '<li><span class="sub">ما في أحداث منشورة</span></li>'}</ul>
+        <p class="sub">الأحداث المخفية من المؤشر ما تطلع هني. عشان تخفي حدث من المؤشر اكتب «إخفاء» في الملاحظة.</p>`;
+    }
+    if (WDT === 'pf') {
+      const d = await api('wd-perf', {});
+      box.innerHTML = `<ul class="chlist"><li><span>الأماكن: <b>${d.places}</b> · سطور السجل التاريخي: <b>${d.hist}</b> · الروابط: <b>${d.links}</b> · مقاطع نقيس مشاهداتها: <b>${d.tracked}</b></span></li>
+        ${Object.entries(d.perf).map(([k, p]) => `<li><span>${wdE(k)}: <b>${p.n}</b> طلب · متوسط ${p.n ? Math.round(p.ms / p.n) : 0} ملي ثانية · أبطأ ${p.max} ملي ثانية</span></li>`).join('') || '<li><span class="sub">للحين ما في طلبات</span></li>'}</ul>
+        <p class="sub">النسخ الاحتياطية وصلاحيات المشرفين في تبويب ⚙️ الإعدادات ← «تشغيل الموقع». كل الأماكن والسجل محفوظين داخل النسخة الاحتياطية.</p>`;
+    }
+  } catch (err) { box.innerHTML = `<p class="msg bad">${wdE(err.message)}</p>`; }
+}
+if ($('wdPanel')) {
+  $('wdTabs').onclick = e => { const b = e.target.closest('[data-wt]'); if (!b) return; WDT = b.dataset.wt; $('wdTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); wdLoad(); };
+  $('wdBox').addEventListener('click', async e => {
+    const ed = e.target.closest('[data-wpe]'); if (ed) { const p = JSON.parse(ed.dataset.wpe), F = $('wdPF'); for (const k of ['id', 'name', 'kind', 'sector', 'lot', 'desc', 'since', 'until', 'status']) if (F[k]) F[k].value = p[k] || ''; F.sources.value = wdSrcTxt(p.sources); F.scrollIntoView({ behavior: 'smooth' }); return; }
+    const pd = e.target.closest('[data-wpd]'); if (pd) { if (!confirm('تحذف هالمكان؟ (ينحفظ في السجل التاريخي إنه انحذف)')) return; try { await api('wd-place-delete', { id: pd.dataset.wpd }); wdLoad(); } catch (err) { toast(err.message); } return; }
+    const ld = e.target.closest('[data-wld]'); if (ld) { if (!confirm('تحذف هالرابط؟')) return; try { await api('wd-link-delete', { id: ld.dataset.wld }); wdLoad(); } catch (err) { toast(err.message); } }
+  });
+  $('wdBox').addEventListener('change', async e => { const s = e.target.closest('[data-wev]'); if (!s) return; try { await api('wd-ev-place', { event: s.dataset.wev, place: s.value }); toast('انحفظ ✔'); } catch (err) { toast(err.message); } });
+  $('wdBox').addEventListener('submit', async e => {
+    const h = e.target.closest('[data-whc]'), rv = e.target.closest('[data-wrv]'); if (!h && !rv) return; e.preventDefault();
+    try {
+      if (h) { const b = Object.fromEntries(new FormData(h)); await api('wd-hist-correct', { id: h.dataset.whc, ...b, exact: !!b.exact }); }
+      else { const note = rv.note.value.trim(); await api('wd-review', { id: rv.dataset.wrv, note: note === 'إخفاء' ? '' : note, hidden: note === 'إخفاء' }); }
+      toast('انحفظ ✔'); wdLoad();
+    } catch (err) { toast(err.message); }
+  });
+}
 }

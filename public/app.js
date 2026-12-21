@@ -85,6 +85,7 @@ const SECTIONS = [
     ['/kick', '🟢', 'ستريمرز كيك', 'بثوث كل ستريمر ولقطاته'],
   ]],
   ['discover', 'الموسوعة', 'الشخصيات والقطاعات وتاريخ البلدة', '/wiki', [
+    ['/world', '🌆', 'Mystery World', 'المدينة وآلة الزمن وتأثير الأحداث'],
     ['/wiki', '👤', 'الشخصيات والعصابات', 'موسوعة ميستري تاون'],
     ['/sectors', '🛡️', 'القطاعات', 'رجال كل قطاع ومين يبث منهم'],
     ['/influence', '📈', 'مؤشر النفوذ', 'أكثر الشخصيات انتشاراً'],
@@ -1773,6 +1774,7 @@ const routes = [
   [/^\/badges$/, 'more', pageBadges, 'شاراتي — البلدة الغامضة'],
   [/^\/invite$/, 'more', pageInvite, 'ادعُ ربعك — البلدة الغامضة'],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
+  [/^\/world$/, 'wiki', pageWorld, 'Mystery World — عالم البلدة الغامضة'],
   [/^\/now$/, 'news', pageNow, 'يحدث الآن — البلدة الغامضة'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
@@ -3366,6 +3368,318 @@ async function pageNow() {
     ids = keep;
     $('nwUpd').textContent = `آخر تحديث: ${timeAr.format(new Date())}${fresh.length ? ` · ${nf.format(fresh.length)} ${fresh.length === 1 ? 'خبر جديد' : 'أخبار جديدة'}` : ''}`;
   }, 60e3);
+}
+// ================= Mystery World — عالم البلدة الغامضة (المدينة + آلة الزمن + مؤشر التأثير) =================
+const WD = { tabs: [['time', '🕰️', 'آلة الزمن'], ['impact', '📈', 'تأثير الأحداث'], ['places', '📍', 'الأماكن']] };
+const dayStr = t => new Date(t + 4 * 3600e3).toISOString().slice(0, 10);
+const addDays = (d, n) => dayStr(Date.parse(d + 'T12:00:00+04:00') + n * 864e5);
+const addMonths = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1 + n, 1)); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(dd, last)).padStart(2, '0')}`; };
+const dLong = d => new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
+const wsrc = L => (L || []).length ? `<span class="wd-src">${L.map(s => `<a href="${esc(s.url)}" ${s.url.startsWith('/') ? 'data-go' : 'target="_blank" rel="noopener nofollow"'}>${esc(s.label || 'المصدر')}</a>`).join('')}</span>` : '<span class="wd-src none">بدون مصدر</span>';
+async function pageWorld() {
+  const q = new URLSearchParams(location.search);
+  const [meta, pl] = await Promise.all([get('world/meta'), get('world/places')]);
+  const today = meta.coverage.last;
+  const st = {
+    d: /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? (q.get('d') > today ? today : q.get('d')) : today,
+    s: ['day', 'week', 'month'].includes(q.get('s')) ? q.get('s') : 'week',
+    tab: WD.tabs.some(t => t[0] === q.get('tab')) ? q.get('tab') : 'time',
+    cmp: /^\d{4}-\d{2}-\d{2}$/.test(q.get('cmp') || '') ? q.get('cmp') : '',
+    sel: q.get('e') ? { t: 'e', id: q.get('e') } : q.get('p') ? { t: 'p', id: q.get('p') } : null,
+    at: null, imp: null, places: pl.places, f: { who: '', sec: '' },
+  };
+  const cfg = LS.get('mt_world', {});
+  const webgl = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
+  const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+  let mode = !webgl ? '2d' : cfg.mode || (weak ? '2d' : '3d');
+  let quality = cfg.quality || (innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4) ? 'low' : 'mid');
+  document.body.classList.add('wd-on');
+  const fitTop = () => { const t = document.querySelector('.top'); const h = t && getComputedStyle(t).position !== 'fixed' ? t.getBoundingClientRect().bottom : 0; document.documentElement.style.setProperty('--wdTop', Math.max(0, h) + 'px'); };
+  fitTop(); addEventListener('resize', fitTop); setTimeout(fitTop, 400);
+  view.innerHTML = `<div class="wd" id="wd">
+    <div class="wd-map" id="wdMap"><div class="wd-load" id="wdLoad"><span class="spin"></span><b>نجهّز المدينة…</b></div></div>
+    <div class="wd-top">
+      <div class="wd-brand"><b>Mystery World</b><small>عالم البلدة الغامضة</small></div>
+      <form class="wd-search" id="wdSF" role="search"><input id="wdS" type="search" placeholder="ابحث عن مكان…" aria-label="ابحث عن مكان" autocomplete="off"><div class="wd-sr" id="wdSR" hidden></div></form>
+    </div>
+    <div class="wd-tools" role="toolbar" aria-label="أدوات الخريطة">
+      ${webgl ? `<button class="wd-b" id="wdMode" aria-label="بدّل بين ثلاثي الأبعاد والمسطح" title="ثلاثي الأبعاد أو مسطح">${mode === '3d' ? '2D' : '3D'}</button>` : ''}
+      <button class="wd-b" id="wdView" aria-label="منظور علوي" title="منظور علوي أو مائل" ${mode === '2d' ? 'hidden' : ''}>⬇︎</button>
+      <button class="wd-b" id="wdHome" aria-label="رجوع لكل المدينة" title="كل المدينة">⌂</button>
+      <button class="wd-b" id="wdLay" aria-label="الطبقات" title="الطبقات" aria-expanded="false">☰</button>
+      <button class="wd-b" id="wdFs" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>
+    </div>
+    <div class="wd-layers" id="wdLayers" hidden>
+      <b>الطبقات</b>
+      <label><input type="checkbox" data-ly="labels" checked> أسماء الأماكن</label>
+      <label><input type="checkbox" data-ly="grid" ${cfg.grid ? 'checked' : ''}> شبكة الخانات (A–J × 1–10)</label>
+      ${Object.entries(pl.kinds).map(([k, n]) => `<label><input type="checkbox" data-ly="${k}" checked> <i class="wd-k k-${k}"></i>${n}</label>`).join('')}
+      <div class="wd-q" ${mode === '2d' ? 'hidden' : ''}><b>جودة الرسومات</b><div class="seg">${[['low', 'خفيفة'], ['mid', 'متوسطة'], ['high', 'عالية']].map(([k, n]) => `<button data-q="${k}" aria-pressed="${quality === k}">${n}</button>`).join('')}</div></div>
+      <div class="wd-tod" ${mode === '2d' ? 'hidden' : ''}><b>الوقت في المدينة <span id="wdTodL"></span></b><input type="range" id="wdTod" min="0" max="1440" step="10" aria-label="الساعة في المدينة"><button class="btn ghost sm" id="wdCycle">▶ شغّل دورة الليل والنهار</button></div>
+    </div>
+    <aside class="wd-panel" id="wdPanel" aria-label="لوحة المعلومات">
+      <div class="wd-grip" id="wdGrip" aria-hidden="true"></div>
+      <div class="wd-tabs" role="tablist">${WD.tabs.map(([k, i, n]) => `<button role="tab" data-wt="${k}" aria-selected="${st.tab === k}">${i} ${n}</button>`).join('')}</div>
+      <div class="wd-body" id="wdBody"></div>
+    </aside>
+    <div class="wd-time" id="wdTime">
+      <div class="wd-tnav" dir="ltr">
+        <button class="wd-b sm" data-mv="-365" title="سنة لورا" aria-label="سنة لورا"><svg viewBox="0 0 24 24" width="18" height="18" style="transform:scaleX(1)"><path d="M10 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="wd-b sm" data-mv="-30" title="شهر لورا" aria-label="شهر لورا"><svg viewBox="0 0 24 24" width="18" height="18" style="transform:scaleX(1)"><path d="M12 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="wd-b sm" data-mv="-1" title="يوم لورا" aria-label="يوم لورا"><svg viewBox="0 0 24 24" width="18" height="18" style="transform:scaleX(1)"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <label class="wd-date"><span id="wdDL"></span><input type="date" id="wdD" min="${esc(meta.coverage.first || '2019-01-01')}" max="${today}" aria-label="اختار التاريخ"></label>
+        <button class="wd-b sm" data-mv="1" title="يوم قدام" aria-label="يوم قدام"><svg viewBox="0 0 24 24" width="18" height="18" style="transform:scaleX(-1)"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="wd-b sm" data-mv="30" title="شهر قدام" aria-label="شهر قدام"><svg viewBox="0 0 24 24" width="18" height="18" style="transform:scaleX(-1)"><path d="M12 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="wd-b sm" data-mv="365" title="سنة قدام" aria-label="سنة قدام"><svg viewBox="0 0 24 24" width="18" height="18" style="transform:scaleX(-1)"><path d="M10 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="wd-tx">
+        <div class="seg" id="wdScale" role="group" aria-label="مدة الفترة">${[['day', 'يوم'], ['week', 'أسبوع'], ['month', 'شهر']].map(([k, n]) => `<button data-sc="${k}" aria-pressed="${st.s === k}">${n}</button>`).join('')}</div>
+        <button class="btn ghost sm" id="wdNow" data-act="now">أحدث حالة</button>
+        <button class="btn ghost sm" id="wdCmpB" data-act="cmp">${st.cmp ? 'إلغاء المقارنة' : 'قارن بتاريخ ثاني'}</button>
+      </div>
+      <div class="wd-strip" id="wdStrip" aria-label="الأحداث على الخط الزمني"></div>
+    </div>
+  </div>`;
+  const $b = $('wdBody');
+  // ---- المدينة ----
+  let city = null, W3 = null;
+  async function mountCity() {
+    city?.destroy?.(); city = null;
+    $('wdLoad').hidden = false;
+    try { W3 ??= await import('/world.js?v=1'); } catch { $('wdLoad').innerHTML = '<b>ما قدرنا نحمّل المدينة</b><button class="btn sm" onclick="location.reload()">حاول مرة ثانية</button>'; return; }
+    // اللوحة تغطي جزء من الخريطة: نوسّط المدينة في الجزء الظاهر
+    const offset = () => { const P = $('wdPanel'), M = $('wdMap'); if (!P || !M) return { x: 0, y: 0 }; const pr = P.getBoundingClientRect(), mr = M.getBoundingClientRect();
+      if (innerWidth < 900 && !(innerHeight < 500)) return { x: 0, y: Math.max(0, Math.round(mr.bottom - pr.top)) };
+      return { x: Math.max(0, Math.round(mr.right - pr.left)), y: 0 }; };
+    const o = { quality, grid: !!cfg.grid, offset, onPick: id => select({ t: 'p', id }), onTime: t => paintTod(t) };
+    try { city = mode === '3d' ? W3.mount($('wdMap'), o) : W3.mount2d($('wdMap'), o); } catch (e) { if (mode === '3d') { mode = '2d'; return mountCity(); } $('wdLoad').innerHTML = '<b>صار خطأ في الرسم</b>'; return; }
+    $('wdLoad').hidden = true;
+    document.querySelectorAll('#wdLayers [data-ly]').forEach(c => city.setLayer(c.dataset.ly, c.checked));
+    paintPlaces(); paintTod(city.getTime());
+    if (st.sel?.t === 'p') city.focus(st.sel.id);
+  }
+  window.mtCleanup = () => { city?.destroy?.(); removeEventListener('resize', fitTop); document.body.classList.remove('wd-on', 'wd-full'); };
+  const hotIds = () => {
+    if (!st.at) return [];
+    const ids = new Set(st.at.events.map(e => e.place).filter(Boolean));
+    for (const n of st.at.news) { const p = st.places.find(x => x.id === n.place || x.name === n.place); if (p) ids.add(p.id); }
+    return [...ids];
+  };
+  function paintPlaces() { if (!city) return; city.setPlaces(st.at ? st.at.places : st.places, hotIds()); }
+  const paintTod = t => { const m = Math.round(t * 1440); if ($('wdTod')) $('wdTod').value = m; if ($('wdTodL')) $('wdTodL').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+  // ---- حالة الرابط ----
+  function url() {
+    const p = new URLSearchParams();
+    if (st.d !== today) p.set('d', st.d); if (st.s !== 'week') p.set('s', st.s); if (st.tab !== 'time') p.set('tab', st.tab); if (st.cmp) p.set('cmp', st.cmp);
+    if (st.sel) p.set(st.sel.t, st.sel.id);
+    history.replaceState(null, '', '/world' + (p.size ? '?' + p : ''));
+  }
+  // ---- الخط الزمني تحت ----
+  function paintTime() {
+    $('wdD').value = st.d; $('wdDL').textContent = dLong(st.d) + (st.d === today && innerWidth > 420 ? ' · اليوم' : '');
+    document.querySelectorAll('[data-sc]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sc === st.s));
+    document.querySelectorAll('[data-mv]').forEach(b => { const n = +b.dataset.mv; const t = Math.abs(n) >= 30 ? addMonths(st.d, Math.round(n / 30)) : addDays(st.d, n); b.disabled = n > 0 ? st.d >= today : t < (meta.coverage.first || '2019-01-01'); });
+    $('wdNow').disabled = st.d === today;
+    $('wdCmpB').textContent = st.cmp ? 'إلغاء المقارنة' : 'قارن بتاريخ ثاني';
+    // الأحداث على شريط الزمن (من بيانات مؤشر التأثير، فيها كل الأحداث المنشورة)
+    const E = (st.imp?.nodes || []).filter(n => n.date).sort((a, b) => a.date.localeCompare(b.date));
+    if (!E.length) { $('wdStrip').innerHTML = '<span class="wd-sh">ما في أحداث منشورة على الخط الزمني للحين</span>'; return; }
+    const t0 = Date.parse(meta.coverage.first || E[0].date), t1 = Date.parse(today), pos = d => Math.max(0, Math.min(100, (Date.parse(d) - t0) / Math.max(1, t1 - t0) * 100));
+    const years = []; for (let y = +String(meta.coverage.first || E[0].date).slice(0, 4) + 1; y <= +today.slice(0, 4); y++) years.push(y);
+    $('wdStrip').innerHTML = `<div class="wd-axis" dir="ltr">${years.map(y => `<i style="left:${pos(y + '-01-01')}%">${y}</i>`).join('')}
+      <span class="wd-cur" style="left:${pos(st.d)}%"></span>${st.cmp ? `<span class="wd-cur cmp" style="left:${pos(st.cmp)}%"></span>` : ''}
+      ${E.map(e => `<button class="wd-ev${st.sel?.t === 'e' && st.sel.id === e.id ? ' on' : ''}" style="left:${pos(e.date)}%" data-ev="${esc(e.id)}" title="${esc(e.title)} · ${esc(e.date)}" aria-label="${esc(e.title)}"></button>`).join('')}</div>`;
+  }
+  // ---- اللوحة ----
+  const secBlock = (t, inner, n) => `<section class="wd-sec"><h3>${t}${n != null ? ` <small>${nf.format(n)}</small>` : ''}</h3>${inner}</section>`;
+  const none = t => `<p class="wd-none">${t}</p>`;
+  function paintTimeTab() {
+    const a = st.at; if (!a) return $b.innerHTML = '<div class="wd-sk"></div><div class="wd-sk"></div>';
+    const cv = a.coverage, early = cv.first && a.date < cv.first;
+    const scName = { day: 'هاليوم', week: 'آخر ٧ أيام لين هالتاريخ', month: 'آخر ٣٠ يوم لين هالتاريخ' }[a.scale];
+    $b.innerHTML = `${wdMobTools()}<div class="wd-head"><span class="wd-kick">حالة البلدة في</span><h2>${dLong(a.date)}</h2><p>${scName}${a.date === a.today ? ' · أحدث حالة موثّقة' : ''}</p></div>
+      ${early ? `<div class="wd-warn">أقدم مقطع في أرشيفنا من ${dLong(cv.first)}. قبل هالتاريخ ما عندنا معلومات موثّقة.</div>` : ''}
+      <div class="wd-stats"><div><b>${nf.format(a.stats.clipsUpTo)}</b><span>مقطع منشور لين هالتاريخ</span></div><div><b>${nf.format(a.stats.channelsUpTo)}</b><span>قناة</span></div><div><b>${nf.format(a.stats.clipsInWindow)}</b><span>مقطع في الفترة</span></div><div><b>${nf.format(a.stats.vodsUpTo)}</b><span>بث محفوظ</span></div></div>
+      <p class="wd-note">${a.stats.viewsSnap != null ? `المشاهدات المسجّلة يومها: ${nf.format(a.stats.viewsSnap)}` : 'مشاهدات ذاك اليوم مو محفوظة عندنا، فما نعرضها (المشاهدات الحالية مو نفس مشاهدات ذاك اليوم).'}</p>
+      ${secBlock('الأحداث', a.events.length ? `<ul class="wd-list">${a.events.map(e => `<li><button data-ev="${esc(e.id)}"><b>${esc(e.title)}</b><small>${date(e.date)} · ${nf.format(e.n)} مصدر${e.place ? ' · 📍' : ''}</small></button></li>`).join('')}</ul>` : none('ما في أحداث موثّقة في هالفترة.'), a.events.length)}
+      ${secBlock('الأخبار', a.news.length ? `<ul class="wd-list">${a.news.map(n => `<li><a href="/news/${esc(n.id)}" data-go><b>${esc(n.title)}</b><small>${date(n.date)}</small></a></li>`).join('')}</ul>` : none(cv.newsFrom && a.date < cv.newsFrom ? `أخبار الموقع بدأت من ${dLong(cv.newsFrom)}.` : 'ما في أخبار في هالفترة.'), a.news.length)}
+      ${secBlock('القطاعات وأعضاؤها', a.members.documented ? a.members.sectors.map(s => `<details class="wd-det"><summary><b>${esc(s.name)}</b><small>${nf.format(s.members.length)} عضو</small></summary><ul class="wd-mem">${s.members.map(m => `<li><a href="${esc(m.url)}" data-go>${esc(m.name)}</a><em>${esc(m.rank || '')}</em></li>`).join('')}</ul></details>`).join('') + `<p class="wd-note">حسب قوائم القطاعات في الموقع. توثيق القوائم بدأ من ${dLong(a.members.since)}.</p>` : none(`قوائم أعضاء القطاعات موثّقة من ${dLong(a.members.since)} بس. قبلها ما نعرف مين كان في أي قطاع، فما نعرض القائمة الحالية كأنها قديمة.`))}
+      ${secBlock('المناصب المعروفة في هالتاريخ', a.positions.length ? `<ul class="wd-list">${a.positions.map(p => `<li><div><a href="${esc(p.url)}" data-go><b>${esc(p.name)}</b></a><small>${esc(p.rank)}${p.sector ? ' · ' + esc(p.sector) : ''} · من ${date(p.since)} · ${esc(p.from)}</small>${wsrc(p.sources)}</div></li>`).join('')}</ul>` : none('ما في منصب موثّق بمصدر لهالتاريخ.'), a.positions.length)}
+      ${secBlock('شخصيات نشطة', a.active.length ? `<div class="wd-chips">${a.active.map(p => `<a class="chip" href="${esc(p.url)}" data-go>${esc(p.name)} <small>${nf.format(p.clips)}</small></a>`).join('')}</div><p class="wd-note">الرقم = كم مقطع ذكرها في الفترة.</p>` : none('ما انذكرت شخصيات في مقاطع هالفترة.'))}
+      ${secBlock('العلاقات والتحالفات', a.rels.length ? `<ul class="wd-list">${a.rels.map(r => `<li><div><b>${esc(r.a)} ↔ ${esc(r.b)}</b><small>${esc(r.type)} · من ${date(r.since)}${r.until ? ' لين ' + date(r.until) : ''}${r.ok ? '' : ' · غير مؤكدة'}</small>${wsrc(r.sources)}</div></li>`).join('')}</ul>` : none('ما في علاقات لها تاريخ يشمل هاليوم.') + (a.undatedRels ? `<p class="wd-note">${nf.format(a.undatedRels)} علاقة في الموقع بدون تاريخ، فما تطلع في آلة الزمن.</p>` : ''))}
+      ${secBlock('المقاطع', a.clips.length ? `<div class="wd-clips">${a.clips.map(v => `<a href="/v/${esc(v.id)}" data-go><img src="${esc(ytq(v.thumb, 'mq'))}" alt="" loading="lazy"><b>${esc(v.title)}</b><small>${esc(v.ch)} · ${date(v.publishedAt)}</small></a>`).join('')}</div>` : none(cv.clipsFrom && a.date < cv.clipsFrom ? 'ما عندنا مقاطع لهالفترة.' : 'ما نزلت مقاطع في هالفترة.'), a.clips.length)}
+      ${secBlock('البثوث', a.vods.length ? `<ul class="wd-list">${a.vods.map(v => `<li><a href="/k/${esc(v.uuid)}" data-go><b>${esc(v.title)}</b><small>${esc(v.name)} · ${date(v.date)} · ${dur(v.duration)}</small></a></li>`).join('')}</ul>` : none(cv.vodsFrom && a.date < cv.vodsFrom ? `حفظ البثوث بدأ من ${dLong(cv.vodsFrom)}.` : 'ما في بثوث محفوظة في هالفترة.'), a.vods.length)}`;
+  }
+  const wdMobTools = () => `<div class="wd-mt"><div class="seg">${[['day', 'يوم'], ['week', 'أسبوع'], ['month', 'شهر']].map(([k, n]) => `<button data-sc="${k}" aria-pressed="${st.s === k}">${n}</button>`).join('')}</div><button class="btn ghost sm" data-act="now" ${st.d === today ? 'disabled' : ''}>أحدث حالة</button><button class="btn ghost sm" data-act="cmp">${st.cmp ? 'إلغاء المقارنة' : 'قارن'}</button></div>`;
+  async function paintCompare() {
+    $b.innerHTML = '<div class="wd-sk"></div>';
+    let d; try { d = await get(`world/diff?a=${st.cmp}&b=${st.d}`); } catch (e) { $b.innerHTML = `<div class="wd-warn">ما قدرنا نقارن: ${esc(e.message)}</div>`; return; }
+    const T = { join: 'انضم', leave: 'طلع', rank: 'تغيّرت رتبته', transfer: 'انتقل' };
+    $b.innerHTML = `${wdMobTools()}<div class="wd-head"><span class="wd-kick">مقارنة</span><h2>${dLong(d.a)} ← ${dLong(d.b)}</h2><p>وش تغيّر بين التاريخين</p></div>
+      <div class="wd-stats"><div><b>${nf.format(d.stats.clipsBetween)}</b><span>مقطع نزل بينهم</span></div><div><b>${nf.format(d.events.length)}</b><span>حدث</span></div><div><b>${nf.format(d.news.length)}</b><span>خبر</span></div><div><b>${nf.format(d.stats.b.channelsUpTo - d.stats.a.channelsUpTo)}</b><span>قناة جديدة</span></div></div>
+      ${secBlock('تغييرات أعضاء القطاعات', d.membersDocumented ? (d.members.length ? `<ul class="wd-list">${d.members.map(m => `<li><div><a href="${esc(m.url)}" data-go><b>${esc(m.name)}</b></a><small>${T[m.type]}${m.from ? ` · من «${esc(m.from.rank || '—')}» ${esc(m.from.sector)}` : ''}${m.to ? ` · إلى «${esc(m.to.rank || '—')}» ${esc(m.to.sector)}` : ''}</small></div></li>`).join('')}</ul>` : none('ما تغيّر شي في القوائم بين التاريخين.')) : none(`ما نقدر نقارن القوائم: توثيقها بدأ من ${dLong(d.membersFrom)}.`), d.members.length)}
+      ${secBlock('تغييرات المناصب الموثّقة', d.positions.length ? `<ul class="wd-list">${d.positions.map(p => `<li><div><a href="${esc(p.url)}" data-go><b>${esc(p.name)}</b></a><small>${p.from ? `«${esc(p.from)}» ← ` : ''}«${esc(p.to)}» · ${date(p.since)}</small>${wsrc(p.sources)}</div></li>`).join('')}</ul>` : none('ما في تغيير منصب موثّق بين التاريخين.'), d.positions.length)}
+      ${secBlock('الأحداث بين التاريخين', d.events.length ? `<ul class="wd-list">${d.events.map(e => `<li><button data-ev="${esc(e.id)}"><b>${esc(e.title)}</b><small>${date(e.date)}</small></button></li>`).join('')}</ul>` : none('ما في أحداث.'), d.events.length)}
+      ${secBlock('علاقات بدأت بينهم', d.rels.length ? `<ul class="wd-list">${d.rels.map(r => `<li><div><b>${esc(r.a)} ↔ ${esc(r.b)}</b><small>${date(r.since)}${r.ok ? '' : ' · غير مؤكدة'}</small></div></li>`).join('')}</ul>` : none('ما في.'), d.rels.length)}
+      ${secBlock('الأماكن', d.places.added.length || d.places.removed.length ? `<ul class="wd-list">${d.places.added.map(p => `<li><button data-pl="${esc(p.id)}"><b>＋ ${esc(p.name)}</b><small>${esc(p.kindName)}</small></button></li>`).join('')}${d.places.removed.map(p => `<li><button data-pl="${esc(p.id)}"><b>− ${esc(p.name)}</b><small>${esc(p.kindName)}</small></button></li>`).join('')}</ul>` : none('ما تغيّرت الأماكن الموثّقة.'))}
+      ${secBlock('أخبار بين التاريخين', d.news.length ? `<ul class="wd-list">${d.news.map(n => `<li><a href="/news/${esc(n.id)}" data-go><b>${esc(n.title)}</b><small>${date(n.date)}</small></a></li>`).join('')}</ul>` : none('ما في أخبار.'), d.news.length)}`;
+  }
+  // ---- تبويب التأثير: الشبكة + الترتيب ----
+  function paintImpact() {
+    const I = st.imp; if (!I) return $b.innerHTML = '<div class="wd-sk"></div>';
+    const ppl = [...new Map(I.nodes.flatMap(n => n.people).map(p => [p.key, p])).values()];
+    const secs = [...new Set(I.nodes.flatMap(n => n.sectors))];
+    const N = I.nodes.filter(n => (!st.f.who || n.people.some(p => p.key === st.f.who)) && (!st.f.sec || n.sectors.includes(st.f.sec)) && (!st.f.to || (n.date && n.date <= st.f.to)) && (!st.f.from || (n.date && n.date >= st.f.from)));
+    const ids = new Set(N.map(n => n.id)), E = I.edges.filter(e => ids.has(e.a) && ids.has(e.b));
+    $b.innerHTML = `<div class="wd-head"><span class="wd-kick">مؤشر تأثير الأحداث</span><h2>شبكة الأحداث</h2><p>كل دائرة حدث، وحجمها = مؤشر التأثير. الخط الذهبي رابط موثّق بدليل، والمتقطع ارتباط بنفس الأشخاص بس.</p></div>
+      <div class="wd-filt"><select id="wfW" aria-label="الشخصية"><option value="">كل الشخصيات</option>${ppl.map(p => `<option value="${esc(p.key)}" ${st.f.who === p.key ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+        <select id="wfS" aria-label="القطاع"><option value="">كل القطاعات</option>${secs.map(s => `<option ${st.f.sec === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        <label class="wd-dl"><span>من</span><input type="date" id="wfF" value="${esc(st.f.from || '')}"></label><label class="wd-dl"><span>لين</span><input type="date" id="wfT" value="${esc(st.f.to || '')}"></label></div>
+      ${N.length ? graphSvg(N, E) : none('ما في أحداث تطابق الفلتر.')}
+      <div class="wd-edge" id="wdEdge" hidden></div>
+      ${secBlock('الترتيب حسب مؤشر التأثير', `<ol class="wd-rank">${N.slice().sort((a, b) => b.score - a.score).map(n => `<li><button data-ev="${esc(n.id)}"><span class="wd-sc"><b>${n.score}</b></span><span><b>${esc(n.title)}</b><small>${date(n.date)} · انتشار ${n.media} · أثر موثّق ${n.story}</small><i class="wd-bar"><i style="width:${n.score}%"></i></i></span></button></li>`).join('')}</ol>`, N.length)}
+      <details class="wd-det wd-formula"><summary><b>كيف ينحسب المؤشر؟</b></summary><p>${esc(I.formula.text)}</p><ul>${I.formula.parts.map(([, n, w, d]) => `<li><b>${esc(n)} (${nf.format(w)}٪)</b><small>${esc(d)}</small></li>`).join('')}</ul><p class="wd-note">${esc(I.formula.note)}</p></details>`;
+    $('wfW').onchange = e => { st.f.who = e.target.value; paintImpact(); };
+    $('wfS').onchange = e => { st.f.sec = e.target.value; paintImpact(); };
+    $('wfF').onchange = e => { st.f.from = e.target.value; paintImpact(); };
+    $('wfT').onchange = e => { st.f.to = e.target.value; paintImpact(); };
+    $b.querySelector('.wd-g')?.addEventListener('click', e => {
+      const ed = e.target.closest('[data-edge]'); if (!ed) return;
+      const x = I.edges.find(y => y.id === ed.dataset.edge); if (!x) return;
+      const A = I.nodes.find(n => n.id === x.a), B = I.nodes.find(n => n.id === x.b);
+      const box = $('wdEdge'); box.hidden = false;
+      box.innerHTML = `<b>${esc(A?.title || '')}</b> <em>${esc(x.typeName)}</em> <b>${esc(B?.title || '')}</b>
+        <p>${x.documented ? 'رابط موثّق' : 'ارتباط مقترح'} · الثقة ${nf.format(x.conf)}٪</p>${x.note ? `<p>${esc(x.note)}</p>` : ''}${x.documented ? wsrc(x.sources) : '<p class="wd-note">مو دليل إن الأول سبب الثاني.</p>'}<button class="wd-x" aria-label="سكّر">✕</button>`;
+      box.querySelector('.wd-x').onclick = () => { box.hidden = true; };
+    });
+  }
+  function graphSvg(N, E) {
+    const Wd = 400, Hh = 250, pad = 40;
+    const ts = N.map(n => Date.parse(n.date || '2020-01-01')), t0 = Math.min(...ts), t1 = Math.max(...ts), span = Math.max(1, t1 - t0);
+    const lanes = new Map(); let li = 0;
+    const P = new Map(N.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((n, i) => { const lane = n.sectors[0] || n.people[0]?.name || '—'; if (!lanes.has(lane)) lanes.set(lane, li++); const L = lanes.size; return [n.id, { x: pad + (N.length === 1 ? (Wd - 2 * pad) / 2 : (Date.parse(n.date || '2020-01-01') - t0) / span * (Wd - 2 * pad)), y: 0, lane: lanes.get(lane), n }]; }));
+    const nl = Math.max(1, lanes.size); for (const p of P.values()) p.y = pad + 10 + (nl === 1 ? (Hh - 2 * pad) / 2 : p.lane / (nl - 1) * (Hh - 2 * pad - 20)) + ((p.x * 7) % 23) - 11;
+    const r = n => 11 + n.score / 100 * 14;
+    return `<div class="wd-gw"><svg class="wd-g" viewBox="0 0 ${Wd} ${Hh}" dir="ltr" role="img" aria-label="شبكة الأحداث">
+      ${E.map(e => { const a = P.get(e.a), b = P.get(e.b); const mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 30; return `<path data-edge="${esc(e.id)}" class="${e.documented ? 'doc' : 'sug'}" d="M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}" style="stroke-width:${e.documented ? 2 + e.conf / 40 : 1.5}"><title>${esc(e.typeName)} · ثقة ${e.conf}٪</title></path><path data-edge="${esc(e.id)}" class="hit" d="M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}"></path>`; }).join('')}
+      ${[...P.values()].map(({ x, y, n }) => `<g class="nd${st.sel?.t === 'e' && st.sel.id === n.id ? ' on' : ''}" data-ev="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.title)}"><circle cx="${x}" cy="${y}" r="${r(n)}" style="--h:${120 - n.score}"></circle><text x="${x}" y="${y + 4}" text-anchor="middle">${n.score}</text><text class="lb" x="${x}" y="${y + r(n) + 13}" text-anchor="middle">${esc(n.title.length > 16 ? n.title.slice(0, 15) + '…' : n.title)}</text></g>`).join('')}
+      </svg></div><p class="wd-note">من اليسار (الأقدم) لليمين (الأحدث). اضغط على أي خط عشان تشوف دليله.</p>`;
+  }
+  // ---- الأماكن ----
+  function paintPlacesTab() {
+    const P = st.at ? st.at.places : st.places, secNames = meta.sectors;
+    const missing = secNames.filter(s => !st.places.some(p => p.kind === 'hq' && p.sector === s));
+    $b.innerHTML = `<div class="wd-head"><span class="wd-kick">أماكن المدينة</span><h2>${nf.format(P.length)} مكان موثّق</h2><p>المدينة تصميم رمزي خاص بالموقع، مو خريطة اللعبة. كل مكان انحط عليها له مصدر ومكتوب مين حطه.</p></div>
+      ${P.length ? `<ul class="wd-list">${P.map(p => `<li><button data-pl="${esc(p.id)}"><i class="wd-k k-${esc(p.kind)}"></i><b>${esc(p.name)}</b><small>${esc(p.kindName)}${p.sector ? ' · ' + esc(p.sector) : ''} · خانة ${esc(p.lot)}${p.status === 'confirmed' ? '' : ' · غير مؤكد'}</small></button></li>`).join('')}</ul>` : none('للحين ما انحط أي مكان على المدينة. أول ما ليلى تضيف الأماكن بتطلع هني وعلى الخريطة.')}
+      ${missing.length ? secBlock('مقرات ما توثّق مكانها', `<div class="wd-chips">${missing.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div><p class="wd-note">ما نحط أي مقر على المدينة بدون مصدر.</p>`) : ''}`;
+  }
+  // ---- التفاصيل: حدث أو مكان ----
+  async function paintSel() {
+    const s = st.sel; if (!s) return paintTab();
+    if (s.t === 'p') {
+      const p = st.places.find(x => x.id === s.id);
+      if (!p) { $b.innerHTML = none('هالمكان مو موجود.'); return; }
+      const evs = (st.imp?.nodes || []).filter(n => n.place === p.id);
+      $b.innerHTML = `<button class="wd-back" data-back>‹ رجوع</button><div class="wd-head"><span class="wd-kick"><i class="wd-k k-${esc(p.kind)}"></i> ${esc(p.kindName)}</span><h2>${esc(p.name)}</h2><p>${p.sector ? esc(p.sector) + ' · ' : ''}خانة ${esc(p.lot)} · ${p.status === 'confirmed' ? 'موثّق' : 'غير مؤكد'} · أضافه: ${esc(p.by || '')}</p></div>
+        ${p.desc ? `<p class="wd-p">${esc(p.desc)}</p>` : ''}
+        ${secBlock('المصادر', wsrc(p.sources))}
+        ${p.since ? `<p class="wd-note">موجود من ${dLong(p.since)}${p.until ? ' لين ' + dLong(p.until) : ''}</p>` : '<p class="wd-note">ما نعرف من متى المكان موجود.</p>'}
+        ${secBlock('أحداث في هالمكان', evs.length ? `<ul class="wd-list">${evs.map(e => `<li><button data-ev="${esc(e.id)}"><b>${esc(e.title)}</b><small>${date(e.date)} · تأثير ${e.score}</small></button></li>`).join('')}</ul>` : none('ما في أحداث مربوطة بهالمكان.'), evs.length)}`;
+      return;
+    }
+    $b.innerHTML = '<div class="wd-sk"></div>';
+    let e; try { e = await get('events/' + s.id); } catch { $b.innerHTML = `<button class="wd-back" data-back>‹ رجوع</button>${none('ما قدرنا نفتح الحدث.')}`; return; }
+    if (st.sel !== s) return;
+    const n = st.imp?.nodes.find(x => x.id === s.id), pl = n?.place ? st.places.find(p => p.id === n.place) : null;
+    const out = (st.imp?.edges || []).filter(x => x.a === s.id), inc = (st.imp?.edges || []).filter(x => x.b === s.id);
+    const T = id => st.imp?.nodes.find(x => x.id === id)?.title || '';
+    $b.innerHTML = `<button class="wd-back" data-back>‹ رجوع</button>
+      <div class="wd-head"><span class="wd-kick">حدث · ${date(e.date)}</span><h2>${esc(e.title)}</h2>${e.desc ? `<p>${esc(e.desc)}</p>` : ''}</div>
+      <p class="wd-place">${pl ? `📍 <button data-pl="${esc(pl.id)}">${esc(pl.name)}</button> (خانة ${esc(pl.lot)})` : '📍 مكان الحدث غير موثّق'}</p>
+      ${n ? `<div class="wd-imp"><div class="wd-big"><b>${n.score}</b><span>مؤشر التأثير</span></div><div class="wd-two"><div><b>${n.media}</b><span>الانتشار الإعلامي</span></div><div><b>${n.story}</b><span>الأثر الموثّق داخل القصة</span></div></div></div>
+        <ul class="wd-parts">${st.imp.formula.parts.map(([k, nm, w]) => `<li><span>${esc(nm)} <small>${nf.format(w)}٪</small></span>${n.parts[k] === null ? '<em>ما في بيانات</em>' : `<i class="wd-bar"><i style="width:${n.parts[k]}%"></i></i><b>${n.parts[k]}</b>`}</li>`).join('')}</ul>
+        <div class="wd-stats sm"><div><b>${nf.format(n.raw.clips)}</b><span>مقطع مربوط</span></div><div><b>${nf.format(n.raw.sources)}</b><span>مصدر مستقل</span></div><div><b>${nc.format(n.raw.views)}</b><span>مشاهدة</span></div><div><b>${n.raw.growth === null ? '—' : (n.raw.growth >= 0 ? '+' : '') + n.raw.growth + '٪'}</b><span>نمو المشاهدات${n.raw.growth === null ? ' (يحتاج قياس أيام)' : ` خلال ${nf.format(n.raw.growthDays)} يوم`}</span></div></div>
+        ${secBlock('النشاط قبل الحدث وبعده', `<div class="wd-ba"><div><b>${nf.format(n.raw.before)}</b><span>مقطع ذكر أشخاصه في الأسبوع اللي قبله</span></div><div><b>${nf.format(n.raw.after)}</b><span>في الأسبوع اللي بعده</span></div></div>`)}
+        ${secBlock('تغييرات موثّقة بعد الحدث (٣٠ يوم)', n.raw.changes.length ? `<ul class="wd-list">${n.raw.changes.map(c => `<li><div><b>${esc(c.name)}</b><small>${c.fromRank ? '«' + esc(c.fromRank) + '» ← ' : ''}«${esc(c.toRank || '')}» · ${date(c.date)}</small>${wsrc(c.sources)}</div></li>`).join('')}</ul><p class="wd-note">صارت بعد الحدث، وهذا مو دليل إن الحدث هو السبب.</p>` : none('ما في تغييرات مناصب موثّقة لأشخاصه بعده.'))}
+        ${n.review?.note ? `<p class="wd-note">ملاحظة المراجعة: ${esc(n.review.note)}</p>` : ''}` : ''}
+      ${secBlock('الشخصيات والقطاعات', `<div class="wd-chips">${e.people.map(p => `<a class="chip" href="${esc(p.url)}" data-go>${esc(p.name)}</a>`).join('')}${(e.sectors || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` || none('ما في أشخاص مربوطين.'))}
+      ${secBlock('التطورات', out.length || inc.length ? `<ul class="wd-list">${inc.map(x => `<li><button data-ev="${esc(x.a)}"><b>⟵ ${esc(T(x.a))}</b><small>${esc(x.typeName)} هالحدث · ${x.documented ? 'موثّق' : 'مقترح'} · ثقة ${x.conf}٪</small></button></li>`).join('')}${out.map(x => `<li><button data-ev="${esc(x.b)}"><b>⟶ ${esc(T(x.b))}</b><small>${x.documented ? esc(x.typeName) : 'بعده بنفس الأشخاص'} · ثقة ${x.conf}٪</small></button></li>`).join('')}</ul>` : none('ما في روابط بأحداث ثانية.'))}
+      ${secBlock('المقاطع والمصادر', e.items.length ? `<div class="wd-clips">${e.items.slice(0, 12).map(v => `<a href="${esc(v.url)}" data-go>${v.thumb ? `<img src="${esc(/^https:\/\/i\.ytimg/.test(v.thumb) ? ytq(v.thumb, 'mq') : v.thumb)}" alt="" loading="lazy">` : ''}<b>${esc(v.title)}</b><small>${esc(v.ch || '')}${v.t ? ' · ' + date(v.t) : ''}</small></a>`).join('')}</div>` : none('ما في مقاطع.'), e.items.length)}
+      ${e.sources?.length ? wsrc(e.sources) : ''}
+      <a class="btn ghost wide" href="/e/${esc(e.id)}" data-go>افتح صفحة الحدث كاملة</a>`;
+  }
+  function paintTab() {
+    document.querySelectorAll('[data-wt]').forEach(b => b.setAttribute('aria-selected', b.dataset.wt === st.tab && !st.sel));
+    if (st.sel) return paintSel();
+    if (st.tab === 'time') return st.cmp ? paintCompare() : paintTimeTab();
+    if (st.tab === 'impact') return paintImpact();
+    return paintPlacesTab();
+  }
+  // ---- تحميل البيانات ----
+  let reqN = 0;
+  async function loadAt() {
+    const n = ++reqN; st.at = null; if (st.tab === 'time' && !st.sel) paintTab();
+    try { const a = await get(`world/at?d=${st.d}&s=${st.s}`); if (n !== reqN) return; st.at = a; } catch (e) { if (n === reqN) $b.innerHTML = `<div class="wd-warn">ما قدرنا نجيب حالة هالتاريخ. <button class="btn sm" id="wdRetry">حاول مرة ثانية</button></div>`; $('wdRetry') && ($('wdRetry').onclick = loadAt); return; }
+    paintPlaces(); paintTime(); if (!st.sel || st.tab === 'time') paintTab();
+    url();
+  }
+  function setDate(d) { if (d > today) d = today; if (d === st.d) return; st.d = d; loadAt(); }
+  function select(s) {
+    st.sel = s; url(); paintTime();
+    if (s?.t === 'p') city?.focus(s.id);
+    if (s?.t === 'e') { const n = st.imp?.nodes.find(x => x.id === s.id); const pl = n?.place && st.places.find(p => p.id === n.place); if (pl) city?.focus(pl.id); else city?.home(); if (n?.date && n.date !== st.d) { st.d = n.date; loadAt(); } }
+    paintSel(); openSheet();
+  }
+  // الجوال: اللوحة تطلع من تحت
+  const openSheet = () => { if (innerWidth < 900) { $('wdPanel').classList.add('up'); } };
+  $('wdGrip').onclick = () => $('wdPanel').classList.toggle('up');
+  // ---- الأحداث ----
+  $('wd').addEventListener('click', e => {
+    const ev = e.target.closest('[data-ev]'); if (ev) { e.preventDefault(); return select({ t: 'e', id: ev.dataset.ev }); }
+    const pl = e.target.closest('[data-pl]'); if (pl) { e.preventDefault(); return select({ t: 'p', id: pl.dataset.pl }); }
+    if (e.target.closest('[data-back]')) { st.sel = null; url(); paintTime(); paintTab(); city?.home(); return; }
+    const t = e.target.closest('[data-wt]'); if (t) { st.tab = t.dataset.wt; st.sel = null; url(); paintTab(); openSheet(); return; }
+    const mv = e.target.closest('[data-mv]'); if (mv) { const n = +mv.dataset.mv; return setDate(Math.abs(n) >= 30 ? addMonths(st.d, Math.round(n / 30)) : addDays(st.d, n)); }
+    const sc = e.target.closest('[data-sc]'); if (sc) { st.s = sc.dataset.sc; paintTime(); return loadAt(); }
+    const qb = e.target.closest('[data-q]'); if (qb) { quality = qb.dataset.q; cfg.quality = quality; LS.set('mt_world', cfg); document.querySelectorAll('[data-q]').forEach(b => b.setAttribute('aria-pressed', b === qb)); city?.setQuality(quality); return; }
+  });
+  $('wd').addEventListener('keydown', e => { const g = e.target.closest('.nd[data-ev]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select({ t: 'e', id: g.dataset.ev }); } });
+  $('wdD').onchange = e => { if (e.target.value) setDate(e.target.value); };
+  const doNow = () => { st.cmp = ''; setDate(today); paintTime(); paintTab(); };
+  const doCmp = () => {
+    if (st.cmp) { st.cmp = ''; url(); paintTime(); return paintTab(); }
+    const c = prompt('قارن مع أي تاريخ؟ (مثال: ' + addMonths(st.d, -1) + ')', addMonths(st.d, -1));
+    if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(c.trim())) return;
+    st.cmp = c.trim(); st.tab = 'time'; st.sel = null; url(); paintTime(); paintTab(); openSheet();
+  };
+  $('wd').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (!a) return; if (a.dataset.act === 'now') doNow(); else if (a.dataset.act === 'cmp') doCmp(); });
+  $('wdLay').onclick = () => { const L = $('wdLayers'); L.hidden = !L.hidden; $('wdLay').setAttribute('aria-expanded', !L.hidden); };
+  $('wdLayers').onchange = e => { const c = e.target.closest('[data-ly]'); if (!c) return; city?.setLayer(c.dataset.ly, c.checked); if (c.dataset.ly === 'grid') { cfg.grid = c.checked; LS.set('mt_world', cfg); } };
+  $('wdTod').oninput = e => { city?.setCycle(false); $('wdCycle').textContent = '▶ شغّل دورة الليل والنهار'; city?.setTime(+e.target.value / 1440); paintTod(+e.target.value / 1440); };
+  let cyc = false; $('wdCycle').onclick = () => { cyc = !cyc; city?.setCycle(cyc); $('wdCycle').textContent = cyc ? '⏸ وقّف الدورة' : '▶ شغّل دورة الليل والنهار'; };
+  $('wdHome').onclick = () => city?.home();
+  let topV = false; $('wdView').onclick = () => { topV = !topV; city?.setView(topV ? 'top' : '3d'); $('wdView').textContent = topV ? '◢' : '⬇︎'; $('wdView').setAttribute('aria-label', topV ? 'منظور مائل' : 'منظور علوي'); };
+  $('wdMode') && ($('wdMode').onclick = () => { mode = mode === '3d' ? '2d' : '3d'; cfg.mode = mode; LS.set('mt_world', cfg); $('wdMode').textContent = mode === '3d' ? '2D' : '3D'; $('wdView').hidden = mode === '2d'; document.querySelector('.wd-q').hidden = document.querySelector('.wd-tod').hidden = mode === '2d'; mountCity(); });
+  $('wdFs').onclick = async () => {
+    const el = $('wd');
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (document.body.classList.contains('wd-full')) return document.body.classList.remove('wd-full');
+    try { if (el.requestFullscreen) await el.requestFullscreen(); else throw 0; } catch { document.body.classList.add('wd-full'); }
+  };
+  // البحث عن مكان
+  $('wdS').oninput = e => {
+    const k = normAr(e.target.value.trim()), R = $('wdSR');
+    if (!k) { R.hidden = true; return; }
+    const L = st.places.filter(p => normAr(p.name + ' ' + p.sector + ' ' + p.kindName).includes(k) || p.lot.toLowerCase() === k.toLowerCase()).slice(0, 8);
+    R.hidden = false; R.innerHTML = L.length ? L.map(p => `<button type="button" data-pl="${esc(p.id)}"><i class="wd-k k-${esc(p.kind)}"></i>${esc(p.name)}<small>${esc(p.kindName)} · ${esc(p.lot)}</small></button>`).join('') : `<p>${st.places.length ? 'ما لقينا مكان بهالاسم' : 'للحين ما انحطت أماكن على المدينة'}</p>`;
+  };
+  $('wdSF').onsubmit = e => { e.preventDefault(); $('wdSR').querySelector('[data-pl]')?.click(); };
+  document.addEventListener('click', e => { if (!e.target.closest('#wdSF')) $('wdSR') && ($('wdSR').hidden = true); });
+  // التشغيل
+  paintTime(); paintTab();
+  mountCity();
+  get('world/impact').then(I => { st.imp = I; paintTime(); if (st.tab === 'impact' || st.sel?.t === 'e') paintTab(); if (st.sel?.t === 'e') select(st.sel); }).catch(() => { if (st.tab === 'impact') $b.innerHTML = '<div class="wd-warn">ما قدرنا نحسب مؤشر التأثير الحين.</div>'; });
+  loadAt();
 }
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 navBuild();

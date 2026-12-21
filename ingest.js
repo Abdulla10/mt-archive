@@ -38,6 +38,12 @@ module.exports = function ingest({ db, save, log, DATA_DIR, portal, audit }) {
   const url = v => { const s = str(v, 500); if (!s) return ''; try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u.href : null; } catch { return null; } };
   const ytId = s => (/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(s || '') || [])[1] || '';
 
+  // تحقق عام بنفس المفتاح (يستخدمه نظام الأماكن)
+  function check(req, ip) {
+    if (blocked(ip)) return 429;
+    if (!authOK(req)) { strike(ip); return 401; }
+    return 200;
+  }
   async function handle(req, res, ip, { send, readBody }) {
     if (req.method !== 'POST') return send(res, 405, { error: 'POST فقط' });
     if (blocked(ip)) return send(res, 429, { error: 'محاولات كثيرة غلط، جرّب بعد شوي' });
@@ -69,7 +75,7 @@ module.exports = function ingest({ db, save, log, DATA_DIR, portal, audit }) {
     const n = {
       id, title, body, video: vid && db.videos?.[vid] ? vid : '', file: '', pri: '',
       date: new Date(when).toISOString(),
-      ing: { at: new Date(now).toISOString(), chars, sector: str(b.sector, 60), streamer: str(b.source_streamer, 60), source: src || '', clip: clip || '', yt: vid, ext },
+      ing: { at: new Date(now).toISOString(), place: str(b.place, 80), chars, sector: str(b.sector, 60), streamer: str(b.source_streamer, 60), source: src || '', clip: clip || '', yt: vid, ext },
     };
     db.news.unshift(n);
     if (ext) db.ingest.ext[ext] = id;
@@ -101,5 +107,5 @@ module.exports = function ingest({ db, save, log, DATA_DIR, portal, audit }) {
     }
     return null;
   }
-  return { handle, now, admin, publicItem };
+  return { handle, now, admin, publicItem, check };
 };

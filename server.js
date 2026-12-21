@@ -772,6 +772,7 @@ const obsM = require('./obs.js')({ db, save, ins, evx, log, kickLast: () => kick
 const teamsM = require('./teams.js')({ db, save, buildQuiz: (sd, n) => portal.buildQuiz(sd, n), SALT });
 const muM = require('./museum.js')({ db, save, ar, ins, evx, hl, DATA_DIR });
 const ingM = require('./ingest.js')({ db, save, log, DATA_DIR, portal, audit: (x, y) => ar.audit(x, y) });
+const wM = require('./world.js')({ db, save, log, ar, ins, evx, portal, auth: (req, ip) => ingM.check(req, ip), actor: () => ACTOR.name });
 const orM = require('./opsroom.js')({ db, save, log, DATA_DIR, ar, sec, clips, audit: (x, y) => ar.audit(x, y) });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
@@ -935,6 +936,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/dostour') return sharePage(req, res, { title: 'دستور العدل — وزارة العدل · لوس سانتوس', desc: 'الدستور كامل: 13 باباً و85 مادة. اقرأه وقلّب صفحاته مثل الكتاب في البلدة الغامضة.', image: '/dostour/og.jpg', path: p });
     // نشر الأخبار من خارج الموقع (بمفتاح سري) + صفحة «يحدث الآن»
     if (p === '/api/news/ingest') return ingM.handle(req, res, ip, { send, readBody });
+    if (p === '/api/places/ingest') return wM.ingestPlace(req, res, ip, { send, readBody });
+    if (p.startsWith('/api/world/') && req.method === 'GET') { const r = wM.api(p, u.searchParams, send, res); if (r !== false) return; }
     if (p === '/api/now' && req.method === 'GET') return send(res, 200, { items: ingM.now() }, undefined, { 'Cache-Control': 'no-cache' });
     if (p === '/api/sectors' && req.method === 'GET') return send(res, 200, sec.list(), undefined, { 'Cache-Control': 'public, max-age=30' });
     if (/^\/news\/[\w-]{3,20}$/.test(p)) {
@@ -1271,6 +1274,7 @@ const server = http.createServer(async (req, res) => {
       { const r = muM.admin(route, body, send, res); if (r !== false) return; }
       { const r = orM.admin(route, body, send, res); if (r !== false) return; }
       { const r = ingM.admin(route, body); if (r) return send(res, r.error ? 400 : 200, r, undefined, { 'Cache-Control': 'no-store' }); }
+      { const r = wM.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -1322,7 +1326,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams|observatory|teams|team|museum|now)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams|observatory|teams|team|museum|now|world)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');

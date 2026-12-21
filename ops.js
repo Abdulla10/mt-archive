@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const LV = { owner: 3, editor: 2, reviewer: 1 };
 const ROLE = { editor: 'محرر محتوى', reviewer: 'مراجع وتحقق' };
 const R1 = /^(status|logout|whoami|ar-(universe|dossier|promos|promo-save|rels|audit)|tr-.+|ev-(list|set)|dup-(status|set|primary)|hl-(status|reels|publish|reject|moment-publish|moment-reject))$/;
-const R2 = /^(news-.+|ar-.+|ev-run|cases|case-.+|det|det-.+|bf|bf-.+|quiz-.+|bio|characters|factions|events?|event-delete|clips|clip-remove|approve|add|hl-moment-create|kclip-status|kclip-remove|sectors|sector-(save|move|delete)|rx-.+|vd-.+|tm-.+|mu-.+|or-.+)$/;
+const R2 = /^(news-.+|ar-.+|ev-run|cases|case-.+|det|det-.+|bf|bf-.+|quiz-.+|bio|characters|factions|events?|event-delete|clips|clip-remove|approve|add|hl-moment-create|kclip-status|kclip-remove|sectors|sector-(save|move|delete)|rx-.+|vd-.+|tm-.+|mu-.+|or-.+|wd-.+)$/;
 const need = route => R1.test(route) ? 1 : R2.test(route) ? 2 : 3;
 
 module.exports = function ops({ db, save, log, DATA_DIR, DB_FILE, audit, jobs, onRestore = () => {} }) {
