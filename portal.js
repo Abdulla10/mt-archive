@@ -552,13 +552,23 @@ module.exports = function portal(ctx) {
 
 
   // ---------- الرئيسية ----------
+  // المقاطع الرائجة: أكثر مقاطع ميستري مشاهدة اللي نزلت قريب (أسبوع، وإذا ما في كفاية: شهر، ثم ٣ شهور)
+  function trending() {
+    const vids = V(), now = Date.now();
+    for (const [days, label] of [[7, 'هالأسبوع'], [30, 'هالشهر'], [90, 'آخر ٣ شهور']]) {
+      const L = vids.filter(v => now - Date.parse(v.publishedAt) < days * 864e5).sort(byViews);
+      if (L.length >= 4) return { label, items: L.slice(0, 10).map(pv) };
+    }
+    return { label: '', items: [] };
+  }
   function home() {
     const w = wiki(), l = live(), n = news();
     return {
       stats: w.stats, facts: w.facts,
       liveNow: l.now.slice(0, 4), streams: l.streams.slice(0, 4),
       kickLive: (db.kickLive?.items || []).map(k => ({ name: k.name, slug: k.slug, title: k.title, viewers: k.viewers })).slice(0, 6),
-      news: n.slice(0, 3),
+      news: n.slice(0, 7),
+      trend: trending(),
       characters: w.characters.filter(c => c.count).slice(0, 8),
       board: board(),
       onThisDay: onThisDay().years.slice(0, 3),

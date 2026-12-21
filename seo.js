@@ -37,6 +37,13 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
     const o = { path: p, noindex: NOINDEX.test(p) };
     let m;
     if (STATIC[p]) { [o.title, o.desc] = STATIC[p]; }
+    if (p === '/') {
+      // صورة الخبر الرئيسي نطلب تحميلها من أول لحظة (أسرع ظهور لأكبر صورة في الصفحة)
+      try {
+        const n = [...(db.news || [])].sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+        if (n) o.preload = n.file && db.newsVids?.[n.file]?.status === 'ready' ? `/nvid/${n.file}.webp` : n.video && db.videos?.[n.video]?.thumb ? String(db.videos[n.video].thumb).replace(/\/(mq|sd|maxres)?default\.jpg/, '/hqdefault.jpg') : '';
+      } catch {}
+    }
     if (p === '/') o.ld = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: BASE + '/', inLanguage: 'ar', description: STATIC['/'][1], potentialAction: { '@type': 'SearchAction', target: BASE + '/search?q={q}', 'query-input': 'required name=q' } }];
     else if ((m = p.match(/^\/wiki\/([cf]\d{1,5})$/))) {
       const x = ent(m[1]); if (!x) return null;

@@ -670,14 +670,14 @@ const ACTOR = { name: 'المالك' };
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 
 // ---------- HTTP ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' };
 const SEC = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
   // حماية إضافية: الاتصال الآمن دايماً، وما في صلاحيات كاميرا/مايك/موقع، وعزل النافذة
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), interest-cohort=()',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups', 'X-Permitted-Cross-Domain-Policies': 'none', 'X-DNS-Prefetch-Control': 'off',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
 };
 const zlib = require('node:zlib');
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -836,6 +836,7 @@ function sharePage(req, res, info) {
 <meta property="og:title" content="${escH(info.title)}"><meta property="og:description" content="${escH(desc)}">
 <meta property="og:image" content="${escH(img)}"><meta property="og:url" content="${escH(base + info.path)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escH(info.title)}"><meta name="twitter:description" content="${escH(desc)}"><meta name="twitter:image" content="${escH(img)}">
+${info.preload && /^(\/nvid\/[\w-]+\.webp|https:\/\/i\.ytimg\.com\/[\w/.-]+)$/.test(info.preload) ? `<link rel="preload" as="image" href="${escH(info.preload)}" fetchpriority="high">` : ''}
 ${(info.ld || []).map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}`;
   // نسخة نصية بسيطة للصفحة داخل الصفحة نفسها (لمحركات البحث واللي متصفحهم بدون جافاسكربت). الموقع يبدلها أول ما يشتغل
   const body = `<div class="wrap ssr"><h1>${escH(info.title)}</h1>${desc ? `<p>${escH(desc)}</p>` : ''}${(info.links || []).length ? `<ul>${info.links.map(([u, t]) => `<li><a href="${escH(u)}">${escH(t)}</a></li>`).join('')}</ul>` : ''}</div>`;
@@ -1320,7 +1321,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
-    return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
+    return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') || /^\/fonts\/.+\.woff2$/.test(p) ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
   } catch (e) {
     console.error(e);
     // رسايلنا العربية تطلع للمستخدم، أما أخطاء النظام (مسارات ملفات وتفاصيل داخلية) ما تبين لأحد

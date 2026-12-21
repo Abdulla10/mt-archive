@@ -11,7 +11,7 @@ self.addEventListener('fetch', e => {
   const p = u.pathname;
   if (NOCACHE.test(p) || /^\/(vod|kclip|mvid|nvid|lawha)/.test(p) || r.headers.get('range')) return;   // الفيديوهات والبث: من النت دايماً
   // ملفات الموقع اللي عليها رقم نسخة: من المحفوظ، وإذا مو موجودة من النت
-  if (/\.(js|css)$/.test(p) && u.search) { e.respondWith(caches.match(r).then(x => x || fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(V).then(k => k.put(r, c)); } return res; }))); return; }
+  if ((/\.(js|css)$/.test(p) && u.search) || /^\/fonts\/.+\.woff2$/.test(p)) { e.respondWith(caches.match(r).then(x => x || fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(V).then(k => k.put(r, c)); } return res; }))); return; }
   // صفحات الموقع والبيانات الثابتة: من النت أول، وإذا ما في نت من آخر نسخة محفوظة
   if (r.mode === 'navigate' || KEEP.test(p)) {
     e.respondWith(fetch(r).then(res => { if (res.ok && (r.mode !== 'navigate' || res.headers.get('X-MT-Shell') === '1')) { const c = res.clone(); caches.open(V).then(k => k.put(r.mode === 'navigate' ? '/' : r, c)); } return res; })
