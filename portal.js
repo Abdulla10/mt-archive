@@ -767,5 +767,5 @@ module.exports = function portal(ctx) {
   }
 
   const topToday = () => { const since = Date.now() - 24 * 3600e3; return V().filter(v => new Date(v.publishedAt) > since).sort(byViews)[0] || null; };
-  return { route, admin, clearCache, verified, topToday, newSince, approvedIds: () => { apCache = null; return [...approved()]; } };
+  return { route, admin, clearCache, verified, topToday, newSince, buildQuiz, approvedIds: () => { apCache = null; return [...approved()]; } };
 };

@@ -79,6 +79,7 @@ const SECTIONS = [
     ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
   ]],
   ['play', '🎮 العب', 'ألعاب وألغاز ميستري', [
+    ['/puzzle', '🧩', 'لغز اليوم', 'سؤال واحد كل يوم وسلسلة 🔥'],
     ['/quiz', '🏆', 'التحدّي اليومي', '١٥ سؤال كل يوم وترتيب'],
     ['/detective', '🕵️', 'لعبة المحققين', 'حل القضايا واجمع رتب'],
     ['/blackfiles', '🗄️', 'الملفات السوداء', 'فك الشفرات وافتح الملفات'],
@@ -96,10 +97,11 @@ async function pageSections() {
 async function pagePlay() {
   const G = [
     ['/blackfiles', 'blackfiles', 'الملفات السوداء', 'فك الشفرات، لاقي الأدلة المخفية في الموقع، وافتح أسرار البلدة ملف ورا ملف', 'سري للغاية', 'ادخل الأرشيف'],
+    ['/puzzle', 'quiz', 'لغز اليوم', 'سؤال واحد كل يوم من أحداث البلدة. جاوب كل يوم وكبّر سلسلتك 🔥', 'كل يوم', 'حل لغز اليوم'],
     ['/quiz', 'quiz', 'التحدّي اليومي', '١٥ سؤال جديد كل يوم عن ميستري تاون، ونافس على الترتيب', 'كل يوم', 'ابدأ التحدي'],
     ['/detective', 'detective', 'لعبة المحققين', 'حل القضايا، اجمع النقاط، وترقّى في رتب المحققين', 'تحقيق', 'ابدأ التحقيق'],
   ];
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎮 العب</span>${head('العب واجمع نقاط', 'ثلاث ألعاب من قلب البلدة')}
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎮 العب</span>${head('العب واجمع نقاط', 'ألعاب من قلب البلدة')}
     <div class="gm">${G.map(([h, img, t, d, tag, go], i) => `<a class="gmc xrv ${i ? '' : 'big'}" href="${h}" data-go style="--art:url(/img/games/${img}.jpg)">
       <em>${tag}</em><div><b>${t}</b><p>${d}</p><span>${go} ‹</span></div></a>`).join('')}</div></section></div>`;
   reveal();
@@ -135,12 +137,14 @@ async function pageHome() {
     </div>
   </section>
   <div class="wrap xv">
-    <div class="xstats xrv"><div><b data-count="${d.stats.clips}">0</b><span>مقطع</span></div><div><b data-count="${d.stats.channels}">0</b><span>قناة</span></div><div><b data-count="${d.stats.views}" data-compact>0</b><span>مشاهدة</span></div></div>
+    <div id="since"></div>
     ${live.length || yl.length ? `<section class="xrv">${hd('<i class="ldot"></i> مباشر', 'يبثون الحين', ['/live', 'الكل'])}
       <div class="xon">${live.map(m => `<button class="xon-c" data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">
         <span class="xon-r">${avMk(m)}</span><b>${esc(m.name)}</b>${m.rank ? `<em>${esc(m.rank)}</em>` : '<em class="o">ميستري تاون</em>'}<small><i class="ldot"></i>${nf.format(m.viewers)}</small></button>`).join('')}
         ${yl.map(v => { store.set(v.id, v); return `<button class="xon-c" data-play="${esc(v.id)}"><span class="xon-r"><span class="pav">▶</span></span><b>${esc(v.channelTitle)}</b><em class="o">يوتيوب</em></button>`; }).join('')}</div></section>`
     : `<div class="xbell xrv">${bellHtml()}</div>`}
+    <section class="xrv pzh" id="pzHome"></section>
+    <div class="xstats xrv"><div><b data-count="${d.stats.clips}">0</b><span>مقطع</span></div><div><b data-count="${d.stats.channels}">0</b><span>قناة</span></div><div><b data-count="${d.stats.views}" data-compact>0</b><span>مشاهدة</span></div></div>
     ${sec.sectors.length ? `<section class="xrv">${hd('القطاعات', 'رجال البلدة', ['/sectors', 'كل القطاعات'])}
       ${sec.sectors.map(s => `<a class="xsec" href="/sectors" data-go>
         <div class="xsec-t"><b>${esc(s.name)}</b><small>${nf.format(s.members.length)} عضو${s.live ? ` · <span class="lv">${nf.format(s.live)} يبث الحين</span>` : ''}</small></div>
@@ -166,6 +170,7 @@ async function pageHome() {
     }
   }
   reveal(); countUp();
+  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live);
 }
 // الأرقام تعد من صفر لين توصل للرقم الحقيقي
 function countUp() {
@@ -1535,6 +1540,7 @@ const routes = [
   [/^\/dostour$/, 'dostour', pageDostour, 'دستور العدل — البلدة الغامضة'],
   [/^\/sectors$/, 'more', pageSectors, 'مباشر القطاعات — البلدة الغامضة'],
   [/^\/p\/([a-z0-9_-]{2,40})$/, 'more', pagePerson],
+  [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
   [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
   [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
@@ -1595,5 +1601,115 @@ document.addEventListener('click', e => {
   }
 });
 addEventListener('popstate', render);
+
+// ---------- لغز اليوم (سؤال واحد كل يوم + سلسلة أيام) ----------
+const PZK = 'mt_pz';
+const pzLoad = () => { try { return JSON.parse(localStorage.getItem(PZK)) || {}; } catch { return {}; } };
+const pzSave = v => { try { localStorage.setItem(PZK, JSON.stringify(v)); } catch {} };
+const dayAdd = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+function pzStreak(st, day) { return st.last === day || st.last === dayAdd(day, -1) ? st.streak || 0 : 0; }
+function pzLeft() { // الوقت الباقي لين لغز بكرة (نص الليل بتوقيت الإمارات)
+  const n = Date.now() + 4 * 3600e3, m = 864e5 - n % 864e5, h = Math.floor(m / 3600e3), mm = Math.floor(m % 3600e3 / 60e3);
+  return h ? `${nf.format(h)} ساعة و${nf.format(mm)} دقيقة` : `${nf.format(mm)} دقيقة`;
+}
+async function puzzleBox(box, compact) {
+  if (!box) return;
+  let q; try { q = await get('puzzle'); } catch { box.remove(); return; }
+  if (q.none) { box.remove(); return; }
+  const st = pzLoad(), mine = (st.days || {})[q.day];
+  const streak = pzStreak(st, q.day);
+  const flame = n => `<span class="pz-fl${n ? '' : ' off'}">🔥 ${nf.format(n)}</span>`;
+  const draw = res => {
+    const done = res || mine;
+    box.innerHTML = `<div class="pz${done ? ' done' : ''}">
+      <div class="pz-h"><div><span>🧩 لغز اليوم</span><small>${esc(q.kind)}</small></div>${flame(pzStreak(pzLoad(), q.day))}</div>
+      ${q.img ? `<img class="pz-img" src="${esc(thumbOk(q.img))}" alt="">` : ''}
+      <h3>${esc(q.q)}</h3>${q.sub ? `<p class="pz-sub">${esc(q.sub)}</p>` : ''}
+      <div class="pz-o">${q.opts.map((o, i) => {
+        const cls = done ? (i === done.a ? 'ok' : i === done.i ? 'no' : 'dim') : '';
+        return `<button data-pz="${i}" class="${cls}"${done ? ' disabled' : ''}>${esc(o)}</button>`; }).join('')}</div>
+      ${done ? `<div class="pz-r"><b>${done.ok ? '✅ صح عليك!' : '❌ غلط، الجواب الصح مظلل بالأخضر'}</b>
+        <p>${done.plays >= 5 ? `${nf.format(done.pct)}٪ من ${nf.format(done.plays)} شخص جاوبوا صح اليوم` : 'من أوائل اللي جاوبوا اليوم 👏'}</p>
+        <p class="pz-n">سلسلتك ${flame(pzStreak(pzLoad(), q.day))} · لغز جديد بعد ${pzLeft()}</p>
+        <div class="pz-b"><button class="btn" data-pzshare>شارك سلسلتك</button>${done.more ? `<a class="btn ghost" href="${esc(done.more)}" data-go>اعرف أكثر</a>` : ''}${compact ? '' : ''}</div></div>`
+      : `<p class="pz-n">${streak ? `لا تخسر سلسلتك 🔥 ${nf.format(streak)}، جاوب اليوم` : 'جاوب كل يوم وكبّر سلسلتك 🔥'}${q.plays >= 5 ? ` · ${nf.format(q.plays)} شخص جاوبوا اليوم` : ''}</p>`}
+    </div>`;
+  };
+  draw();
+  box.onclick = async e => {
+    if (e.target.closest('[data-pzshare]')) {
+      const s2 = pzLoad(), n = pzStreak(s2, q.day), d = (s2.days || {})[q.day];
+      const text = `🧩 لغز البلدة الغامضة اليوم: ${d && d.ok ? '✅' : '❌'}\nسلسلتي 🔥 ${n} ${n === 1 ? 'يوم' : 'أيام'}\nتقدر تحله؟`;
+      const url = location.origin + '/puzzle';
+      if (navigator.share) { try { await navigator.share({ text, url }); return; } catch (er) { if (er.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(text + '\n' + url); toast('انسخ، الصقه وين ما تبي'); } catch {}
+      return;
+    }
+    const b = e.target.closest('[data-pz]'); if (!b || b.disabled) return;
+    box.querySelectorAll('[data-pz]').forEach(x => x.disabled = true); b.classList.add('pick');
+    let r; try { r = await post('puzzle', { i: +b.dataset.pz }); } catch (er) { toast(er.message); box.querySelectorAll('[data-pz]').forEach(x => x.disabled = false); return; }
+    const s2 = pzLoad(); s2.days ||= {};
+    if (!s2.days[q.day]) {
+      s2.streak = s2.last === dayAdd(q.day, -1) ? (s2.streak || 0) + 1 : s2.last === q.day ? s2.streak || 1 : 1;
+      s2.best = Math.max(s2.best || 0, s2.streak); s2.last = q.day;
+    }
+    s2.days[q.day] = { i: +b.dataset.pz, a: r.a, ok: r.correct, pct: r.pct, plays: r.plays, more: r.more };
+    for (const k of Object.keys(s2.days)) if (k < dayAdd(q.day, -40)) delete s2.days[k];
+    pzSave(s2); draw(s2.days[q.day]);
+    if (r.correct && navigator.vibrate) navigator.vibrate(30);
+  };
+}
+async function pagePuzzle() {
+  const st = pzLoad();
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧩 كل يوم</span>${head('لغز اليوم', 'سؤال واحد كل يوم من أحداث البلدة الحقيقية: القطاعات، دستور العدل، وأرشيف المقاطع')}
+    <div id="pzPage"></div>
+    <div class="pz-how"><h3>كيف تشتغل السلسلة 🔥</h3><p>كل يوم تجاوب فيه تزيد سلسلتك يوم. إذا فوّت يوم، ترجع من الصفر. اللغز يتغير كل يوم الساعة ١٢ الليل بتوقيت الإمارات.</p>
+    ${st.best ? `<p>أطول سلسلة وصلت لها: <b>🔥 ${nf.format(st.best)}</b></p>` : ''}</div></section></div>`;
+  await puzzleBox($('pzPage'));
+}
+
+// ---------- جديد من آخر زيارة ----------
+const cntAr = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : `${nf.format(n)} ${n <= 10 ? few : many}`;
+async function sinceCard() {
+  const box = $('since'); if (!box) return;
+  let prev = +sessionStorage.getItem('mt_seen_s');
+  if (!prev) {
+    prev = +localStorage.getItem('mt_seen') || 0;
+    try { sessionStorage.setItem('mt_seen_s', String(prev || -1)); localStorage.setItem('mt_seen', String(Date.now())); } catch {}
+  }
+  if (!(prev > 0) || Date.now() - prev < 30 * 60e3 || Date.now() - prev > 55 * 864e5 || sessionStorage.getItem('mt_seen_x')) return;
+  let r; try { r = await get('since?t=' + prev); } catch { return; }
+  const rows = [];
+  if (r.news) rows.push(`<li><span>📰</span><div><b>${cntAr(r.news, 'خبر جديد', 'خبرين جداد', 'أخبار جديدة', 'خبر جديد')}</b>${r.newsTop.map(n => `<a href="/news/${esc(n.id)}" data-go>${esc(n.title)}</a>`).join('')}</div></li>`);
+  if (r.reels) rows.push(`<li><span>🎬</span><div><b>${cntAr(r.reels, 'لقطة جديدة', 'لقطتين جداد', 'لقطات جديدة', 'لقطة جديدة')} في الريلز</b>${r.auto ? `<small>منها ${nf.format(r.auto)} لحظة قوية ✂️</small>` : ''}<a href="/reels" data-go>شوفها ‹</a></div></li>`);
+  if (r.streams.length) rows.push(`<li><span>🔴</span><div><b>${nf.format(r.streamsTotal)} بث ميستري من ${nf.format(r.streamers)} ستريمر</b>${r.streams.map(x => `<a href="/p/${esc(x.slug)}" data-go>${esc(x.name)} بث ${x.n === 1 ? 'مرة' : x.n === 2 ? 'مرتين' : nf.format(x.n) + ' مرات'}</a>`).join('')}</div></li>`);
+  if (!rows.length) return;
+  box.innerHTML = `<section class="since"><div class="since-h"><b>✨ من آخر زيارة لك</b><small>${ago(prev)}</small><button aria-label="إخفاء" data-sx>✕</button></div><ul>${rows.join('')}</ul></section>`;
+  box.querySelector('[data-sx]').onclick = () => { try { sessionStorage.setItem('mt_seen_x', '1'); } catch {} box.innerHTML = ''; };
+}
+
+// ---------- مقدمة البلدة (أول زيارة، ومرة كل أسبوع) ----------
+function intro(d, live) {
+  let last = 0; try { last = +localStorage.getItem('mt_intro') || 0; } catch {}
+  if (Date.now() - last < 7 * 864e5 || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData || location.pathname !== '/') return;
+  const imgs = [...(d.news || []).filter(n => n.file).map(n => `/nvid/${n.file.id}.jpg`), ...(live || []).map(m => m.thumb).filter(Boolean), '/bg.jpg'].slice(0, 4);
+  if (imgs.length < 2) return;
+  try { localStorage.setItem('mt_intro', String(Date.now())); } catch {}
+  const el = document.createElement('div'); el.className = 'intro'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `${imgs.map((u, i) => `<div class="ii" style="background-image:url('${esc(u)}');--i:${i}"></div>`).join('')}
+    <div class="iflash"></div><div class="igrain"></div>
+    <div class="ittl"><img src="/logo.svg" alt=""><h1>البلدة الغامضة</h1><p>كل شي عن ميستري تاون</p>${live && live.length ? `<span><i class="ldot"></i> ${nf.format(live.length)} يبثون الحين</span>` : ''}</div>
+    <button class="iskip">تخطّي</button>`;
+  el.style.setProperty('--n', imgs.length);
+  document.body.append(el); document.body.classList.add('intro-on');
+  let gone = false;
+  const end = () => { if (gone) return; gone = true; el.classList.add('out'); document.body.classList.remove('intro-on'); setTimeout(() => el.remove(), 700); };
+  el.onclick = end;
+  // نستنى الصور تحمّل (بحد أقصى ثانيتين) وبعدها نبدأ
+  let ready = 0; const go = () => { if (el.classList.contains('run')) return; el.classList.add('run'); setTimeout(end, imgs.length * 650 + 2300); };
+  imgs.forEach(u => { const im = new Image(); im.onload = im.onerror = () => { if (++ready === imgs.length) go(); }; im.src = u; });
+  setTimeout(go, 2000);
+}
+// تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();
 }

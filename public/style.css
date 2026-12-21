@@ -1114,3 +1114,70 @@ main.pgin>*{animation:pgin .55s cubic-bezier(.2,.7,.2,1) both}
 .cz .case .cst{transform:rotate(-5deg);font-weight:800;border-width:1.5px}
 
 .sh{flex-wrap:wrap}.sh>div{flex:1 1 220px}
+/* ===== لغز اليوم ===== */
+.pz{position:relative;padding:18px;border-radius:20px;background:linear-gradient(160deg,rgba(14,159,110,.16),rgba(8,26,20,.9) 55%);border:1px solid rgba(52,211,153,.22);box-shadow:0 20px 50px -30px rgba(14,159,110,.8);overflow:hidden}
+.pz::after{content:"";position:absolute;inset:-40% -20% auto auto;width:220px;height:220px;background:radial-gradient(circle,rgba(232,199,122,.16),transparent 70%);pointer-events:none}
+.pz-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.pz-h span{font:800 17px "Alexandria",sans-serif;color:var(--ink)}
+.pz-h small{display:block;color:var(--or2);font-size:12.5px;margin-top:2px}
+.pz-fl{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;background:linear-gradient(135deg,#ff8a00,#ff3d3d);color:#fff;font:800 15px "Alexandria",sans-serif;box-shadow:0 6px 20px -6px rgba(255,90,0,.8)}
+.pz-fl.off{background:rgba(255,255,255,.08);box-shadow:none;color:var(--mute);filter:grayscale(1)}
+.pz h3{font-size:19px;line-height:1.7;margin:4px 0 6px;color:var(--ink)}
+.pz-sub{color:var(--mute);font-size:14px;margin:0 0 6px}
+.pz-img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:10px}
+.pz-o{display:grid;gap:9px;margin-top:12px}
+.pz-o button{min-height:50px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--ink);font:600 15.5px "Alexandria",sans-serif;text-align:right;transition:transform .15s,background .25s,border-color .25s,opacity .25s;cursor:pointer}
+.pz-o button:not(:disabled):active{transform:scale(.97)}
+.pz-o button.pick{border-color:var(--or2);background:rgba(232,199,122,.1)}
+.pz-o button.ok{background:rgba(47,191,113,.2);border-color:var(--ok);color:#fff;animation:pzok .5s ease}
+.pz-o button.ok::before{content:"✓ ";color:var(--ok);font-weight:900}
+.pz-o button.no{background:rgba(229,72,77,.16);border-color:var(--bad);animation:pzno .4s ease}
+.pz-o button.dim{opacity:.4}
+@keyframes pzok{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+@keyframes pzno{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.pz-n{color:var(--mute);font-size:13.5px;margin:12px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pz-n .pz-fl{padding:3px 9px;font-size:13px}
+.pz-r{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);animation:pzin .5s ease}
+.pz-r b{font-size:17px}.pz-r p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.pz-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.pz-b .btn{height:42px;font-size:14px}
+@keyframes pzin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.pz-how{margin-top:18px;padding:16px;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
+.pz-how h3{margin:0 0 6px;font-size:16px}.pz-how p{margin:4px 0;color:var(--mute);font-size:14px;line-height:1.8}
+.pzh{margin:22px 0}
+/* ===== جديد من آخر زيارة ===== */
+.since{margin:18px 0 6px;padding:16px;border-radius:18px;background:linear-gradient(135deg,rgba(232,199,122,.12),rgba(8,26,20,.85));border:1px solid rgba(232,199,122,.25);animation:pzin .6s ease}
+.since-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.since-h b{font:800 16px "Alexandria",sans-serif;color:var(--or2)}.since-h small{color:var(--mute);font-size:12.5px;flex:1}
+.since-h button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.07);color:var(--mute);cursor:pointer}
+.since ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.since li{display:flex;gap:10px;align-items:flex-start}
+.since li>span{font-size:20px;line-height:1.4}
+.since li>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.since li b{font-size:15px;color:var(--ink)}.since li small{color:var(--mute);font-size:13px}
+.since li a{color:var(--mute);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.since li a::before{content:"• ";color:var(--or)}
+/* ===== مقدمة البلدة ===== */
+body.intro-on{overflow:hidden}
+.intro{position:fixed;inset:0;z-index:9999;background:#000;overflow:hidden;cursor:pointer;transition:opacity .7s ease,transform .7s ease}
+.intro.out{opacity:0;transform:scale(1.06);pointer-events:none}
+.intro .ii{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transform:scale(1.25);filter:saturate(1.2) contrast(1.1)}
+.intro.run .ii{animation:iimg .65s cubic-bezier(.2,.7,.2,1) calc(var(--i) * .65s) forwards}
+.intro.run .ii:nth-of-type(odd){transform-origin:20% 30%}.intro.run .ii:nth-of-type(even){transform-origin:80% 70%}
+@keyframes iimg{0%{opacity:1;transform:scale(1.25)}85%{opacity:1}100%{opacity:1;transform:scale(1.05)}}
+.intro::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.85)),linear-gradient(to top,rgba(4,16,12,.95),transparent 55%);pointer-events:none;z-index:2}
+.intro .iflash{position:absolute;inset:0;background:#fff;opacity:0;z-index:3;pointer-events:none}
+.intro.run .iflash{animation:ifl .65s ease 0s var(--n)}
+@keyframes ifl{0%{opacity:.55}18%{opacity:0}100%{opacity:0}}
+.intro .igrain{position:absolute;inset:-50%;z-index:2;opacity:.04;pointer-events:none;background-image:repeating-radial-gradient(circle at 17% 32%,#fff 0 1px,transparent 1px 3px);animation:igr .4s steps(3) infinite}
+@keyframes igr{0%{transform:translate(0,0)}33%{transform:translate(-3%,2%)}66%{transform:translate(2%,-3%)}}
+.intro .ittl{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;opacity:0;padding:20px}
+.intro.run .ittl{animation:ittl 1.4s cubic-bezier(.2,.7,.2,1) calc(var(--n) * .65s) forwards}
+.intro.run .ii:last-of-type{animation:iimg .65s cubic-bezier(.2,.7,.2,1) calc(var(--i) * .65s) forwards,iblur 1.4s ease calc(var(--n) * .65s) forwards}
+@keyframes iblur{to{filter:blur(6px) brightness(.45) saturate(1.2)}}
+@keyframes ittl{0%{opacity:0;transform:scale(.9);letter-spacing:.3em}100%{opacity:1;transform:none;letter-spacing:0}}
+.intro .ittl img{width:76px;height:76px;filter:hue-rotate(110deg) saturate(.85) drop-shadow(0 0 24px rgba(14,159,110,.8))}
+.intro .ittl h1{margin:0;font:900 clamp(38px,11vw,72px) "Alexandria",sans-serif;color:#fff;text-shadow:0 0 40px rgba(14,159,110,.7),0 4px 30px rgba(0,0,0,.8);background:linear-gradient(90deg,#fff 30%,var(--or2) 50%,#fff 70%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:ishine 2s ease calc(var(--n) * .65s + .4s) both}
+@keyframes ishine{from{background-position:120% 0}to{background-position:-20% 0}}
+.intro .ittl p{margin:0;color:var(--or2);font:700 16px "Alexandria",sans-serif;letter-spacing:.02em}
+.intro .ittl span{margin-top:8px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(229,72,77,.18);border:1px solid rgba(229,72,77,.5);color:#fff;font:700 14px "Alexandria",sans-serif}
+.intro .iskip{position:absolute;z-index:5;top:max(16px,env(safe-area-inset-top));left:16px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font:600 14px "Alexandria",sans-serif;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}

@@ -737,8 +737,29 @@ setInterval(async () => {
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const sec = require('./sectors.js')({ db, save });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
+const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
+// سجل البثوث: كل بث ميستري بدأ (عشان «جديد من آخر زيارة»)
+db.streamLog ??= {};
+function logStreams(items) {
+  const cut = Date.now() - 45 * 864e5;
+  for (const k of items) {
+    const raw = String(k.since || ''); let t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(raw) ? raw.replace(' ', 'T') : raw.replace(' ', 'T') + 'Z');
+    if (!t) continue;
+    const L = db.streamLog[k.slug] ??= { name: k.name, s: [] };
+    L.name = k.name;
+    if (!L.s.includes(t)) L.s.push(t);
+    L.s = L.s.filter(x => x > cut).slice(-80);
+  }
+}
+function sinceInfo(t) {
+  const news = db.news.filter(n => Date.parse(n.date) > t).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const reels = Object.values(db.kickClips || {}).filter(k => k.status === 'ready' && !k.hidden && Date.parse(k.created) > t);
+  const streams = Object.entries(db.streamLog).map(([slug, L]) => ({ slug, name: L.name, n: L.s.filter(x => x > t).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  return { news: news.length, newsTop: news.slice(0, 3).map(n => ({ id: n.id, title: n.title })), reels: reels.length, auto: reels.filter(k => k.auto).length,
+    streams: streams.slice(0, 5), streamsTotal: streams.reduce((s, x) => s + x.n, 0), streamers: streams.length };
+}
 let hlPb = {};
-const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); }, extra: sec.slugs, onLive: (k, main) => {
+const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); }, extra: sec.slugs, onLive: (k, main) => {
   // قنوات الأرشيف: تنبيه لكل الأجهزة. أعضاء القطاعات: بس للي ضغط «نبّهني لما يبث» في صفحته
   if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
   else { const m = sec.slugs().find(x => x.slug === k.slug); push.sendWhere(s => (s.live || []).includes(k.slug), { title: `🔴 ${m ? m.name : k.name} بدأ يبث الحين`, body: k.title, url: '/p/' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }); }
@@ -874,6 +895,19 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- أرشيف بثوث كيك ----
     if (p.startsWith('/vod/') && (req.method === 'GET' || req.method === 'HEAD')) return kick.serve(req, res, p.slice(5), SEC);
+    // ---- لغز اليوم ----
+    if (p === '/api/puzzle' && req.method === 'GET') return send(res, 200, pz.get(), undefined, { 'Cache-Control': 'no-cache' });
+    if (p === '/api/puzzle' && req.method === 'POST') {
+      if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
+      const r = pz.answer(ip, (await readBody(req)).i);
+      return send(res, r.error ? 400 : 200, r);
+    }
+    // ---- جديد من آخر زيارة ----
+    if (p === '/api/since' && req.method === 'GET') {
+      const t = Math.floor(+Q.t / 60e3) * 60e3;
+      if (!(t > Date.now() - 60 * 864e5 && t < Date.now())) return send(res, 400, { error: 'وقت غلط' });
+      return send(res, 200, sinceInfo(t), undefined, { 'Cache-Control': 'public, max-age=60' });
+    }
     if (p === '/api/kickvods' && req.method === 'GET') return send(res, 200, kick.list(), undefined, { 'Cache-Control': 'public, max-age=60' });
     // ---- البوابة: موسوعة، تحدّي، مباشر، أخبار ----
     if (p.startsWith('/api/bf')) { const r = await bf.route(req, res, p, Q, ip, { send, readBody }); if (r !== false) return; }
@@ -1087,7 +1121,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return serveFile(res, PUB, 'index.html');
     if (p === '/' || /^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), 'public, max-age=3600');
   } catch (e) {
