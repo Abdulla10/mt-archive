@@ -5,7 +5,13 @@ const crypto = require('node:crypto');
 
 module.exports = function insight({ db, save, log, rawVideos, ents, mentions, people, kickClips }) {
   db.inflSnap ??= {};   // يوم → { key: إجمالي مشاهدات كل مقاطعه } (عشان نحسب نمو المشاهدات مع الوقت)
-  db.events ??= [];     // الأحداث المكتشفة (تنتظر المراجعة)
+  // الأحداث المكتشفة لها قائمة خاصة (db.detected)، مو نفس «الأحداث الكبيرة» اللي يكتبها صاحب الموقع (db.events)
+  db.detected ??= [];
+  if (Array.isArray(db.events) && db.events.some(e => e && (e.topic || e.status))) {
+    db.detected.push(...db.events.filter(e => e && (e.topic || e.status)));
+    db.events = db.events.filter(e => !(e && (e.topic || e.status)));
+    save();
+  }
   const DAY = 864e5;
   const dayOf = t => new Date(t + 4 * 3600e3).toISOString().slice(0, 10);
   const norm = s => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/عبد\s+/g, 'عبد');
@@ -128,12 +134,12 @@ module.exports = function insight({ db, save, log, rawVideos, ents, mentions, pe
     let added = 0;
     for (const g of merged.slice(0, 10)) {
       const ids = new Set(g.clips.map(c => c.id));
-      const ex = db.events.find(e => Date.now() - Date.parse(e.found) < 72 * 3600e3 && (e.topic === g.topic || e.clips.filter(c => ids.has(c.id)).length / Math.min(ids.size, e.clips.length) >= .5));
+      const ex = db.detected.find(e => Date.now() - Date.parse(e.found) < 72 * 3600e3 && (e.topic === g.topic || e.clips.filter(c => ids.has(c.id)).length / Math.min(ids.size, e.clips.length) >= .5));
       if (ex) { if (ex.status === 'suggested') Object.assign(ex, { clips: g.clips.slice(0, 30), n: g.n, chans: g.chans, speed: g.speed, views: g.views, level: g.level, labels: [...new Set([...ex.labels, ...g.labels])].slice(0, 6), updated: new Date().toISOString() }); continue; }
-      db.events.unshift({ id: crypto.randomBytes(5).toString('hex'), topic: g.topic, label: g.label, labels: g.labels.slice(0, 6), kind: g.kind, clips: g.clips.slice(0, 30), n: g.n, chans: g.chans, base: g.base, first: g.first, speed: g.speed, views: g.views, level: g.level, status: 'suggested', found: new Date().toISOString() });
+      db.detected.unshift({ id: crypto.randomBytes(5).toString('hex'), topic: g.topic, label: g.label, labels: g.labels.slice(0, 6), kind: g.kind, clips: g.clips.slice(0, 30), n: g.n, chans: g.chans, base: g.base, first: g.first, speed: g.speed, views: g.views, level: g.level, status: 'suggested', found: new Date().toISOString() });
       added++;
     }
-    db.events = db.events.filter(e => e.status !== 'suggested' || Date.now() - Date.parse(e.found) < 7 * DAY).slice(0, 300);
+    db.detected = db.detected.filter(e => e.status !== 'suggested' || Date.now() - Date.parse(e.found) < 7 * DAY).slice(0, 300);
     if (added) { log(`اكتشاف الأحداث: ${added} حدث جديد ينتظر مراجعتك`); }
     save();
     return added;
@@ -142,10 +148,10 @@ module.exports = function insight({ db, save, log, rawVideos, ents, mentions, pe
   setTimeout(() => { try { snapshot(); detect(); } catch (e) { log('اكتشاف الأحداث: ' + e.message); } }, 60e3);
 
   function admin(route, body, send, res) {
-    if (route === 'ev-list') return send(res, 200, { items: db.events.slice(0, 60) });
+    if (route === 'ev-list') return send(res, 200, { items: db.detected.slice(0, 60) });
     if (route === 'ev-run') { const n = detect(); return send(res, 200, { ok: true, added: n }); }
     if (route === 'ev-set') {
-      const e = db.events.find(x => x.id === body.id); if (!e) return send(res, 404, { error: 'مو موجود' });
+      const e = db.detected.find(x => x.id === body.id); if (!e) return send(res, 404, { error: 'مو موجود' });
       if (!['approved', 'dismissed', 'suggested'].includes(body.status)) return send(res, 400, { error: 'حالة غلط' });
       e.status = body.status; e.note = String(body.note || '').slice(0, 300); e.reviewed = new Date().toISOString(); save();
       return send(res, 200, { ok: true });

@@ -774,7 +774,7 @@ const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d
     { k: 'كيك: الريلز (الكلبات)', ok: !C.lastError, last: at(C.lastRun), err: C.lastError || null, run: !!C.running, note: `${C.ready} جاهز · ${C.queued} بالدور · ${C.failed} فشل` },
     { k: 'اللقطات التلقائية', ok: !H.lastError, err: H.lastError || null, note: H.on ? 'شغّالة' : 'موقفة' },
     { k: 'قناة البلدة على كيك', ok: !CH.lastError, err: CH.lastError || null, run: !!CH.running, note: CH.on ? 'مفعّلة' : 'موقفة' },
-    { k: 'اكتشاف الأحداث', ok: true, last: db.state.lastDetect || null, note: `${(db.events || []).filter(e => e.status === 'suggested').length} حدث ينتظر المراجعة` },
+    { k: 'اكتشاف الأحداث', ok: true, last: db.state.lastDetect || null, note: `${(db.detected || []).filter(e => e.status === 'suggested').length} حدث ينتظر المراجعة` },
     { k: 'النسخ الاحتياطية', ok: !!db.state.lastBackup, last: db.state.lastBackup || null, note: 'كل يوم نسخة، نحتفظ بآخر ١٤' },
   ];
 } });
