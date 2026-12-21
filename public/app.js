@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/observatory', '🛰️', 'المرصد الإعلامي', 'نشاط البلدة بالأرقام والرسوم'],
     ['/streams', '🔴', 'أرشيف البثوث', 'كل البثوث المحفوظة بفصولها ولحظاتها'],
     ['/events', '🧩', 'أحداث البلدة', 'كل حدث بمراحله ومن كل الزوايا'],
     ['/studio', '🎨', 'استوديو التصاميم', 'صمّم بطاقة للسناب والتيك توك والإكس'],
@@ -1678,6 +1679,7 @@ const routes = [
   [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', pageVod, 'بث محفوظ — البلدة الغامضة'],
+  [/^\/observatory$/, 'wiki', pageObservatory, 'المرصد الإعلامي — البلدة الغامضة'],
   [/^\/streams$/, 'live', pageStreams, 'أرشيف البثوث — البلدة الغامضة'],
   [/^\/c\/(\w{8})$/, 'live', pageClip, 'لقطة — البلدة الغامضة'],
   [/^\/clips$/, 'live', pageClips, 'لقطات الجمهور — البلدة الغامضة'],
@@ -2352,7 +2354,7 @@ async function pageInfluence() {
   view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">📈 مؤشر النفوذ</span>${head('أكثر الشخصيات انتشاراً', 'محسوب من مقاطع الأرشيف الحقيقية. يقيس الانتشار الإعلامي في المقاطع، <b>مو القوة الحقيقية داخل اللعبة</b>')}
     <div class="ftypes" id="inP">${[['day', 'اليوم'], ['week', 'هالأسبوع'], ['month', 'هالشهر']].map(([k, v]) => `<button class="${k === per ? 'on' : ''}" data-p="${k}">${v}</button>`).join('')}</div>
     <div id="inL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(4)}</div></div>
-    <details class="fpanel"><summary>🧮 كيف ينحسب المؤشر؟</summary><div style="padding:0 14px 14px" id="inF"></div></details></section></div>`;
+    <details class="fpanel"><summary>🧮 كيف ينحسب المؤشر؟</summary><div style="padding:0 14px 14px" id="inF"></div></details><a class="hslink" href="/observatory" data-go>🛰️ المرصد الإعلامي الكامل: القطاعات والقنوات والأحداث والرسوم وتصدير CSV ‹</a></section></div>`;
   async function load() {
     history.replaceState(null, '', '/influence' + (per !== 'week' ? '?p=' + per : ''));
     let d; try { d = await get('influence?period=' + per); } catch { $('inL').innerHTML = '<div class="empty">ما قدرنا نجيب المؤشر، جرّب مرة ثانية</div>'; return; }
@@ -3052,6 +3054,51 @@ async function pageVod(u) {
   $('vCut').onclick = () => { V.pause(); playVod(Object.assign(document.createElement('b'), { dataset: { vod: u, vname: d.name, vtitle: d.title, vdate: d.date, vslug: d.slug } }), V.currentTime); };
   if ($('vRes')) $('vRes').onclick = e => { seek(saved.t); e.target.remove(); };
   if ($('vQ')) $('vQ').oninput = e => { const q = e.target.value.trim().toLowerCase(); view.querySelectorAll('#vCh li').forEach(li => { li.hidden = q && !li.textContent.toLowerCase().includes(q); }); };
+}
+
+// ================= المرصد الإعلامي =================
+function obsChart(rows, key, label, fmt = v => nf.format(v)) {
+  const mx = Math.max(1, ...rows.map(r => r[key])), W = 640, H = 170, bw = W / rows.length, step = Math.ceil(rows.length / 8);
+  return `<div class="ocw"><svg class="ich och" viewBox="0 0 ${W} ${H + 26}" role="img" aria-label="${esc(label)}">${rows.map((r, i) => { const h = r[key] / mx * H, x = W - (i + 1) * bw; return `<g class="ob" data-v="${esc(r.lbl)}: ${esc(fmt(r[key]))}"><rect x="${(x + 2).toFixed(1)}" y="0" width="${(bw - 4).toFixed(1)}" height="${H}" fill="transparent"/><rect x="${(x + 2).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, bw - 4).toFixed(1)}" height="${Math.max(h, r[key] ? 2 : 0).toFixed(1)}" rx="2"/>${i % step === 0 ? `<text class="xl" x="${(x + bw / 2).toFixed(1)}" y="${H + 18}" text-anchor="middle">${esc(String(r.lbl).slice(-5))}</text>` : ''}</g>`; }).join('')}</svg><p class="hint ocv">اضغط على أي عمود تشوف رقمه</p></div>`;
+}
+const dlt = (c, p) => { if (!p && !c) return '<i class="eq">—</i>'; if (!p) return '<i class="up">جديد</i>'; const x = Math.round((c - p) / p * 100); return x > 0 ? `<i class="up">▲ ${nf.format(x)}٪</i>` : x < 0 ? `<i class="dn">▼ ${nf.format(-x)}٪</i>` : '<i class="eq">= 0٪</i>'; };
+async function pageObservatory() {
+  const P = new URLSearchParams(location.search), st = { period: ['day', 'week', 'month', 'year'].includes(P.get('period')) ? P.get('period') : 'week', ch: P.get('ch') || '', sector: P.get('sector') || '' };
+  const PL = { day: 'آخر ٢٤ ساعة', week: 'آخر ٧ أيام', month: 'آخر ٣٠ يوم', year: 'آخر سنة' };
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🛰️ المرصد الإعلامي</span>${head('نشاط البلدة بالأرقام', 'كل الأرقام محسوبة من أرشيف الموقع الحقيقي، ومع كل رقم مقارنة بالفترة اللي قبلها')}
+    <div class="ftypes" id="obP">${Object.entries({ day: 'يومي', week: 'أسبوعي', month: 'شهري', year: 'سنوي' }).map(([k, v]) => `<button data-p="${k}" class="${k === st.period ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <div class="fgrid fbox" id="obF"><label>القناة<select data-f="ch"><option value="">كل القنوات</option></select></label><label>القطاع (للشخصيات)<select data-f="sector"><option value="">كل القطاعات</option></select></label></div>
+    <div id="obB"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(4)}</div></div></section></div>`;
+  let first = true;
+  async function load() {
+    const qs = Object.entries(st).filter(([k, v]) => v && !(k === 'period' && v === 'week')).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+    history.replaceState(null, '', '/observatory' + (qs ? '?' + qs : ''));
+    let d; try { d = await get('observatory?' + Object.entries(st).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&')); } catch { $('obB').innerHTML = '<div class="empty">ما قدرنا نجيب الأرقام، جرّب مرة ثانية</div>'; return; }
+    if (first) { first = false; const f = $('obF'); f.querySelector('[data-f=ch]').insertAdjacentHTML('beforeend', d.chList.map(c => `<option>${esc(c)}</option>`).join('')); f.querySelector('[data-f=sector]').insertAdjacentHTML('beforeend', d.secList.map(c => `<option>${esc(c)}</option>`).join('')); f.querySelectorAll('[data-f]').forEach(el => { el.value = st[el.dataset.f]; el.onchange = () => { st[el.dataset.f] = el.value; load(); }; }); }
+    const csv = t => `<a class="csvb" href="/api/observatory.csv?type=${t}&${Object.entries(st).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&')}" download>⬇️ CSV</a>`;
+    const lab = d.period === 'year' ? 'شهر' : d.period === 'day' ? 'ساعة' : 'يوم';
+    $('obB').innerHTML = `<p class="hint">${PL[d.period]} (${date(d.from)} ← ${date(d.to)}) مقارنة بنفس المدة اللي قبلها${st.ch ? ' · القناة: ' + esc(st.ch) : ''}</p>
+      <div class="okpi">${d.kpi.map(k => `<div><b>${k.k === 'views' ? nc.format(k.cur) : nf.format(k.cur)}</b><span>${esc(k.label)}</span>${dlt(k.cur, k.prev)}<small>قبلها: ${k.k === 'views' ? nc.format(k.prev) : nf.format(k.prev)}</small>${k.note ? `<em>${esc(k.note)}</em>` : ''}</div>`).join('')}</div>
+      <h3 class="sh3">معدّل نشر المقاطع <small>كل ${lab}</small> ${csv('series')}</h3>${obsChart(d.series, 'clips', 'المقاطع')}
+      <h3 class="sh3">المشاهدات المجمّعة للمقاطع اللي نزلت <small>كل ${lab}</small></h3>${obsChart(d.series, 'views', 'المشاهدات', v => nc.format(v))}
+      <h3 class="sh3">البثوث المحفوظة <small>ساعات كل ${lab}</small></h3>${obsChart(d.series, 'hours', 'ساعات البثوث', v => nf.format(v) + ' ساعة')}
+      <h3 class="sh3">👤 أكثر الشخصيات انتشاراً ${csv('chars')}</h3>${d.chars.length ? `<div class="otbl"><table><thead><tr><th>#</th><th>الشخصية</th><th>مقاطع</th><th>التغيّر</th><th>قنوات</th></tr></thead><tbody>${d.chars.slice(0, 15).map((r, i) => `<tr><td>${nf.format(i + 1)}</td><td><a href="/history/${esc(ikey(r.key))}" data-go>${esc(r.name)}</a>${r.sector ? `<small>${esc(r.sector)}</small>` : ''}</td><td>${nf.format(r.clips)}</td><td>${dlt(r.clips, r.prevClips)}</td><td>${nf.format(r.channels)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">ما في مقاطع عن الشخصيات بهالفترة</p>'}
+      <h3 class="sh3">🏛️ أكثر القطاعات نشاطاً ${csv('sectors')}</h3>${d.sectors.length ? `<div class="otbl"><table><thead><tr><th>القطاع</th><th>مقاطع</th><th>التغيّر</th><th>أعضاء</th></tr></thead><tbody>${d.sectors.map(r => `<tr><td>${esc(r.name)}</td><td>${nf.format(r.clips)}</td><td>${dlt(r.clips, r.prevClips)}</td><td>${nf.format(r.members)}</td></tr>`).join('')}</tbody></table></div><p class="hint">مقاطع القطاع = المقاطع اللي تذكر أي عضو فيه أو اسم القطاع (المقطع ينحسب مرة وحدة)</p>` : '<p class="hint">ما في نشاط للقطاعات بهالفترة</p>'}
+      <h3 class="sh3">📺 أكثر القنوات نشاطاً ${csv('channels')}</h3>${d.channels.length ? `<div class="otbl"><table><thead><tr><th>القناة</th><th>مقاطع</th><th>التغيّر</th><th>متوسط المشاهدات</th></tr></thead><tbody>${d.channels.slice(0, 15).map(r => `<tr><td>${esc(r.name)}</td><td>${nf.format(r.clips)}</td><td>${dlt(r.clips, r.prevClips)}</td><td>${nc.format(r.avg)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">ما نزلت مقاطع بهالفترة</p>'}
+      <h3 class="sh3">🧩 الأحداث</h3>${d.events.length ? `<div class="chips">${d.events.map(e => `<a class="chip" href="/e/${esc(e.id)}" data-go>${esc(e.title)} · ${nf.format(e.n)} مقطع</a>`).join('')}</div>` : '<p class="hint">ما في أحداث منشورة بهالفترة</p>'}
+      ${d.spikes.length ? `<h4 class="hsh">📈 مواضيع ارتفعت فجأة (اكتشاف تلقائي)</h4><ul class="chg">${d.spikes.map(s => `<li><time>${date(s.first)}</time> «${esc(s.label)}»: ${nf.format(s.n)} مقطع من ${nf.format(s.chans)} قنوات · أهمية ${esc(s.level)}${s.status === 'suggested' ? ' · تنتظر مراجعة الإدارة' : ''}</li>`).join('')}</ul>` : ''}
+      <h3 class="sh3">🗂️ السجل التاريخي اليومي ${csv('history')}</h3>${d.hist.length > 1 ? obsChart(d.hist.map(h => ({ ...h, lbl: h.day })), 'clips', 'إجمالي المقاطع') + `<p class="hint">لقطة كل يوم لإجمالي الأرشيف. عندنا ${nf.format(d.hist.length)} يوم مسجّل.</p>` : `<p class="hint">الموقع يسجّل لقطة يومية لأرقام الأرشيف من اليوم. عندنا ${nf.format(d.hist.length)} يوم للحين، والرسم يطلع من ثاني يوم.</p>`}
+      <details class="fpanel"><summary>🧮 كيف نحسب؟ ومن وين الأرقام؟</summary><div style="padding:0 14px 14px" class="legal"><ul>
+        <li><b>المقاطع:</b> مقاطع يوتيوب المؤكدة إنها عن ميستري تاون في أرشيف الموقع، حسب تاريخ نزولها.</li>
+        <li><b>المشاهدات المجمّعة:</b> مجموع أرقام المشاهدة اللي يعطيها يوتيوب للمقاطع. هي مو عدد أشخاص: نفس الشخص ممكن يشوف أكثر من مقطع. <b>ما عندنا عدد المشاهدين الفريدين.</b></li>
+        <li><b>انتشار الشخصية:</b> عدد المقاطع اللي ينذكر اسمها (أو أسماؤها الثانية) في عنوانها.</li>
+        <li><b>البثوث المباشرة:</b> كل مرة ستريمر من ميستري يبدأ بث على كيك ونرصده (آخر ٤٥ يوم). <b>البثوث المحفوظة:</b> اللي انحفظت في الموقع ومدتها.</li>
+        <li><b>التغيّر:</b> الفرق بالنسبة المئوية بين الفترة الحالية واللي قبلها بنفس الطول.</li></ul>
+        <p>آخر تحديث: يوتيوب ${d.updated.youtube ? date(d.updated.youtube) + ' ' + tDubai(d.updated.youtube) : '—'} · كيك ${d.updated.kick ? date(d.updated.kick) + ' ' + tDubai(d.updated.kick) : '—'} · آخر لقطة يومية ${d.updated.snapshot ? date(d.updated.snapshot) : '—'}</p></div></details>`;
+  }
+  $('obP').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.period = b.dataset.p; $('obP').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); load(); };
+  view.onclick = e => { const g = e.target.closest('.ob'); if (!g) return; const w = g.closest('.ocw'); w.querySelectorAll('.ob.on').forEach(x => x.classList.remove('on')); g.classList.add('on'); w.querySelector('.ocv').textContent = g.dataset.v; };
+  load();
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)

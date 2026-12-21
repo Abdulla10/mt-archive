@@ -766,6 +766,7 @@ const tr = require('./truth.js')({ db, save, ar, rawVideos: () => portal.rawVide
 const mine = require('./me.js')({ db, save, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList });
 const evx = require('./events.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents(), people: peopleList, hl, publicVideo, detected: () => db.detected });
 const strm = require('./streams.js')({ db, save, ar, sec, evx, DATA_DIR });
+const obsM = require('./obs.js')({ db, save, ins, evx, log, kickLast: () => kick.status().lastRun });
 const memM = require('./memory.js')({ db, ar, ins, evx });
 const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx, memM });
 const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d) => ar.audit(a, d), jobs: () => {
@@ -984,6 +985,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/streams' && req.method === 'GET') return send(res, 200, strm.list(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/streams\/[0-9a-f-]{36}$/.test(p) && req.method === 'GET') { const d = strm.one(p.slice(13)); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'البث هذا مو موجود أو انشال' }); }
     if (p.startsWith('/vodsub/') && req.method === 'GET') return strm.serveSub(res, p.slice(8));
+    if ((p === '/api/observatory' || p === '/api/observatory.csv') && req.method === 'GET') {
+      const per = ['day', 'week', 'month', 'year'].includes(Q.period) ? Q.period : 'week', f = { ch: String(Q.ch || '').slice(0, 80), sector: String(Q.sector || '').slice(0, 60) };
+      if (p.endsWith('.csv')) { const c = obsM.csv(per, f, String(Q.type || '')); return c ? send(res, 200, c, 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="ghamida-${encodeURIComponent(String(Q.type))}-${per}.csv"`, 'Cache-Control': 'no-cache' }) : send(res, 400, { error: 'نوع التقرير غلط' }); }
+      return send(res, 200, fCached('obs:' + per + ':' + f.ch + ':' + f.sector, 60e3, () => obsM.report(per, f)), undefined, { 'Cache-Control': 'public, max-age=60' });
+    }
     if (p === '/api/events' && req.method === 'GET') return send(res, 200, { items: evx.list() }, undefined, { 'Cache-Control': 'public, max-age=60' });
     if (/^\/api\/events\/[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const e = evx.one(p.slice(12)); return e ? send(res, 200, e, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'الحدث مو موجود' }); }
     if (p === '/api/myfeed' && req.method === 'GET') return send(res, 200, mine.feed(Q), undefined, { 'Cache-Control': 'public, max-age=120' });
@@ -1276,7 +1282,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events|history|streams|observatory)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
