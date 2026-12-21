@@ -1649,6 +1649,7 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/history\/([cf]\d{1,5}|p-[a-z0-9_-]{2,40})$/, 'wiki', pageHistory, 'السجل التاريخي — البلدة الغامضة'],
   [/^\/events$/, 'wiki', pageEvents, 'أحداث البلدة — البلدة الغامضة'],
   [/^\/e\/([a-f0-9]{10})$/, 'wiki', pageEventOne, 'أحداث البلدة — البلدة الغامضة'],
   [/^\/privacy$/, 'home', pagePrivacy, 'سياسة الخصوصية — البلدة الغامضة'],
@@ -2251,7 +2252,7 @@ async function dossierInto(box, key) {
   let d; try { d = await get('dossier?key=' + encodeURIComponent(key)); } catch { box.innerHTML = ''; return; }
   const facts = d.facts.filter(f => f.type !== 'alias'), aliases = d.facts.filter(f => f.type === 'alias');
   const empty = !d.current && !d.career.length && !d.facts.length && !d.rels.length;
-  box.innerHTML = `<section class="sec dos">${head('📁 الملف الموثّق', d.updated ? `آخر تحديث: ${date(d.updated)}` : 'كل معلومة هني لها مصدر، واللي ما تأكدت مكتوب عليها «غير مؤكد»')}
+  box.innerHTML = `<section class="sec dos"><a class="hslink" href="/history/${esc(ikey(key))}" data-go>📜 السجل التاريخي الكامل: الخط الزمني، المناصب، النشاط، والمقاطع ‹</a>${head('📁 الملف الموثّق', d.updated ? `آخر تحديث: ${date(d.updated)}` : 'كل معلومة هني لها مصدر، واللي ما تأكدت مكتوب عليها «غير مؤكد»')}
     ${empty ? '<div class="empty">ما في معلومات موثّقة عنه للحين. المعلومات تنضاف بس لما يكون لها مصدر يثبتها.</div>' : ''}
     ${d.current ? `<div class="dcur"><small>المنصب الحالي</small><b>${esc(d.current.rank)}</b><span>${esc(d.current.sector)}</span><em>المصدر: ${esc(d.current.src)}</em></div>` : ''}
     ${aliases.length ? `<div class="dblk"><h3>أسماء ثانية</h3><div class="chips">${aliases.map(a => `<span class="chip">${esc(a.text)} ${okBadge(a.status === 'confirmed')}</span>`).join('')}</div></div>` : ''}
@@ -2935,6 +2936,47 @@ async function pageEventOne(eid) {
 }
 // زر «نفس اللحظة في بثه»: يشغّل البث المحفوظ من الثانية المحددة
 document.addEventListener('click', e => { const b = e.target.closest('[data-vt]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); playVod(b, +b.dataset.vt); } }, true);
+
+// ================= ذاكرة الشخصيات: السجل التاريخي =================
+const HTK = { seen: '👁️', fact: '📌', promo: '📋', rel: '🕸️', event: '🧩' };
+const okTag = ok => ok ? '' : ' <i class="dno">⚠️ غير مؤكد</i>';
+const span = (a, b) => a ? (b ? `${date(a)} ← ${date(b)}` : `من ${date(a)}`) : b ? `لين ${date(b)}` : 'بدون تاريخ';
+async function pageHistory(k) {
+  const d = await get('history/' + k); document.title = d.name + ' — السجل التاريخي';
+  const mo = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'short', timeZone: 'UTC' });
+  const nav = [['hsT', '🕰️ الخط الزمني'], d.positions.length || d.current ? ['hsP', '📋 المناصب'] : null, d.affil.length ? ['hsA', '🏴 الانتماءات'] : null, d.rels.length ? ['hsR', '🕸️ العلاقات'] : null, d.events.length ? ['hsE', '🧩 الأحداث'] : null, d.quotes.length ? ['hsQ', '💬 عبارات'] : null, d.stats ? ['hsS', '📈 النشاط'] : null, ['hsM', '🎬 المقاطع والبثوث'], d.changes.length ? ['hsC', '✏️ التعديلات'] : null].filter(Boolean);
+  view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="${esc(d.url)}" data-go>${I.back} ${esc(d.name)}</a>
+    <span class="kicker">📜 ذاكرة الشخصية</span>${head(esc(d.name) + ' — السجل التاريخي', [d.sector, d.updated ? 'آخر تحديث للملف ' + date(d.updated) : ''].filter(Boolean).map(esc).join(' · '))}
+    <div class="sc-sum"><div><b>${d.first ? date(d.first.t) : '—'}</b><span>أول ظهور موثّق</span></div><div><b>${d.last ? date(d.last.t) : '—'}</b><span>آخر ظهور موثّق</span></div><div><b>${d.stats ? nf.format(d.stats.total) : '0'}</b><span>مقطع ذكره</span></div></div>
+    <p class="hint">«أول وآخر ظهور» يعني أول وآخر مرة ظهر في الأرشيف اللي عندنا بس. <b>آخر ظهور مو دليل إنه طلع من اللعبة.</b> اللي عليه ⚠️ ما تأكد بمصدر.</p>
+    ${d.aliases.length ? `<div class="chips">${d.aliases.map(a => `<span class="chip">يُعرف بـ «${esc(a.text)}»${a.ok ? '' : ' ⚠️'}</span>`).join('')}</div>` : ''}
+    <nav class="mnav">${nav.map(([i, t]) => `<a href="#${i}">${t}</a>`).join('')}</nav>
+    <div id="hsT" class="mblk"><h3 class="sh3">🕰️ الخط الزمني</h3><input id="hsQ0" class="hsq" type="search" placeholder="ابحث في تاريخه (منصب، حدث، اسم…)"><ol class="dtl hst" id="hsTl"></ol></div>
+    ${d.positions.length || d.current ? `<div id="hsP" class="mblk"><h3 class="sh3">📋 المناصب</h3>${d.current ? `<div class="dcur"><small>المنصب الحالي</small><b>${esc(d.current.rank)}</b><span>${esc(d.current.sector)}</span><em>المصدر: ${esc(d.current.src)}</em></div>` : ''}<ol class="dtl">${d.positions.map(x => `<li><time>${span(x.date, x.end)}</time><b>${esc(x.title)}${x.sector ? ' · ' + esc(x.sector) : ''}${okTag(x.ok)}</b>${x.end ? '<span class="hint">منصب سابق</span>' : ''}${srcHtml(x.sources)}</li>`).join('')}</ol></div>` : ''}
+    ${d.affil.length ? `<div id="hsA" class="mblk"><h3 class="sh3">🏴 الانتماءات</h3><ol class="dtl">${d.affil.map(x => `<li><time>${span(x.date, x.end)}</time><b>${esc(x.title)}${okTag(x.ok)}</b><span class="hint">${x.end ? 'سابق' : 'حالي حسب آخر مصدر'}</span>${srcHtml(x.sources)}</li>`).join('')}</ol></div>` : ''}
+    ${d.rels.length ? `<div id="hsR" class="mblk"><h3 class="sh3">🕸️ العلاقات <a class="more" href="/relations?focus=${encodeURIComponent(d.key)}" data-go>في الشبكة ‹</a></h3><ul class="drel">${d.rels.map(r => `<li><span class="rt rt-${esc(r.type)}">${esc(r.typeName)}</span> <a href="${esc(r.otherUrl)}" data-go>${esc(r.other)}</a> <small>${r.status === 'past' ? 'سابقة' : 'حالية'}${r.since ? ' · من ' + date(r.since) : ''}</small>${okTag(r.ok)}${srcHtml(r.sources)}</li>`).join('')}</ul></div>` : ''}
+    ${d.events.length ? `<div id="hsE" class="mblk"><h3 class="sh3">🧩 أحداث شارك فيها</h3><div class="dcl">${d.events.map(e => `<a class="dcc" href="/e/${esc(e.id)}" data-go><span class="dcv">${e.thumb ? `<img src="${esc(thOk(e.thumb))}" alt="" loading="lazy">` : '<i>🧩</i>'}</span><span class="dcb"><small class="stp">${date(e.date)}</small><b>${esc(e.title)}</b><small>${nf.format(e.n)} مقطع وبث</small></span></a>`).join('')}</div></div>` : ''}
+    ${d.quotes.length ? `<div id="hsQ" class="mblk"><h3 class="sh3">💬 عبارات مشهورة</h3>${d.quotes.map(q => `<blockquote class="hsqt">«${esc(q.text)}»${okTag(q.ok)}<small>${q.date ? date(q.date) : ''}</small>${srcHtml(q.sources)}</blockquote>`).join('')}</div>` : ''}
+    ${d.stats ? `<div id="hsS" class="mblk"><h3 class="sh3">📈 النشاط عبر الزمن</h3><p class="hint">${nf.format(d.stats.total)} مقطع ذكره · ${nc.format(d.stats.views)} مشاهدة مجمّعة لهالمقاطع (مو عدد أشخاص) · ${nf.format(d.stats.channels.length)} قناة</p>
+      ${d.years.length > 1 ? `<h4 class="hsh">المقاطع سنة بسنة</h4>${barChart(d.years.map(y => ({ ...y, lbl: String(y.y), short: String(y.y) })), 'n', 'المقاطع السنوية')}` : ''}
+      <h4 class="hsh">المقاطع شهر بشهر</h4>${barChart(d.stats.months.map(m => ({ ...m, lbl: m.month, short: mo.format(new Date(m.month + '-01T00:00:00Z')) })), 'C', 'المقاطع الشهرية')}
+      <h4 class="hsh">نقاط الانتشار أسبوع بأسبوع</h4>${barChart(d.stats.weeks.map(w => ({ ...w, lbl: w.end, short: w.end.slice(8) + '/' + w.end.slice(5, 7) })), 'score', 'النقاط الأسبوعية')}
+      <a class="more" href="/influence/${esc(ikey(d.key))}" data-go>كيف تنحسب النقاط ‹</a></div>` : ''}
+    <div id="hsM" class="mblk"><h3 class="sh3">🎬 المقاطع والبثوث</h3>
+      ${d.clips.length ? `<h4 class="hsh">أكثر المقاطع مشاهدة</h4><div class="slist">${d.clips.map(clipRow).join('')}</div>` : ''}
+      ${d.vods.length ? `<h4 class="hsh">بثوث ${d.vods.some(v => v.own) ? 'له أو تذكره' : 'تذكره'} (محفوظة في الموقع)</h4><div class="slist">${d.vods.map(v => `<button class="srow" data-vod="${esc(v.id)}" data-vname="${esc(v.ch)}" data-vtitle="${esc(v.title)}" data-vdate="${esc(v.t)}" data-vslug="${esc(v.slug)}"><span class="sth"><img src="/vod/${esc(v.id)}.jpg" alt="" loading="lazy"></span><span class="sbd"><small class="stp">🔴 ${v.own ? 'بثه' : 'بث ' + esc(v.ch)}</small><b>${esc(v.title)}</b><small>${date(v.t)}${v.dur ? ' · ' + hmsT(v.dur) : ''}</small></span></button>`).join('')}</div>` : ''}
+      ${d.reels.length ? `<h4 class="hsh">ريلز</h4><div class="slist">${d.reels.map(k => clipRow({ id: k.ref, title: k.title, ch: k.ch, thumb: '/kclip/' + k.id + '.jpg', t: k.t, url: k.url })).join('')}</div>` : ''}
+      ${!d.clips.length && !d.vods.length && !d.reels.length ? '<p class="hint">ما لقينا مقاطع تذكره في الأرشيف</p>' : ''}</div>
+    ${d.changes.length ? `<div id="hsC" class="mblk"><h3 class="sh3">✏️ سجل تعديل المعلومات</h3><ul class="chg">${d.changes.map(c => `<li><time>${date(c.at)}</time> ${esc(c.action)}</li>`).join('')}</ul></div>` : ''}
+    ${reqForm('report', '/history/' + ikey(d.key))}</section></div>`;
+  const paint = q => {
+    const nq = (q || '').trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+    const L = d.timeline.filter(x => !nq || (x.title + ' ' + x.text).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').includes(nq));
+    $('hsTl').innerHTML = L.map(x => `<li class="${x.ok ? '' : 'unc'}"><time>${x.date ? (x.end ? span(x.date, x.end) : date(x.date)) : 'بدون تاريخ'}</time><b>${HTK[x.kind] || ''} ${esc(x.title)}${okTag(x.ok)}</b>${x.text ? `<p>${x.url ? `<a href="${esc(x.url)}" data-go>${hlAr(x.text, nq ? [nq] : [])}</a>` : hlAr(x.text, nq ? [nq] : [])}</p>` : ''}${srcHtml(x.sources)}</li>`).join('') || `<li><p class="hint">${nq ? 'ما لقينا شي بهالكلمة' : 'ما في تاريخ موثّق للحين'}</p></li>`;
+  };
+  paint(''); $('hsQ0').oninput = e => paint(e.target.value);
+  view.querySelector('.mnav').onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+}
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();

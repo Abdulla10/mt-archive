@@ -19,7 +19,7 @@ module.exports = function archive({ db, save, log, people, ents, rawVideos, ment
       .filter(s => /^https:\/\/[^\s]+$/.test(s.url) || /^\/[\w\-/#?=&%.]*$/.test(s.url)).slice(0, 10)
       .map(s => ({ label: s.label || (s.url.startsWith('/') ? 'من الموقع' : new URL(s.url).hostname.replace(/^www\./, '')), url: s.url }));
   }
-  function audit(action, detail) { db.auditLog.unshift({ at: now(), action, detail: clean(detail, 300), by: actor() }); db.auditLog.length = Math.min(db.auditLog.length, 500); }
+  function audit(action, detail, keys) { db.auditLog.unshift({ at: now(), action, detail: clean(detail, 300), by: actor(), ...(keys ? { keys: [].concat(keys).filter(Boolean) } : {}) }); db.auditLog.length = Math.min(db.auditLog.length, 500); }
 
   // ---- كل الأشخاص والجهات في مكان واحد ----
   // c1 / f2 = شخصيات وعصابات الموسوعة، p:slug = أعضاء القطاعات
@@ -32,7 +32,7 @@ module.exports = function archive({ db, save, log, people, ents, rawVideos, ment
   const okKey = (k, U = universe()) => U.has(k);
 
   // ================= ملف الشخصية =================
-  const FACT = { history: 'تاريخه في البلدة', event: 'حدث مهم', alias: 'اسم ثاني', sector: 'انضمام لقطاع', position: 'منصب', note: 'معلومة' };
+  const FACT = { history: 'تاريخه في البلدة', event: 'حدث مهم', alias: 'اسم ثاني', sector: 'انضمام لقطاع', position: 'منصب', affil: 'انتماء لجهة أو عصابة', quote: 'عبارة مشهورة', note: 'معلومة' };
   function dossier(key) {
     const U = universe(), u = U.get(key); if (!u) return null;
     const d = db.dossier[key] || { facts: [] };
@@ -55,19 +55,20 @@ module.exports = function archive({ db, save, log, people, ents, rawVideos, ment
     const text = clean(b.text, 600); if (text.length < 3) return { error: 'اكتب المعلومة' };
     const type = FACT[b.type] ? b.type : 'note';
     const src = sources(b.sources);
+    if (type === 'quote' && !src.length) return { error: 'العبارة لازم يكون لها مصدر (المقطع اللي انقالت فيه)، عشان ما ننسب كلام لأحد بدون دليل' };
     const status = b.status === 'confirmed' && src.length ? 'confirmed' : 'unconfirmed';
     if (b.status === 'confirmed' && !src.length) return { error: 'المعلومة المؤكدة لازم يكون لها مصدر (رابط)' };
     const d = db.dossier[key] ??= { facts: [] };
     const ex = d.facts.find(f => f.id === b.id);
-    const f = { id: ex?.id || id(), type, date: okDate(b.date), text, sources: src, status, at: ex?.at || now(), edited: ex ? now() : undefined };
+    const f = { id: ex?.id || id(), type, date: okDate(b.date), end: okDate(b.end), text, sources: src, status, at: ex?.at || now(), edited: ex ? now() : undefined };
     if (ex) Object.assign(ex, f); else d.facts.push(f);
-    d.updated = now(); audit(ex ? 'تعديل معلومة' : 'إضافة معلومة', `${U.get(key).name}: ${text}`); save();
+    d.updated = now(); audit(ex ? 'تعديل معلومة' : 'إضافة معلومة', `${U.get(key).name}: ${text}`, key); save();
     return { ok: true };
   }
   function factDelete(b) {
     const d = db.dossier[String(b.key || '')]; if (!d) return { error: 'مو موجود' };
     const f = d.facts.find(x => x.id === b.id); if (!f) return { error: 'مو موجود' };
-    d.facts = d.facts.filter(x => x.id !== b.id); d.updated = now(); audit('حذف معلومة', f.text); save(); return { ok: true };
+    d.facts = d.facts.filter(x => x.id !== b.id); d.updated = now(); audit('حذف معلومة', f.text, b.key); save(); return { ok: true };
   }
 
   // ================= سجل الترقيات والتعيينات =================
@@ -99,10 +100,10 @@ module.exports = function archive({ db, save, log, people, ents, rawVideos, ment
     const p = { person: key, name: U.get(key).name, type, sector: clean(b.sector, 40), fromSector: clean(b.fromSector, 40), fromRank: clean(b.fromRank, 40), toRank: clean(b.toRank, 40), date: okDate(b.date), note: clean(b.note, 300), sources: src, status: approve ? 'approved' : b.status === 'rejected' ? 'rejected' : 'pending' };
     if (approve) p.reviewedAt = now();
     if (ex) Object.assign(ex, p); else db.promos.unshift({ id: id(), ...p, auto: false, createdAt: now() });
-    audit(approve ? 'اعتماد تغيير منصب' : 'حفظ تغيير منصب', `${p.name}: ${PT[type]} ${p.fromRank ? 'من ' + p.fromRank : ''} ${p.toRank ? 'إلى ' + p.toRank : ''}`); save();
+    audit(approve ? 'اعتماد تغيير منصب' : 'حفظ تغيير منصب', `${p.name}: ${PT[type]} ${p.fromRank ? 'من ' + p.fromRank : ''} ${p.toRank ? 'إلى ' + p.toRank : ''}`, p.person); save();
     return { ok: true };
   }
-  function promoDelete(b) { const p = db.promos.find(x => x.id === b.id); if (!p) return { error: 'مو موجود' }; db.promos = db.promos.filter(x => x.id !== b.id); audit('حذف تغيير منصب', p.name); save(); return { ok: true }; }
+  function promoDelete(b) { const p = db.promos.find(x => x.id === b.id); if (!p) return { error: 'مو موجود' }; db.promos = db.promos.filter(x => x.id !== b.id); audit('حذف تغيير منصب', p.name, p.person); save(); return { ok: true }; }
   function promos(q = {}) {
     let L = db.promos.filter(p => p.status === 'approved');
     if (q.person) L = L.filter(p => p.person === q.person);
@@ -130,10 +131,10 @@ module.exports = function archive({ db, save, log, people, ents, rawVideos, ment
     const ex = db.rels.find(r => r.id === b.id);
     const r = { a, b: c, type: b.type, status: b.status === 'past' ? 'past' : 'current', since: okDate(b.since), until: okDate(b.until), note: clean(b.note, 300), sources: src, ok, updated: now() };
     if (ex) Object.assign(ex, r); else db.rels.push({ id: id(), ...r });
-    audit(ex ? 'تعديل علاقة' : 'إضافة علاقة', `${U.get(a).name} ↔ ${U.get(c).name}: ${RT[b.type]}`); save();
+    audit(ex ? 'تعديل علاقة' : 'إضافة علاقة', `${U.get(a).name} ↔ ${U.get(c).name}: ${RT[b.type]}`, [a, c]); save();
     return { ok: true };
   }
-  function relDelete(b) { const r = db.rels.find(x => x.id === b.id); if (!r) return { error: 'مو موجود' }; db.rels = db.rels.filter(x => x.id !== b.id); audit('حذف علاقة', r.a + ' ↔ ' + r.b); save(); return { ok: true }; }
+  function relDelete(b) { const r = db.rels.find(x => x.id === b.id); if (!r) return { error: 'مو موجود' }; db.rels = db.rels.filter(x => x.id !== b.id); audit('حذف علاقة', r.a + ' ↔ ' + r.b, [r.a, r.b]); save(); return { ok: true }; }
   // الظهور المشترك: كم مقطع اسمين انكتبوا في نفس العنوان. مو دليل على علاقة، ينعرض منفصل وواضح
   let coCache = null, coAt = 0;
   function coAppear() {

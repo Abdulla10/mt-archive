@@ -311,7 +311,7 @@
         <div id="arFacts"></div>
         <form id="arFF" class="stack" hidden>
           <input type="hidden" id="arFId">
-          <div class="arrow"><select id="arFType"></select><input type="date" id="arFDate"><select id="arFSt"><option value="unconfirmed">⚠️ غير مؤكد</option><option value="confirmed">✓ مؤكد (له مصدر)</option></select></div>
+          <div class="arrow"><select id="arFType"></select><label class="sub">من <input type="date" id="arFDate"></label><label class="sub">لين (للمنصب أو الانتماء السابق) <input type="date" id="arFEnd"></label><select id="arFSt"><option value="unconfirmed">⚠️ غير مؤكد</option><option value="confirmed">✓ مؤكد (له مصدر)</option></select></div>
           <textarea id="arFText" rows="3" maxlength="600" placeholder="المعلومة (من أحداث اللعبة بس، مو حياة اللاعب الشخصية)"></textarea>
           <textarea id="arFSrc" rows="2" dir="auto" placeholder="المصادر: سطر لكل مصدر — العنوان | https://…"></textarea>
           <div style="display:flex;gap:8px"><button class="btn primary sm">حفظ المعلومة</button><button type="button" class="btn outline sm" id="arFNew">معلومة جديدة</button></div>

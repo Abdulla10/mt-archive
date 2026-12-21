@@ -158,5 +158,6 @@ module.exports = function insight({ db, save, log, rawVideos, ents, mentions, pe
     }
     return false;
   }
-  return { ranking, history, detect, snapshot, admin, formula: FORMULA, invalidate: () => { cache = null; } };
+  const hitsOf = key => { const { hits } = base(); return hits.get(key) || null; };
+  return { ranking, history, hitsOf, detect, snapshot, admin, formula: FORMULA, invalidate: () => { cache = null; } };
 };

@@ -635,7 +635,7 @@ async function arFacts() {
 }
 $('arWho').onchange = arFacts;
 $('arFNew').onclick = () => { $('arFF').reset(); $('arFId').value = ''; };
-$('arFF').onsubmit = async e => { e.preventDefault(); try { await api('ar-fact-save', { key: $('arWho').value, id: $('arFId').value, type: $('arFType').value, date: $('arFDate').value, status: $('arFSt').value, text: $('arFText').value, sources: $('arFSrc').value }); toast('انحفظت ✔'); $('arFF').reset(); $('arFId').value = ''; arFacts(); } catch (err) { toast(err.message); } };
+$('arFF').onsubmit = async e => { e.preventDefault(); try { await api('ar-fact-save', { key: $('arWho').value, id: $('arFId').value, type: $('arFType').value, date: $('arFDate').value, end: $('arFEnd').value, status: $('arFSt').value, text: $('arFText').value, sources: $('arFSrc').value }); toast('انحفظت ✔'); $('arFF').reset(); $('arFId').value = ''; arFacts(); } catch (err) { toast(err.message); } };
 // الترقيات
 function promoForm(p, isNew) {
   const ppl = AR.items.filter(u => u.kind === 'person');
@@ -666,7 +666,7 @@ document.addEventListener('click', async e => {
   }
   const pd = e.target.closest('[data-pdel]'); if (pd) { try { await api('ar-promo-delete', { id: pd.dataset.pdel }); arPro(); } catch (err) { toast(err.message); } return; }
   const fe = e.target.closest('[data-fe]');
-  if (fe) { const f = JSON.parse($('arFacts').dataset.f).find(x => x.id === fe.dataset.fe); $('arFId').value = f.id; $('arFType').value = f.type; $('arFDate').value = f.date || ''; $('arFSt').value = f.status; $('arFText').value = f.text; $('arFSrc').value = srcText(f.sources); $('arFText').focus(); return; }
+  if (fe) { const f = JSON.parse($('arFacts').dataset.f).find(x => x.id === fe.dataset.fe); $('arFId').value = f.id; $('arFType').value = f.type; $('arFDate').value = f.date || ''; $('arFEnd').value = f.end || ''; $('arFSt').value = f.status; $('arFText').value = f.text; $('arFSrc').value = srcText(f.sources); $('arFText').focus(); return; }
   const fdl = e.target.closest('[data-fd]'); if (fdl) { if (!confirm('تحذف هالمعلومة؟')) return; try { await api('ar-fact-delete', { key: $('arWho').value, id: fdl.dataset.fd }); arFacts(); } catch (err) { toast(err.message); } return; }
   const rd = e.target.closest('[data-rdel]'); if (rd) { if (!confirm('تحذف هالعلاقة؟')) return; try { await api('ar-rel-delete', { id: rd.dataset.rdel }); arRels(); } catch (err) { toast(err.message); } return; }
   const re = e.target.closest('[data-redit]');

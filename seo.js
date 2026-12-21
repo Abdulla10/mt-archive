@@ -1,7 +1,7 @@
 // محركات البحث: عنوان ووصف لكل صفحة، رابط أساسي (canonical)، بيانات منظمة (schema.org)، وخريطة الموقع
 // كل اللي ينكتب هني من بيانات الموقع الحقيقية بس
 'use strict';
-module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx }) {
+module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, memM }) {
   const BASE = 'https://ghamida.my', SITE = 'البلدة الغامضة';
   const cut = (s, n = 160) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const crumbs = L => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: L.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: BASE + url })) });
@@ -54,6 +54,11 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx })
       o.title = e.title + ' — حدث من البلدة'; o.desc = cut(e.desc || `${e.n} مقطع وبث عن «${e.title}» في ميستري تاون`); o.image = e.thumb && e.thumb.startsWith('http') ? e.thumb : '';
       o.ld = [{ '@context': 'https://schema.org', '@type': 'Event', name: e.title, startDate: e.date, description: o.desc, eventStatus: 'https://schema.org/EventScheduled', location: { '@type': 'VirtualLocation', url: BASE + p } }, crumbs([['الأحداث', '/events'], [e.title, p]])];
       o.links = e.stages.map(s => [p + '#st-' + s.id, s.title]);
+    } else if ((m = p.match(/^\/history\/([cf]\d{1,5}|p-[a-z0-9_-]{2,40})$/))) {
+      const h = memM.build(m[1].replace(/^p-/, 'p:')); if (!h) return null;
+      o.title = `${h.name} — السجل التاريخي`; o.desc = cut(`سجل ${h.name} في ميستري تاون: ${h.first ? 'أول ظهور موثّق ' + h.first.t.slice(0, 10) + '، ' : ''}${h.positions.length} منصب، ${h.rels.length} علاقة، ${h.events.length} حدث${h.stats ? '، ' + h.stats.total + ' مقطع' : ''}.`);
+      o.ld = [crumbs([['الموسوعة', '/wiki'], [h.name, h.url], ['السجل التاريخي', p]])];
+      o.links = h.timeline.slice(0, 20).map(x => [x.url || h.url, `${x.date ? x.date.slice(0, 10) + ' · ' : ''}${x.title}: ${x.text}`]);
     } else if ((m = p.match(/^\/influence\/([cf]\d+|p-[a-z0-9_-]{2,40})$/))) {
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
@@ -68,7 +73,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx })
     if (smC && Date.now() - smAt < 3600e3) return smC;
     const U = [], add = (u, d, pr) => U.push(`<url><loc>${BASE}${u}</loc>${d ? `<lastmod>${String(d).slice(0, 10)}</lastmod>` : ''}${pr ? `<priority>${pr}</priority>` : ''}</url>`);
     for (const p of Object.keys(STATIC)) add(p, null, p === '/' ? '1.0' : '0.7');
-    for (const { e } of portal.ents()) { add('/wiki/' + e.id, null, '0.8'); add('/influence/' + e.id, null, '0.4'); }
+    for (const { e } of portal.ents()) { add('/wiki/' + e.id, null, '0.8'); add('/history/' + e.id, null, '0.6'); add('/influence/' + e.id, null, '0.4'); }
     for (const p of peopleList()) add('/p/' + p.slug, null, '0.6');
     for (const n of (db.news || []).filter(n => !n.hidden).slice(0, 1000)) add('/news/' + n.id, n.date, '0.7');
     for (const c of tr.claims().items) add('/facts/' + c.id, c.checkedAt, '0.6');
