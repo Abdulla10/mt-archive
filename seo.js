@@ -1,7 +1,7 @@
 // محركات البحث: عنوان ووصف لكل صفحة، رابط أساسي (canonical)، بيانات منظمة (schema.org)، وخريطة الموقع
 // كل اللي ينكتب هني من بيانات الموقع الحقيقية بس
 'use strict';
-module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl }) {
+module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx }) {
   const BASE = 'https://ghamida.my', SITE = 'البلدة الغامضة';
   const cut = (s, n = 160) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const crumbs = L => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: L.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: BASE + url })) });
@@ -12,6 +12,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl }) {
     '/wiki': ['موسوعة ميستري تاون — الشخصيات والعصابات', 'كل شخصيات وعصابات سيرفر ميستري تاون مع مقاطعهم وتاريخهم في البلدة.'],
     '/news': ['أخبار البلدة', 'آخر أخبار سيرفر ميستري تاون من داخل البلدة.'],
     '/facts': ['حقيقة أم إشاعة؟ — مركز التحقق', 'أخبار وإشاعات عن أحداث وشخصيات ميستري تاون، وكل خبر مع تصنيفه وسببه ومصادره.'],
+    '/events': ['أحداث البلدة — كل حدث من كل الزوايا', 'أحداث ميستري تاون الكبيرة: كل حدث بمراحله ومقاطعه وبثوثه من أكثر من زاوية، مع مصادره.'],
     '/docs': ['وثائقيات البلدة', 'قصص وأحداث ميستري تاون مرتبة فصول من مصادرها الأصلية.'],
     '/influence': ['مؤشر النفوذ — أكثر الشخصيات انتشاراً', 'ترتيب شخصيات ميستري تاون حسب انتشارها في المقاطع، بمعادلة واضحة من بيانات حقيقية.'],
     '/promotions': ['الترقيات والتعيينات في القطاعات', 'سجل تغييرات المناصب في قطاعات ميستري تاون، كل تغيير بتاريخه ومصدره.'],
@@ -48,11 +49,16 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl }) {
       o.title = d.title + ' — وثائقيات البلدة'; o.desc = cut(d.summary || `${d.chN} فصل من قصة ${d.title}`); o.image = d.cover || '';
       o.ld = [{ '@context': 'https://schema.org', '@type': 'Article', headline: d.title, description: o.desc, inLanguage: 'ar', dateModified: d.updated, publisher: { '@type': 'Organization', name: SITE } }, crumbs([['الوثائقيات', '/docs'], [d.title, p]])];
       o.links = d.chapters.slice(0, 12).map(c => [p + '#ch-' + c.id, c.title]);
+    } else if ((m = p.match(/^\/e\/([a-f0-9]{10})$/))) {
+      const e = evx.one(m[1]); if (!e) return null;
+      o.title = e.title + ' — حدث من البلدة'; o.desc = cut(e.desc || `${e.n} مقطع وبث عن «${e.title}» في ميستري تاون`); o.image = e.thumb && e.thumb.startsWith('http') ? e.thumb : '';
+      o.ld = [{ '@context': 'https://schema.org', '@type': 'Event', name: e.title, startDate: e.date, description: o.desc, eventStatus: 'https://schema.org/EventScheduled', location: { '@type': 'VirtualLocation', url: BASE + p } }, crumbs([['الأحداث', '/events'], [e.title, p]])];
+      o.links = e.stages.map(s => [p + '#st-' + s.id, s.title]);
     } else if ((m = p.match(/^\/influence\/([cf]\d+|p-[a-z0-9_-]{2,40})$/))) {
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
       o.ld = [crumbs([['مؤشر النفوذ', '/influence'], [h.name, p]])];
-    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
+    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour)$/.test(p)) { /* STATIC */ }
     if (!o.title) { o.title = SITE; o.desc = STATIC['/'][1]; o.generic = true; }
     return o;
   }
@@ -67,6 +73,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl }) {
     for (const n of (db.news || []).filter(n => !n.hidden).slice(0, 1000)) add('/news/' + n.id, n.date, '0.7');
     for (const c of tr.claims().items) add('/facts/' + c.id, c.checkedAt, '0.6');
     for (const d of tr.docs().items) add('/docs/' + d.id, d.updated, '0.8');
+    for (const e of evx.list()) add('/e/' + e.id, e.date, '0.8');
     try { for (const m of hl.moments().slice(0, 300)) add('/m/' + m.id, m.at, '0.5'); } catch {}
     for (const v of Object.values(db.kickVods || {}).filter(v => v.status === 'saved' && !v.hidden).slice(0, 500)) add('/k/' + v.uuid, v.date, '0.4');
     for (const v of (portal.rawVideos() || []).slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 2500)) add('/v/' + v.id, v.publishedAt, '0.3');

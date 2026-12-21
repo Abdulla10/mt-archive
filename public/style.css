@@ -1468,3 +1468,18 @@ button.chip{font:inherit;cursor:pointer;min-height:38px}
 .flinks{font-size:13px;margin:4px 0}.flinks a{color:var(--mute)}
 .offbar{position:fixed;inset-inline:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:60;background:#5a3b06;color:#fff;font-size:13px;line-height:1.6;padding:8px 14px;text-align:center}
 .ssr{padding-top:30px}.ssr h1{font-size:24px}.ssr p{color:var(--mute);line-height:1.9}.ssr a{color:var(--or2)}
+/* ===== أحداث البلدة ===== */
+.evtl{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.evtl button{flex:none;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:118px;max-width:170px;padding:10px;border-radius:14px;background:var(--s1);border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;position:relative}
+.evtl button i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--s2);font:800 13px "Alexandria",sans-serif}
+.evtl button b{font-size:13.5px;line-height:1.5;text-align:center}.evtl button small{font-size:12px;color:var(--mute)}
+.evtl button.on{border-color:rgba(var(--goC),.6);background:linear-gradient(160deg,rgba(var(--goC),.14),var(--s1))}.evtl button.on i{background:var(--or);color:#fff}
+.evsc{padding:14px;border-radius:16px;background:var(--s1);border:1px solid var(--line);display:grid;gap:8px}.evsc>small{color:var(--or2);font-weight:700}.evsc p{margin:0;line-height:1.9}
+.evnav{display:flex;justify-content:space-between;gap:8px;margin:10px 0 4px}.evnav button:disabled{opacity:.35}
+.evis{display:grid;gap:10px}.evi{display:grid;gap:6px}
+.evm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-inline-start:4px}
+.cf{font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px}.cf-a{background:rgba(52,199,123,.15);color:#34c77b}.cf-h{background:rgba(52,199,123,.15);color:#34c77b}.cf-m{background:rgba(233,185,73,.15);color:#e9b949}.cf-l{background:rgba(255,255,255,.08);color:var(--mute)}
+.evw summary{font-size:12px;color:var(--mute);cursor:pointer}.evw ul{margin:4px 0;padding-inline-start:18px;font-size:12.5px;color:var(--mute);line-height:1.8}
+.evsy{display:flex;flex-wrap:wrap;gap:6px}.evsy .sdt{direction:rtl}
+.sdt{font:800 13px "Alexandria",sans-serif;color:#fff;background:var(--or);border-radius:99px;padding:7px 12px;cursor:pointer;min-height:36px}
+.evdup{margin:-4px 0 4px;font-size:12.5px}

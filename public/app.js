@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/events', '🧩', 'أحداث البلدة', 'كل حدث بمراحله ومن كل الزوايا'],
     ['/studio', '🎨', 'استوديو التصاميم', 'صمّم بطاقة للسناب والتيك توك والإكس'],
     ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك وشاراتك'],
     ['/docs', '🎞️', 'وثائقيات البلدة', 'قصص البلدة فصول من مصادرها'],
@@ -1648,6 +1649,8 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/events$/, 'wiki', pageEvents, 'أحداث البلدة — البلدة الغامضة'],
+  [/^\/e\/([a-f0-9]{10})$/, 'wiki', pageEventOne, 'أحداث البلدة — البلدة الغامضة'],
   [/^\/privacy$/, 'home', pagePrivacy, 'سياسة الخصوصية — البلدة الغامضة'],
   [/^\/terms$/, 'home', pageTerms, 'شروط الاستخدام — البلدة الغامضة'],
   [/^\/studio$/, 'wiki', pageStudio, 'استوديو التصاميم — البلدة الغامضة'],
@@ -2877,6 +2880,61 @@ function offlineBar() {
   b.textContent = '📴 أنت بدون إنترنت. المعروض نسخة محفوظة من آخر مرة، والبث المباشر والأرقام ممكن تكون قديمة';
 }
 addEventListener('online', offlineBar); addEventListener('offline', offlineBar);
+
+// ================= أحداث البلدة (محرك إعادة بناء الأحداث) =================
+const hmsT = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const tDubai = iso => iso ? new Intl.DateTimeFormat('ar-AE-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dubai' }).format(new Date(iso)) : '';
+const TYPE_AR = { clip: '🎬 مقطع', reel: '⚡ ريل', vod: '🔴 بث محفوظ', moment: '🎥 من كل الزوايا' };
+async function pageEvents() {
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧩 أحداث البلدة</span>${head('كل حدث من كل الزوايا', 'الأحداث الكبيرة في ميستري تاون: مراحلها بالترتيب، والمقاطع والبثوث اللي صوّرتها، ومصادرها')}<div id="evL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div></section></div>`;
+  let d; try { d = await get('events'); } catch { $('evL').innerHTML = '<div class="empty">ما قدرنا نجيب الأحداث، جرّب مرة ثانية</div>'; return; }
+  $('evL').innerHTML = d.items.length ? `<div class="dcl">${d.items.map(e => `<a class="dcc" href="/e/${esc(e.id)}" data-go><span class="dcv">${e.thumb ? `<img src="${esc(thOk(e.thumb))}" alt="" loading="lazy">` : '<i>🧩</i>'}</span><span class="dcb"><small class="stp">${date(e.date)}</small><b>${esc(e.title)}</b><small>${nf.format(e.n)} مقطع وبث${e.stages ? ' · ' + nf.format(e.stages) + ' مراحل' : ''}</small>${e.people.length ? `<small>${e.people.slice(0, 4).map(p => esc(p.name)).join('، ')}</small>` : ''}</span></a>`).join('')}</div>`
+    : '<div class="empty">للحين ما في أحداث منشورة. الأحداث تنبني من المقاطع والبثوث الحقيقية، وتنزل هني بعد ما تراجعها الإدارة</div>';
+}
+function evItem(x, st) {
+  const conf = x.by === 'admin' ? '<span class="cf cf-a">✓ أضافته الإدارة</span>' : `<span class="cf ${x.conf >= 75 ? 'cf-h' : x.conf >= 50 ? 'cf-m' : 'cf-l'}" title="${esc((x.why || []).join(' · '))}">ثقة الربط ${nf.format(x.conf)}٪</span>`;
+  const sy = x.type === 'vod' ? (x.sync || []).filter(s => !st || s.stage === st) : [];
+  const play = x.type === 'clip' ? (store.set(x.id, { id: x.id, title: x.title, channelTitle: x.ch, thumb: x.thumb, views: x.views, publishedAt: x.t }), `data-play="${esc(x.id)}"`)
+    : x.type === 'vod' ? `data-vod="${esc(x.id)}" data-vname="${esc(x.ch)}" data-vtitle="${esc(x.title)}" data-vdate="${esc(x.t)}" data-vslug="${esc(x.slug || x.ch)}"` : `href="${esc(x.url)}" data-go`;
+  const tag = x.type === 'clip' || x.type === 'vod' ? 'button' : 'a';
+  return `<div class="evi"><${tag} class="srow" ${play}><span class="sth"><img src="${esc(thOk(x.thumb))}" alt="" loading="lazy"></span><span class="sbd"><small class="stp">${TYPE_AR[x.type]}${x.angles ? ' · ' + nf.format(x.angles) + ' زوايا' : ''}</small><b>${esc(x.title)}</b><small>${esc(x.ch || '')}${x.t ? ' · ' + date(x.t) : ''}${x.dur && x.type !== 'clip' ? ' · ' + hmsT(x.dur) : ''}</small></span></${tag}>
+    <div class="evm">${conf}${x.why && x.why.length && x.by !== 'admin' ? `<details class="evw"><summary>ليش؟</summary><ul>${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}</div>
+    ${sy.length ? `<div class="evsy">${sy.map(s => `<button class="sdt" data-vod="${esc(x.id)}" data-vname="${esc(x.ch)}" data-vtitle="${esc(x.title)}" data-vdate="${esc(x.t)}" data-vslug="${esc(x.slug || x.ch)}" data-vt="${s.sec}">▶ نفس اللحظة في بثه عند ${hmsT(s.sec)}</button>`).join('')}</div>` : ''}</div>`;
+}
+async function pageEventOne(eid) {
+  const d = await get('events/' + eid); document.title = d.title + ' — أحداث البلدة';
+  const dupHide = new Set(d.dups.flatMap(g => g.slice(1))), dupOf = Object.fromEntries(d.dups.map(g => [g[0], g.length - 1]));
+  const items = d.items.filter(x => !dupHide.has(x.ref));
+  const S = d.stages.length ? d.stages : null;
+  view.innerHTML = `<div class="wrap"><section class="sec"><a class="back" href="/events" data-go>${I.back} الأحداث</a>
+    <div class="dch">${d.thumb ? `<img src="${esc(thOk(d.thumb))}" alt="">` : ''}<div><small class="stp">🧩 حدث · ${date(d.date)}</small><h1>${esc(d.title)}</h1>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${nf.format(d.n)} مقطع وبث${d.sectors.length ? ' · ' + d.sectors.map(esc).join('، ') : ''}</small></div></div>
+    ${d.people.length ? `<h3 class="sh3">المشاركين</h3>${peopleChips(d.people)}` : ''}
+    ${S ? `<h3 class="sh3">مراحل الحدث</h3><div class="evtl" id="evTl" role="tablist">${S.map((s, i) => `<button role="tab" data-st="${esc(s.id)}" id="st-${esc(s.id)}"><i>${nf.format(i + 1)}</i><b>${esc(s.title)}</b>${s.at ? `<small>${tDubai(s.at)}</small>` : ''}</button>`).join('')}</div>
+      <div id="evSt"></div><div class="evnav"><button class="btn ghost" id="evPrev">‹ المرحلة السابقة</button><button class="btn ghost" id="evNext">المرحلة الجاية ›</button></div>` : ''}
+    <h3 class="sh3">${S ? 'كل المقاطع والبثوث بالترتيب' : 'المقاطع والبثوث بالترتيب'}</h3>
+    <p class="hint">${d.exact ? 'البثوث المحفوظة متزامنة بالثانية مع مراحل الحدث (نعرف وقت بداية كل بث). باقي المقاطع ترتيبها حسب وقت نزولها، وتوقيتها تقريبي.' : 'الترتيب حسب وقت نزول كل مقطع، والتوقيت تقريبي.'} «ثقة الربط» توضح قد إيش متأكدين إن المقطع من نفس الحدث، واضغط «ليش؟» تشوف السبب.</p>
+    <div class="evis">${items.map(x => evItem(x) + (dupOf[x.ref] ? `<p class="hint evdup">🔁 هالمقطع منزّل ${nf.format(dupOf[x.ref])} مرة ثانية بعناوين ثانية، عرضنا أكثرها مشاهدة</p>` : '')).join('') || '<div class="empty">ما في مقاطع مربوطة للحين</div>'}</div>
+    ${d.sources.length ? `<h3 class="sh3">المصادر</h3>${srcHtml(d.sources)}` : ''}
+    ${reqForm('report', '/e/' + d.id)}</section></div>`;
+  if (!S) return;
+  let cur = Math.max(0, S.findIndex(s => '#st-' + s.id === location.hash));
+  const show = i => {
+    cur = Math.max(0, Math.min(S.length - 1, i)); const s = S[cur];
+    $('evTl').querySelectorAll('button').forEach((b, j) => { b.classList.toggle('on', j === cur); b.setAttribute('aria-selected', j === cur); });
+    $('evTl').children[cur].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const its = d.items.filter(x => x.stage === s.id || (x.type === 'vod' && (x.sync || []).some(y => y.stage === s.id)));
+    $('evSt').innerHTML = `<div class="evsc"><b>${nf.format(cur + 1)}. ${esc(s.title)}</b>${s.at ? `<small>${date(s.at)} · الساعة ${tDubai(s.at)} بتوقيت الإمارات</small>` : '<small>بدون وقت محدد</small>'}${s.desc ? `<p>${esc(s.desc)}</p>` : ''}${srcHtml(s.sources)}
+      ${its.length ? `<div class="evis">${its.map(x => evItem(x, s.id)).join('')}</div>` : '<p class="hint">ما في مقاطع مربوطة بهالمرحلة بالذات</p>'}</div>`;
+    $('evPrev').disabled = cur === 0; $('evNext').disabled = cur === S.length - 1;
+    history.replaceState(null, '', '#st-' + s.id);
+  };
+  $('evTl').onclick = e => { const b = e.target.closest('[data-st]'); if (b) show(S.findIndex(s => s.id === b.dataset.st)); };
+  $('evPrev').onclick = () => show(cur - 1); $('evNext').onclick = () => show(cur + 1);
+  $('evTl').onkeydown = e => { if (e.key === 'ArrowLeft') show(cur + 1); else if (e.key === 'ArrowRight') show(cur - 1); };
+  show(cur);
+}
+// زر «نفس اللحظة في بثه»: يشغّل البث المحفوظ من الثانية المحددة
+document.addEventListener('click', e => { const b = e.target.closest('[data-vt]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); playVod(b, +b.dataset.vt); } }, true);
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();

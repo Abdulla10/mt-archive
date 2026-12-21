@@ -182,12 +182,11 @@ $('evLinkAdd').onclick = async () => {
 function resetEvent() {
   EV = { id: '', sel: [], cover: '' };
   $('evName').value = ''; $('evDescIn').value = ''; $('evDateIn').value = new Date().toLocaleDateString('en-CA');
-  $('evFormTitle').textContent = 'سوّ حدث جديد'; $('evNew').hidden = true; drawSel();
+  $('evFormTitle').textContent = 'سوّ حدث جديد'; $('evNew').hidden = true; drawSel(); if ($('rxBox')) $('rxBox').hidden = true;
 }
 $('evNew').onclick = resetEvent;
 $('evForm').onsubmit = async e => {
   e.preventDefault();
-  if (!EV.sel.length) { msg($('evMsg'), 'أضف مقطع واحد على الأقل', false); return; }
   try {
     await api('event', { id: EV.id, title: $('evName').value, date: $('evDateIn').value, desc: $('evDescIn').value, videoIds: EV.sel.map(v => v.id), cover: EV.cover });
     msg($('evMsg'), 'انحفظ الحدث، ويطلع في الموقع خلال دقيقة', true); resetEvent(); loadEvents();
@@ -204,7 +203,7 @@ $('evList').onclick = async e => {
   if (e.target.closest('[data-edit]')) {
     EV = { id: ev.id, sel: [...ev.videos], cover: ev.cover };
     $('evName').value = ev.title; $('evDateIn').value = ev.date; $('evDescIn').value = ev.desc || '';
-    $('evFormTitle').textContent = 'تعديل: ' + ev.title; $('evNew').hidden = false; drawSel();
+    $('evFormTitle').textContent = 'تعديل: ' + ev.title; $('evNew').hidden = false; drawSel(); rxLoad(ev.id);
     $('evPanel').scrollIntoView({ behavior: 'smooth' });
   }
   const b = e.target.closest('[data-del]');
@@ -689,7 +688,7 @@ async function loadEv() {
   $('dtList').innerHTML = (sug.length ? sug.map(e => `<div class="hlc hlg"><b>${LV[e.level] || ''} أهمية ${esc(e.level)} · «${esc(e.labels.join('، '))}»</b>
     <span class="smp">${e.n} مقطع من ${e.chans} قنوات في آخر ٤٨ ساعة (المعدّل الطبيعي ${e.base}) · بدأ ينتشر ${new Date(e.first).toLocaleString('ar-AE')} · السرعة ${e.speed} مقطع بالساعة</span>
     <ul class="sub" style="margin:4px 0;padding-inline-start:18px;line-height:1.9">${e.clips.slice(0, 8).map(c => `<li><a href="${c.id.startsWith('k:') ? '/r/' + esc(c.id.slice(2)) : 'https://www.youtube.com/watch?v=' + esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="smp">${esc(c.ch)}</span></li>`).join('')}</ul>
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" data-evn="${esc(e.id)}" data-evt="${esc(e.labels[0])}">📰 اكتب خبر عنه</button><button class="btn outline sm" data-evs="${esc(e.id)}" data-st="approved">✓ حدث صحيح</button><button class="btn outline sm" data-evs="${esc(e.id)}" data-st="dismissed">تجاهل</button></div></div>`).join('') : '<p class="sub">ما في أحداث جديدة الحين</p>')
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" data-evn="${esc(e.id)}" data-evt="${esc(e.labels[0])}">📰 اكتب خبر عنه</button><button class="btn outline sm" data-rxd="${esc(e.id)}">🧩 ابنِ منه حدث</button><button class="btn outline sm" data-evs="${esc(e.id)}" data-st="approved">✓ حدث صحيح</button><button class="btn outline sm" data-evs="${esc(e.id)}" data-st="dismissed">تجاهل</button></div></div>`).join('') : '<p class="sub">ما في أحداث جديدة الحين</p>')
     + (done.length ? `<p class="sub" style="margin-top:10px">آخر اللي راجعته:</p><ul class="chlist">${done.map(e => `<li><span>${e.status === 'approved' ? '✓' : '✗'} «${esc(e.labels.join('، '))}» <span class="smp">${e.n} مقطع · ${new Date(e.found).toLocaleDateString('ar-AE')}</span></span></li>`).join('')}</ul>` : '');
 }
 $('dtRun').onclick = async () => { try { const r = await api('ev-run'); toast(r.added ? `لقينا ${r.added} حدث جديد` : 'ما في أحداث جديدة'); loadEv(); } catch (err) { toast(err.message); } };
@@ -783,7 +782,7 @@ let ME = { role: 'owner' };
 async function whoInit() {
   try { ME = await api('whoami'); } catch { return; }
   const lv = { owner: 3, editor: 2, reviewer: 1 }[ME.role] || 0;
-  $('whoAmI').textContent = `${ME.name} · ${ME.roleName}`;
+  $('whoAmI').textContent = ME.name === ME.roleName ? ME.name : `${ME.name} · ${ME.roleName}`;
   document.querySelectorAll('[data-lv]').forEach(el => { if (+el.dataset.lv > lv) el.hidden = true; });
   if (lv >= 3) { opsJobs(); setInterval(() => { if (!document.hidden) opsJobs(); }, 30000); }
 }
@@ -819,6 +818,48 @@ document.addEventListener('click', async e => {
     if (D.tme) { tmFill(JSON.parse($('tmList').dataset.j).find(m => m.id === D.tme)); $('tmName').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     else if (D.tmo) { await api('team-off', { id: D.tmo }); opsTeam(); }
     else if (D.tmd) { if (confirm('تحذف الحساب؟')) { await api('team-delete', { id: D.tmd }); opsTeam(); } }
+  } catch (err) { toast(err.message); }
+});
+
+// ---- إعادة بناء الحدث ----
+let RX = null;
+const RXT = { clip: '🎬 مقطع', reel: '⚡ ريل', vod: '🔴 بث', moment: '🎥 زوايا' };
+const dLocal = iso => { if (!iso) return ''; const d = new Date(Date.parse(iso) + 4 * 3600e3); return d.toISOString().slice(0, 16); };
+async function rxLoad(id) {
+  try { RX = await api('rx-get', { id }); } catch (err) { return toast(err.message); }
+  $('rxBox').hidden = false;
+  if (!$('rxEnts').options.length && AR) $('rxEnts').innerHTML = AR.items.map(u => `<option value="${esc(u.key)}">${esc(u.name)}${u.sector ? ' · ' + esc(u.sector) : ''}</option>`).join('');
+  setSel($('rxEnts'), RX.ents); $('rxSrc').value = srcText(RX.sources); $('rxPub').checked = RX.published;
+  $('rxStages').innerHTML = RX.rawStages.map(s => `<li><span><b>${esc(s.title)}</b><span class="smp">${s.at ? dLocal(s.at).replace('T', ' ') + ' (الإمارات)' : 'بدون وقت'} · ${(s.sources || []).length} مصدر</span></span><span style="display:flex;gap:4px"><button class="mini" data-rxse="${esc(s.id)}">تعديل</button><button class="mini" data-rxsd="${esc(s.id)}">حذف</button></span></li>`).join('') || '<li><span class="sub">ما في مراحل. الحدث بيطلع كقائمة مقاطع بالترتيب</span></li>';
+  const stOpt = sel => `<option value="">بدون مرحلة</option>` + RX.rawStages.map(s => `<option value="${esc(s.id)}"${s.id === sel ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
+  $('rxLinks').innerHTML = RX.items.map(x => `<li><span>${RXT[x.type]} <b>${esc(x.title)}</b><span class="smp">${esc(x.ch || '')} · ${x.by === 'admin' ? 'أضفته أنت' : 'ثقة ' + x.conf + '٪'}${x.sync && x.sync.length ? ' · متزامن مع ' + x.sync.length + ' مرحلة' : ''}</span></span><span style="display:flex;gap:4px;align-items:center"><select data-rxls="${esc(x.ref)}">${stOpt(x.stage)}</select><button class="mini" data-rxu="${esc(x.ref)}">فك</button></span></li>`).join('') || '<li><span class="sub">ما في شي مربوط</span></li>';
+  $('rxSugAt').textContent = RX.sugAt ? '· آخر بحث ' + new Date(RX.sugAt).toLocaleString('ar-AE') : '';
+  $('rxSugs').innerHTML = RX.sugs.filter(s => !s.missing).map(s => `<li><span>${RXT[s.type]} <b>${esc(s.title)}</b> <b style="color:${s.conf >= 75 ? '#34c77b' : s.conf >= 50 ? '#e9b949' : '#aaa'}">${s.conf}٪</b><span class="smp">${esc(s.ch || '')} · ${s.t ? new Date(s.t).toLocaleString('ar-AE') : ''}</span><span class="smp">${(s.why || []).map(esc).join(' · ')}</span><a class="smp" href="${esc(s.url)}" target="_blank">افتحه</a></span><span style="display:flex;gap:4px"><button class="mini" data-rxa="${esc(s.ref)}">✓ اربطه</button><button class="mini" data-rxr="${esc(s.ref)}">✗ مو منه</button></span></li>`).join('') || `<li><span class="sub">${RX.sugAt ? 'ما لقينا شي جديد يخص الحدث' : 'اضغط الزر عشان يدوّر'}</span></li>`;
+}
+$('rxMetaSave').onclick = async () => { try { await api('rx-meta', { id: RX.id, ents: selVals($('rxEnts')), sources: $('rxSrc').value, published: $('rxPub').checked }); toast('انحفظ ✓'); rxLoad(RX.id); loadEvents(); } catch (err) { toast(err.message); } };
+const rxStFill = (s = {}) => { $('rxSid').value = s.id || ''; $('rxStT').value = s.title || ''; $('rxStAt').value = dLocal(s.at); $('rxStD').value = s.desc || ''; $('rxStS').value = srcText(s.sources); };
+$('rxStNew').onclick = () => rxStFill();
+$('rxStF').onsubmit = async e => { e.preventDefault(); try { await api('rx-stage-save', { id: RX.id, sid: $('rxSid').value, title: $('rxStT').value, at: $('rxStAt').value, desc: $('rxStD').value, sources: $('rxStS').value }); toast('انحفظت المرحلة ✓'); rxStFill(); rxLoad(RX.id); } catch (err) { toast(err.message); } };
+$('rxSug').onclick = async e => { e.target.disabled = true; try { const r = await api('rx-suggest', { id: RX.id }); toast(r.n ? `لقينا ${r.n} اقتراح` : 'ما لقينا شي جديد'); await rxLoad(RX.id); } catch (err) { toast(err.message); } e.target.disabled = false; };
+$('rxRefAdd').onclick = async () => {
+  const v = $('rxRef').value.trim(); let m, ref = '';
+  if ((m = v.match(/\/r\/([\w-]{3,64})/))) ref = 'k:' + m[1]; else if ((m = v.match(/\/k\/([0-9a-f-]{36})/))) ref = 'v:' + m[1]; else if ((m = v.match(/\/m\/(mg-[a-f0-9]{10})/))) ref = 'm:' + m[1]; else if ((m = v.match(/(?:v=|youtu\.be\/|\/v\/)([\w-]{11})/))) ref = 'y:' + m[1];
+  if (!ref) return toast('الرابط مو معروف');
+  try { await api('rx-add-ref', { id: RX.id, ref }); $('rxRef').value = ''; rxLoad(RX.id); } catch (err) { toast(err.message); }
+};
+document.addEventListener('change', async e => { const s = e.target.closest('[data-rxls]'); if (!s) return; try { await api('rx-link-stage', { id: RX.id, ref: s.dataset.rxls, sid: s.value }); toast('انربط بالمرحلة ✓'); } catch (err) { toast(err.message); } });
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  try {
+    if (D.rxa) { await api('rx-accept', { id: RX.id, ref: D.rxa }); rxLoad(RX.id); }
+    else if (D.rxr) { await api('rx-reject', { id: RX.id, ref: D.rxr }); rxLoad(RX.id); }
+    else if (D.rxu) { if (confirm('تفك هالمقطع من الحدث؟')) { await api('rx-unlink', { id: RX.id, ref: D.rxu }); rxLoad(RX.id); loadEvents(); } }
+    else if (D.rxse) rxStFill(RX.rawStages.find(s => s.id === D.rxse));
+    else if (D.rxsd) { if (confirm('تحذف المرحلة؟')) { await api('rx-stage-delete', { id: RX.id, sid: D.rxsd }); rxLoad(RX.id); } }
+    else if (D.rxd) {
+      const r = await api('rx-from-detected', { did: D.rxd }); toast('انبنى حدث جديد (مو منشور). كمّله من قسم الأحداث'); loadEv(); await loadEvents();
+      const li = document.querySelector(`#evList li[data-id="${r.id}"] [data-edit]`); if (li) li.click();
+    }
   } catch (err) { toast(err.message); }
 });
 }

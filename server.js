@@ -582,7 +582,7 @@ function buildMeta() {
     const hits = vis.filter(v => charHit(v, c)).sort((a, b) => b.views - a.views);
     return { id: c.id, name: c.name, count: hits.length, thumb: hits[0]?.thumb || '' };
   }).filter(c => c.count).sort((a, b) => b.count - a.count);
-  const events = [...db.events].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(eventCard);
+  const events = db.events.filter(e => e.published !== false && e.title).sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(eventCard);
   const groupCards = list => list.map(c => {
     const hits = vis.filter(v => charHit(v, c)).sort((a, b) => b.views - a.views);
     return { id: c.id, name: c.name, count: hits.length, thumb: hits[0]?.thumb || '' };
@@ -634,7 +634,7 @@ function yearPage(y) {
   const groups = list => list.map(g => ({ id: g.id, name: g.name, count: vis.filter(v => charHit(v, g)).length })).filter(g => g.count).sort((a, b) => b.count - a.count).slice(0, 8);
   const data = {
     year: y, count: vis.length, views: vis.reduce((s, v) => s + v.views, 0), streamers: chans.size,
-    events: db.events.filter(e => (e.date || '').startsWith(y)).sort((a, b) => a.date.localeCompare(b.date)).map(eventCard),
+    events: db.events.filter(e => e.published !== false && e.title && (e.date || '').startsWith(y)).sort((a, b) => a.date.localeCompare(b.date)).map(eventCard),
     top: [...vis].sort((a, b) => b.views - a.views).slice(0, 12).map(publicVideo),
     characters: groups(db.characters), factions: groups(db.factions), months,
     busiest: months.reduce((m, x) => x.count > (m?.count || 0) ? x : m, null),
@@ -764,7 +764,8 @@ syncPromos();
 const ins = require('./insight.js')({ db, save, log, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList, kickClips: () => db.kickClips });
 const tr = require('./truth.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), kickClips: () => db.kickClips, mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents() });
 const mine = require('./me.js')({ db, save, rawVideos: () => portal.rawVideos(), ents: () => portal.ents(), mentions: (v, e) => portal.mentions(v, e), people: peopleList });
-const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl });
+const evx = require('./events.js')({ db, save, ar, rawVideos: () => portal.rawVideos(), mentions: (v, e) => portal.mentions(v, e), ents: () => portal.ents(), people: peopleList, hl, publicVideo, detected: () => db.detected });
+const seoM = require('./seo.js')({ db, portal, tr, ins, sec, peopleList, hl, evx });
 const ops = require('./ops.js')({ db, save, log, DATA_DIR, DB_FILE, audit: (a, d) => ar.audit(a, d), jobs: () => {
   const K = kick.status(), C = kclips.status(), H = hl.status(), CH = ch.status();
   const at = x => x ? new Date(x).toISOString() : null;
@@ -976,6 +977,8 @@ const server = http.createServer(async (req, res) => {
     // ---- الأرشيف الموثّق ----
     if (p === '/api/dossier' && req.method === 'GET') { const d = ar.dossier(String(Q.key || '')); return d ? send(res, 200, d, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'مو موجود' }); }
     if (p === '/api/promos' && req.method === 'GET') return send(res, 200, ar.promos(Q), undefined, { 'Cache-Control': 'public, max-age=60' });
+    if (p === '/api/events' && req.method === 'GET') return send(res, 200, { items: evx.list() }, undefined, { 'Cache-Control': 'public, max-age=60' });
+    if (/^\/api\/events\/[a-f0-9]{10}$/.test(p) && req.method === 'GET') { const e = evx.one(p.slice(12)); return e ? send(res, 200, e, undefined, { 'Cache-Control': 'public, max-age=60' }) : send(res, 404, { error: 'الحدث مو موجود' }); }
     if (p === '/api/myfeed' && req.method === 'GET') return send(res, 200, mine.feed(Q), undefined, { 'Cache-Control': 'public, max-age=120' });
     if (/^\/api\/sync\/(new|pull|push|delete)$/.test(p) && req.method === 'POST') { if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' }); const r = mine.sync(p.slice(10), ip, await readBody(req)); return send(res, r.error ? 400 : 200, r, undefined, { 'Cache-Control': 'no-store' }); }
     if (p === '/api/facts' && req.method === 'GET') return send(res, 200, tr.claims({ status: String(Q.status || '') }), undefined, { 'Cache-Control': 'public, max-age=60' });
@@ -1044,7 +1047,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/healthz') return send(res, 200, { ok: true });
     if (p.startsWith('/api/event/') && req.method === 'GET') {
-      const e = db.events.find(x => x.id === p.split('/')[3]);
+      const e = db.events.find(x => x.id === p.split('/')[3] && x.published !== false);
       return e ? send(res, 200, eventFull(e)) : send(res, 404, { error: 'الحدث مو موجود' });
     }
     if (/^\/api\/year\/\d{4}$/.test(p) && req.method === 'GET') return send(res, 200, yearPage(p.slice(10)), undefined, { 'Cache-Control': 'public, max-age=120' });
@@ -1213,6 +1216,7 @@ const server = http.createServer(async (req, res) => {
       { const r = ins.admin(route, body, send, res); if (r !== false) return; }
       { const r = tr.admin(route, body, send, res); if (r !== false) return; }
       { const r = ops.admin(route, body, send, res, who); if (r !== false) return; }
+      { const r = evx.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
       if (route === 'support' && req.method === 'POST') {
@@ -1264,9 +1268,10 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|c|multi|clips|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|moments|m|promotions|relations|influence|facts|docs|me|studio|privacy|terms|events)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
-    if (/^\/v\/[\w-]{11}$/.test(p) || /^\/e\/[a-f0-9]{10}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
+    if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
+    if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');
     return serveFile(res, PUB, p.slice(1), u.searchParams.has('v') ? 'public, max-age=31536000, immutable' : /\.(jpe?g|png|webp|svg|woff2?)$/.test(p) ? 'public, max-age=86400' : 'public, max-age=3600');
   } catch (e) {
     console.error(e);

@@ -434,7 +434,7 @@
       </section>
     </div>
 
-    <section data-lv="3" class="panel" id="evPanel">
+    <section data-lv="2" class="panel" id="evPanel">
       <div class="ph"><h2 id="evFormTitle">سوّ حدث جديد</h2><button class="btn outline sm" id="evNew" hidden>حدث جديد</button></div>
       <p class="sub">الحدث يجمع كل المقاطع اللي صوّرت نفس اللحظة من أكثر من ستريمر (حرب، مداهمة، إعدام، افتتاح موسم...). ويطلع في الصفحة الرئيسية في قسم «أحداث ميستري تاون».</p>
       <form id="evForm" class="setf">
@@ -454,6 +454,23 @@
         </div>
         <div class="inline"><button class="btn primary sm" type="submit">حفظ الحدث</button><span class="msg" id="evMsg"></span></div>
       </form>
+      <div id="rxBox" class="rxbox" hidden>
+        <h3 class="lbl">🧩 إعادة بناء الحدث</h3>
+        <p class="sub">هني تبني الحدث: المشاركين، والمراحل بالوقت، وتراجع المقاطع اللي يقترحها الموقع. <b>ما ينربط أي مقطع إلا بموافقتك.</b> إذا حطيت وقت المرحلة بالدقيقة (بتوقيت الإمارات)، البثوث المحفوظة تتزامن معها بالثانية.</p>
+        <label class="sub">المشاركين<select id="rxEnts" multiple class="trms"></select></label>
+        <textarea id="rxSrc" rows="2" dir="auto" placeholder="مصادر الحدث — العنوان | https://…"></textarea>
+        <label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rxPub"> منشور للزوار</label>
+        <button class="btn outline sm" type="button" id="rxMetaSave">حفظ المشاركين والمصادر</button>
+        <h4 class="lbl" style="margin-top:14px">المراحل</h4><ul class="chlist" id="rxStages"></ul>
+        <form id="rxStF" class="stack"><input type="hidden" id="rxSid"><div class="arrow"><input id="rxStT" maxlength="120" placeholder="عنوان المرحلة (مثلاً: بداية المطاردة)"><input id="rxStAt" type="datetime-local"></div>
+          <textarea id="rxStD" rows="2" maxlength="1500" placeholder="وش صار في هالمرحلة؟ (من المقاطع بس)"></textarea><textarea id="rxStS" rows="2" dir="auto" placeholder="مصادر المرحلة — العنوان | https://…"></textarea>
+          <div style="display:flex;gap:8px"><button class="btn primary sm">حفظ المرحلة</button><button class="btn outline sm" type="button" id="rxStNew">مرحلة جديدة</button></div></form>
+        <h4 class="lbl" style="margin-top:14px">المربوط بالحدث</h4><ul class="chlist" id="rxLinks"></ul>
+        <div class="inline"><label class="field grow"><input id="rxRef" dir="ltr" placeholder="أضف بيدك: رابط ريل /r/… أو بث /k/…"></label><button class="btn outline sm" type="button" id="rxRefAdd">أضف</button></div>
+        <h4 class="lbl" style="margin-top:14px">اقتراحات الموقع <span class="sub" id="rxSugAt"></span></h4>
+        <button class="btn primary sm" type="button" id="rxSug">🔎 دوّر على مقاطع وبثوث للحدث</button>
+        <ul class="chlist" id="rxSugs"></ul>
+      </div>
       <h3 class="lbl" style="margin-top:26px">الأحداث المحفوظة</h3>
       <ul class="evlist" id="evList"></ul>
     </section>
