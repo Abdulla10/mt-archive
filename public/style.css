@@ -1519,3 +1519,13 @@ button.chip{font:inherit;cursor:pointer;min-height:38px}
 .mini{font:inherit;font-size:12px;padding:5px 9px;border-radius:99px;background:var(--s2);color:var(--ink);border:1px solid var(--line);cursor:pointer}
 .qzq{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--s1);border:1px solid var(--line)}.qzq b{font-size:17px;line-height:1.6}.qzq small{color:var(--mute)}.qzq img{width:100%;max-width:420px;border-radius:12px}
 .qzo{display:grid;gap:8px}.qzo .btn{justify-content:flex-start;text-align:right;min-height:48px;white-space:normal;line-height:1.5}.qzo .ok{background:rgba(52,199,123,.2);border-color:#34c77b}.qzo .no{background:rgba(239,91,91,.2);border-color:#ef5b5b}
+/* ===== المتحف ===== */
+.mubar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}.muopt{display:flex;gap:6px;flex-wrap:wrap}.muopt select{font:inherit;font-size:14px;color:var(--ink);background:var(--s1);border:1px solid var(--line);border-radius:99px;padding:0 12px;min-height:40px}
+.muwrap{position:relative;width:100%;height:min(72vh,680px);border-radius:16px;overflow:hidden;background:#06120d;border:1px solid rgba(var(--goC),.3)}.muwrap:fullscreen{height:100%;border-radius:0}
+.mu3d{display:block;width:100%;height:100%;cursor:grab}.mu3d:active{cursor:grabbing}
+.mulo{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
+.muhud{position:absolute;top:10px;right:10px;padding:6px 12px;border-radius:99px;background:rgba(0,0,0,.55);color:#f3d68a;font-size:13px;font-weight:700;pointer-events:none}
+.muhelp{position:absolute;bottom:8px;inset-inline:8px;margin:0;text-align:center;font-size:12px;color:rgba(255,255,255,.75);background:rgba(0,0,0,.45);border-radius:10px;padding:5px 8px;pointer-events:none}
+.mujoy{position:absolute;width:100px;height:100px;border-radius:50%;border:2px solid rgba(233,196,106,.6);background:rgba(0,0,0,.25);pointer-events:none}.mujoy i{position:absolute;left:30px;top:30px;width:40px;height:40px;border-radius:50%;background:rgba(233,196,106,.8)}
+.mupic{width:100%;border-radius:12px;margin:6px 0}.mutx{line-height:1.9;white-space:pre-line}
+button.mu2{font:inherit;text-align:right;cursor:pointer}

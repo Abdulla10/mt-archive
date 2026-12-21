@@ -69,6 +69,7 @@ const SECTIONS = [
     ['/sectors', '🛡️', 'مباشر القطاعات', 'مين يبث الحين من كل قطاع'],
     ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
     ['/moments', '🎥', 'من كل الزوايا', 'نفس اللحظة من عيون كل اللي فيها'],
+    ['/museum', '🏛️', 'متحف البلدة', 'تمشّى في متحف ثلاثي الأبعاد لتاريخ البلدة'],
     ['/teams', '🏴', 'فصائل الجمهور', 'سوّ فريق مع ربعك وتنافسوا'],
     ['/observatory', '🛰️', 'المرصد الإعلامي', 'نشاط البلدة بالأرقام والرسوم'],
     ['/streams', '🔴', 'أرشيف البثوث', 'كل البثوث المحفوظة بفصولها ولحظاتها'],
@@ -1680,6 +1681,7 @@ const routes = [
   [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', pageVod, 'بث محفوظ — البلدة الغامضة'],
+  [/^\/museum$/, 'wiki', pageMuseum, 'متحف البلدة — البلدة الغامضة'],
   [/^\/teams$/, 'play', pageTeams, 'فصائل الجمهور — البلدة الغامضة'],
   [/^\/teams\/quiz$/, 'play', pageTeamQuiz, 'مسابقة الفرق — البلدة الغامضة'],
   [/^\/team\/([a-f0-9]{10})$/, 'play', pageTeam, 'فصائل الجمهور — البلدة الغامضة'],
@@ -1703,6 +1705,7 @@ const routes = [
   [/^\/timeline$/, 'more', pageTimeline, 'الخط الزمني لميستري تاون'],
 ];
 async function render() {
+  try { window.mtCleanup?.(); } catch {} window.mtCleanup = null;
   const p = location.pathname.replace(/\/+$/, '') || '/';
   const r = routes.find(x => x[0].test(p)) || routes[0];
   document.querySelectorAll('.tabs a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === r[1]));
@@ -3204,6 +3207,53 @@ async function pageTeamQuiz() {
     };
   };
   show();
+}
+
+// ================= متحف البلدة ثلاثي الأبعاد =================
+const muImg = u => { const m = /^\/mimg\/([\w-]{11})\.jpg$/.exec(u || ''); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : u; };
+async function pageMuseum() {
+  const cfg = LS.get('mt_mu', {}), webgl = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
+  const weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mode = !webgl ? '2d' : cfg.mode || (weak ? '2d' : '3d'), quality = cfg.quality || (navigator.deviceMemory && navigator.deviceMemory <= 4 || innerWidth < 700 ? 'low' : 'medium');
+  let d; try { d = await get('museum'); } catch { view.innerHTML = '<div class="wrap"><div class="empty">ما قدرنا نفتح المتحف، جرّب مرة ثانية</div></div>'; return; }
+  const empty = d.halls.every(h => !h.items.length);
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🏛️ متحف البلدة</span>${head('متحف البلدة الغامضة', 'تمشّى داخل قاعات تاريخ ميستري تاون. كل معروض من أرشيف الموقع، اضغط عليه تشوف تفاصيله ومصادره وتشغّل مقطعه')}
+    <div class="mubar"><div class="ftypes" id="muH"><button data-h="-1">🏛️ البهو</button>${d.halls.map((h, i) => `<button data-h="${i}">${esc(h.title)} <small>${nf.format(h.items.length)}</small></button>`).join('')}</div>
+    <div class="muopt">${webgl ? `<button class="btn ghost" id="muMode">${mode === '3d' ? '📄 النسخة العادية' : '🧊 ثلاثي الأبعاد'}</button>` : ''}${mode === '3d' ? `<select id="muQ" aria-label="جودة الرسومات"><option value="low">جودة خفيفة</option><option value="medium">جودة متوسطة</option><option value="high">جودة عالية (ظلال)</option></select><button class="btn ghost" id="muFs">⛶ ملء الشاشة</button>` : ''}</div></div>
+    ${!webgl ? '<p class="hint">جهازك أو متصفحك ما يدعم الرسوم ثلاثية الأبعاد، فهذي النسخة العادية من المتحف.</p>' : ''}
+    <div id="muBox"></div></section></div>`;
+  if (empty) { $('muBox').innerHTML = '<div class="empty">المتحف للحين فاضي. المعروضات تنضاف من أرشيف الموقع أول ما يكون فيه شخصيات وأحداث ولحظات</div>'; return; }
+  const pick = it => {
+    const src = it.sources && it.sources.length ? srcHtml(it.sources) : '';
+    sheet(`<h3>${esc(it.title)}</h3><p class="hint">${esc(it.sub || '')}</p>${it.img ? `<img class="mupic" src="${esc(muImg(it.img))}" alt="">` : ''}${it.text ? `<p class="mutx">${esc(it.text)}</p>` : ''}${src}
+      <div class="mbtns">${it.play ? '<button class="btn primary" id="muPlay">▶ شغّل</button>' : ''}<a class="btn ghost" href="${esc(it.url)}" data-go id="muOpen">افتح الصفحة</a></div>`);
+    $('muOpen').addEventListener('click', () => { $('sheet').hidden = true; });
+    if ($('muPlay')) $('muPlay').onclick = () => { $('sheet').hidden = true; const p = it.play; if (p.t === 'y') { store.set(p.id, { id: p.id, title: p.title, thumb: '' }); play(p.id); } else if (p.t === 'v') { history.pushState(null, '', '/k/' + p.id); render(); } else { history.pushState(null, '', p.url); render(); } };
+  };
+  $('muH').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; if (mode === '3d') { goTo?.(+b.dataset.h); $('muBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } else document.getElementById('mu2-' + b.dataset.h)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  if ($('muMode')) $('muMode').onclick = () => { LS.set('mt_mu', { ...LS.get('mt_mu', {}), mode: mode === '3d' ? '2d' : '3d' }); pageMuseum(); };
+  let goTo = null;
+  if (mode === '2d') {
+    $('muBox').innerHTML = `<div id="mu2--1"></div>` + d.halls.map((h, i) => `<div id="mu2-${i}" class="mblk"><h3 class="sh3">${esc(h.title)}</h3>${h.items.length ? `<div class="dcl">${h.items.map((it, j) => `<button class="dcc mu2" data-mi="${i}:${j}"><span class="dcv">${it.img ? `<img src="${esc(muImg(it.img))}" alt="" loading="lazy">` : '<i>🏛️</i>'}</span><span class="dcb"><b>${esc(it.title)}</b><small>${esc(it.sub || '')}</small>${it.text ? `<small>${esc(it.text.slice(0, 90))}${it.text.length > 90 ? '…' : ''}</small>` : ''}</span></button>`).join('')}</div>` : '<p class="hint">القاعة فاضية للحين</p>'}</div>`).join('');
+    $('muBox').onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; const [i, j] = b.dataset.mi.split(':').map(Number); pick(d.halls[i].items[j]); };
+    return;
+  }
+  $('muQ').value = quality;
+  $('muQ').onchange = e => { LS.set('mt_mu', { ...LS.get('mt_mu', {}), quality: e.target.value }); pageMuseum(); };
+  $('muBox').innerHTML = `<div class="muwrap" id="muW"><div class="mulo" id="muLo">⏳ نجهّز المتحف…</div><div class="mujoy" id="muJ" hidden><i></i></div><div class="muhud" id="muHud"></div>
+    <p class="muhelp">${matchMedia('(pointer:coarse)').matches ? '👈 اسحب بإصبعك على اليسار عشان تمشي، وعلى اليمين عشان تلف. اضغط على أي لوحة' : '⌨️ امشِ بالأسهم أو W A S D، واسحب بالماوس عشان تلف، واضغط على أي لوحة'}</p></div>`;
+  $('muFs').onclick = () => { const w = $('muW'); (w.requestFullscreen ? w.requestFullscreen() : w.webkitRequestFullscreen?.())?.catch?.(() => {}); };
+  try { await document.fonts.load('800 40px "Noto Kufi Arabic"'); } catch {}
+  let M;
+  try { M = await import('/museum.js?v=2'); } catch { $('muLo').textContent = 'ما قدرنا نحمّل المتحف. جرّب النسخة العادية'; return; }
+  if (!$('muW')) return;   // تنقّل لصفحة ثانية وهو يحمّل
+  const ctl = M.mount($('muW'), d, {
+    quality, pick, setGo: f => { goTo = f; },
+    hall: h => { $('muHud').textContent = h < 0 ? '🏛️ البهو' : '📍 ' + d.halls[h].title; $('muH').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.h === h)); },
+    joy: (x, y, dx, dy) => { const j = $('muJ'); if (!j) return; if (x === null) { j.hidden = true; return; } const r = $('muW').getBoundingClientRect(); j.hidden = false; j.style.left = (x - r.left - 50) + 'px'; j.style.top = (y - r.top - 50) + 'px'; j.firstChild.style.transform = `translate(${dx}px,${dy}px)`; },
+  });
+  $('muLo').remove();
+  window.mtCleanup = () => ctl.stop();
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)

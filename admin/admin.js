@@ -250,7 +250,7 @@ let timer;
 async function start() {
   try { await loadStatus(); } catch { return; }
   $('login').hidden = true; $('app').hidden = false;
-  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); dupLoad(); setInterval(() => { if (!document.hidden) dupLoad(); }, 20000); tmLoad(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
+  loadVids(); resetEvent(); loadEvents(); loadPortal(); loadKick(); setInterval(loadKick, 30000); loadClips(); setInterval(loadClips, 30000); loadKc(); setInterval(loadKc, 30000); loadHl(); setInterval(loadHl, 30000); loadRefs(); setInterval(loadRefs, 60000); loadCh(); setInterval(loadCh, 20000); whoInit(); arInit(); trInit(); vdInit(); dupLoad(); setInterval(() => { if (!document.hidden) dupLoad(); }, 20000); tmLoad(); muLoad(); loadEv(); setInterval(loadEv, 120000); loadStats(); setInterval(loadStats, 30000); loadSec(); setInterval(loadSec, 60000); loadCases(); loadDet(); loadBF(); loadSectors();
   clearInterval(timer); timer = setInterval(() => loadStatus().catch(() => {}), 15000);
 }
 start();
@@ -925,6 +925,28 @@ document.addEventListener('click', async e => {
     else if (D.tmd) { if (confirm('تحذف الفريق؟ أعضاؤه يطلعون منه')) { await api('tm-delete', { tid: D.tmd }); tmLoad(); } }
     else if (D.tmk) { if (confirm('تطرده من الفريق؟')) { await api('tm-kick', { tid: D.tmk, uid: D.u }); tmLoad(); } }
     else if (D.tmb) { await api('tm-ban', { uid: D.tmb }); tmLoad(); }
+  } catch (err) { toast(err.message); }
+});
+
+// ---- محتوى المتحف ----
+let MU = null;
+async function muLoad() {
+  try { MU = await api('mu-get', {}); } catch { return; }
+  $('muAdm').innerHTML = MU.halls.map(h => `<details class="trreq"><summary style="cursor:pointer"><b>${esc(h.title)}</b> <span class="smp">${h.items.filter(x => !x.hidden).length} معروض</span></summary>
+    <div class="inline"><input data-muh="${esc(h.key)}" value="${esc(h.title)}" maxlength="40"><button class="mini" data-muhs="${esc(h.key)}">حفظ الاسم</button></div>
+    <ul class="chlist">${h.items.map((x, i) => `<li><span>${x.pinned ? '📌 ' : ''}${x.hidden ? '🚫 ' : i < MU.max ? '✓ ' : ''}<b>${esc(x.title)}</b><span class="smp">${esc(x.sub || '')}${x.custom ? ' · لوحة مكتوبة' : ''}</span></span><span style="display:flex;gap:4px;flex-wrap:wrap"><button class="mini" data-muf="${esc(h.key)}" data-ref="${esc(x.ref)}" data-w="pin">${x.pinned ? 'فك التثبيت' : 'ثبّت'}</button><button class="mini" data-muf="${esc(h.key)}" data-ref="${esc(x.ref)}" data-w="hide">${x.hidden ? 'أظهر' : 'أخفِ'}</button><button class="mini" data-mup="${esc(x.ref)}">لوحة التعريف</button></span></li>`).join('') || '<li><span class="sub">ما في معروضات</span></li>'}</ul></details>`).join('');
+}
+document.addEventListener('click', async e => {
+  const D = e.target.dataset || {};
+  try {
+    if (D.muhs) { await api('mu-hall', { hall: D.muhs, title: document.querySelector(`[data-muh="${D.muhs}"]`).value }); toast('انحفظ ✓'); muLoad(); }
+    else if (D.muf) { await api('mu-flag', { hall: D.muf, ref: D.ref, what: D.w }); muLoad(); }
+    else if (D.mup) {
+      const it = MU.halls.flatMap(h => h.items).find(x => x.ref === D.mup);
+      const t = prompt('نص لوحة التعريف (من المصادر بس). خلّه فاضي عشان ترجع للنص التلقائي:', it.custom ? it.text : ''); if (t === null) return;
+      const src = t ? prompt('المصادر: العنوان | الرابط (افصل بين أكثر من مصدر بسطر جديد غير ممكن هني، فاكتب مصدر واحد)', srcText(it.sources).split('\n')[0] || '') : '';
+      await api('mu-plaque', { ref: D.mup, text: t, sources: src || '' }); toast('انحفظ ✓'); muLoad();
+    }
   } catch (err) { toast(err.message); }
 });
 }
