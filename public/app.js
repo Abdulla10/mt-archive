@@ -80,6 +80,7 @@ const SECTIONS = [
     ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
   ]],
   ['you', '🪪 أنت في البلدة', 'هويتك وشاراتك وربعك', [
+    ['/theme', '🎨', 'لون قطاعك', 'لوّن الموقع كله بهوية قطاعك'],
     ['/id', '🪪', 'هوية مواطن', 'سوِّ كرت هويتك وشاركه'],
     ['/match', '🎭', 'وين مكانك في البلدة؟', 'اختبار ٨ أسئلة'],
     ['/badges', '🏅', 'شاراتي', 'اجمع الشارات كلها'],
@@ -1557,6 +1558,7 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/moments$/, 'reels', pageMoments, 'لحظات من كل الزوايا — البلدة الغامضة'],
   [/^\/m\/(mg-[a-f0-9]{10})$/, 'reels', pageMoment, 'لحظة من كل الزوايا — البلدة الغامضة'],
+  [/^\/theme$/, 'more', pageTheme, 'لون قطاعك — البلدة الغامضة'],
   [/^\/id$/, 'more', pageId, 'هوية مواطن — البلدة الغامضة'],
   [/^\/match$/, 'more', pageMatch, 'وين مكانك في البلدة؟ — البلدة الغامضة'],
   [/^\/badges$/, 'more', pageBadges, 'شاراتي — البلدة الغامضة'],
@@ -2095,6 +2097,32 @@ async function momHome() {
   box.innerHTML = `<section class="momh"><div class="xh"><div><span>🎥 ما في أحد عنده هذا</span><h2>نفس اللحظة من كل الزوايا</h2></div><a href="/moments" data-go>الكل ‹</a></div><div class="mlist">${d.items.slice(0, 2).map(momCard).join('')}</div></section>`;
 }
 const durS = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+
+// ---------- لون قطاعك ----------
+const THM = [
+  ['', 'الأصلي', 'أخضر البلدة الغامضة', '#04100c', '#0e9f6e', '#e8c77a'],
+  ['ss', 'السيكرت سيرفس', 'أسود وذهبي', '#08080a', '#c9a227', '#f1d77a'],
+  ['health', 'الصحة', 'أحمر وأبيض', '#110607', '#e11d48', '#ffd6d6'],
+  ['justice', 'العدل', 'كحلي وفضي', '#060b18', '#3b5bdb', '#dbe3f0'],
+  ['police', 'الشرطة', 'أزرق وأصفر', '#030914', '#2563eb', '#facc15'],
+];
+function setTheme(k) {
+  const t = THM.find(x => x[0] === k) || THM[0];
+  if (k) document.documentElement.dataset.theme = k; else delete document.documentElement.dataset.theme;
+  try { k ? localStorage.setItem('mt_theme', k) : localStorage.removeItem('mt_theme'); } catch {}
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t[3];
+}
+async function pageTheme() {
+  const cur = document.documentElement.dataset.theme || '';
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎨 لون قطاعك</span>${head('لوّن الموقع بقطاعك', 'اختار قطاعك، والموقع كله يتلوّن بهويته. اللون ينحفظ في جوالك')}
+    <div class="thg">${THM.map(([k, n, d, bg, a, b]) => `<button class="th${k === cur ? ' on' : ''}" data-th="${k}"><span class="th-sw" style="background:${bg}"><i style="background:${a}"></i><u style="background:${b}"></u></span><span><b>${n}</b><small>${d}</small></span>${k === cur ? '<em>✓ مختار</em>' : ''}</button>`).join('')}</div></section></div>`;
+  view.querySelector('.thg').onclick = e => {
+    const b = e.target.closest('[data-th]'); if (!b) return;
+    setTheme(b.dataset.th);
+    view.querySelectorAll('.th').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.querySelector('em')?.remove(); if (on) x.insertAdjacentHTML('beforeend', '<em>✓ مختار</em>'); });
+    toast(`صار الموقع بلون ${THM.find(x => x[0] === b.dataset.th)[1]} ✔`);
+  };
+}
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 render();
