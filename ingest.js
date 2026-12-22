@@ -18,6 +18,17 @@ module.exports = function ingest({ db, save, log, DATA_DIR, portal, audit }) {
     return { key: k, from: 'file' };
   }
   let cur = readKey();
+  // حذف نهائي لأخبار طلب صاحب الموقع حذفها (مرة وحدة). معرّفاتها الخارجية تبقى محفوظة عشان ما ترجع تنشر لو ليلى أرسلتها مرة ثانية
+  const PURGE = ['858d746a8d', '092045dd50', 'cdc926e47d'];
+  db.ingest.purged ||= [];
+  const todo = PURGE.filter(id => !db.ingest.purged.includes(id));
+  if (todo.length) {
+    const before = db.news.length;
+    db.news = db.news.filter(n => !todo.includes(n.id));
+    db.ingest.purged.push(...todo);
+    try { portal.clearCache(); } catch {}
+    save(); log?.(`🗑️ انحذفت ${before - db.news.length} أخبار نهائياً بطلب صاحب الموقع`);
+  }
   const hash = s => crypto.createHash('sha256').update(String(s)).digest();
   function authOK(req) {
     const m = /^Bearer\s+(\S{24,300})\s*$/i.exec(String(req.headers.authorization || ''));
