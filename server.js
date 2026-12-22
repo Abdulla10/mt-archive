@@ -945,6 +945,8 @@ const server = http.createServer(async (req, res) => {
         const yt = !f && n.video && db.videos[n.video] ? db.videos[n.video].thumb : '';
         return sharePage(req, res, { type: 'article', ld: [{ '@context': 'https://schema.org', '@type': 'NewsArticle', headline: n.title.slice(0, 110), datePublished: n.date, inLanguage: 'ar', publisher: { '@type': 'Organization', name: 'البلدة الغامضة', url: 'https://ghamida.my' } }], title: n.title, desc: String(n.body || 'خبر من البلدة الغامضة').replace(/\s+/g, ' ').slice(0, 160), image: f ? `/nvid/${f}-og.jpg` : yt || '/img/og-frame.png', path: p });
       }
+      // خبر محذوف أو غلط: 404 حقيقي
+      return sharePage(req, res, { title: 'الخبر مو موجود', desc: 'الخبر هذا مو موجود في البلدة الغامضة.', path: p, noindex: true, status: 404 });
     }
     if (/^\/m\/mg-[a-f0-9]{10}$/.test(p)) {
       const m = hl.moment(p.slice(3));
