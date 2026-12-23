@@ -3675,7 +3675,7 @@ const tQ = () => new URLSearchParams(location.search).get('q') || '';
 const tSetQ = q => { const u = new URL(location.href); u.searchParams.set('q', q); history.replaceState(null, '', u); };
 const tBusy = el => { el.innerHTML = '<div class="tl-load"><i></i>نفحص…</div>'; };
 const tErr = (el, e) => { el.innerHTML = `<div class="tl-err">⚠️ ${esc(e.message || 'صار خطأ')}</div>`; };
-const tAgo = s => { if (!s) return ''; const d = new Date(String(s).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')); const m = Math.max(0, Math.round((Date.now() - d) / 60e3)); return m < 60 ? `${nf.format(m)} دقيقة` : m < 1440 ? `${nf.format(Math.floor(m / 60))} ساعة و${nf.format(m % 60)} دقيقة` : `${nf.format(Math.floor(m / 1440))} يوم`; };
+const tAgo = s => { if (!s) return ''; const d = new Date(String(s).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')); const m = Math.max(0, Math.round((Date.now() - d) / 60e3)); return m < 1 ? 'أقل من دقيقة' : m < 60 ? `${nf.format(m)} دقيقة` : m < 1440 ? `${nf.format(Math.floor(m / 60))} ساعة و${nf.format(m % 60)} دقيقة` : `${nf.format(Math.floor(m / 1440))} يوم`; };
 
 async function pageTools() {
   view.innerHTML = `<div class="wrap"><section class="sec">

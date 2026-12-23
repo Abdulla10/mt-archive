@@ -187,7 +187,7 @@ module.exports = function tools({ db, log }) {
   let arabLive = { at: null, items: [] }, liveBusy = null;
   async function scanArabLive() {
     const items = new Map();
-    for (let page = 1; page <= 5; page++) {
+    for (let page = 1; page <= 15; page++) {
       const r = await kickJSON(`https://kick.com/stream/livestreams/ar?page=${page}&limit=100&sort=desc`);
       const list = Array.isArray(r?.data) ? r.data : [];
       for (const ls of list) {
@@ -198,7 +198,7 @@ module.exports = function tools({ db, log }) {
           since: ls.start_time || ls.created_at || null, category: ls.categories?.[0]?.name || 'بدون تصنيف', mature: !!ls.is_mature,
           pic: safeUrl(ch.user?.profilepic, /^files\.kick\.com$/), thumb: safeUrl(ls.thumbnail?.src, /^(images|web)\.kick\.com$/) });
       }
-      if (list.length < 100 || (list.at(-1)?.viewer_count || 0) < 20) break;
+      if (!list.length || (list.at(-1)?.viewer_count || 0) < 30) break;
     }
     const all = [...items.values()].sort((a, b) => b.viewers - a.viewers);
     if (!all.length) throw new Error('كيك ما رجّع بثوث');

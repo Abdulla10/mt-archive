@@ -198,7 +198,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
     // اكتشاف: أي أحد يبث ميستري الحين في قسم GTA بكيك، حتى لو مو في قائمتنا
     try {
       const seen = new Set(items.map(x => x.slug));
-      for (let page = 1; page <= 4; page++) {
+      for (let page = 1; page <= 8; page++) {
         const r = await getJSON(`https://kick.com/stream/livestreams/ar?page=${page}&limit=100&subcategory=grand-theft-auto-v&sort=desc`);
         const list = Array.isArray(r?.data) ? r.data : [];
         for (const ls of list) {
@@ -213,7 +213,7 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
           items.push({ name: String(ch.user?.username || slug).slice(0, 40), slug, title: t.slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null,
             thumb: /^https:\/\/(images|web)\.kick\.com\//.test(ls.thumbnail?.src || '') ? ls.thumbnail.src : (ch.id ? `https://web.kick.com/api/v1/channels/${+ch.id}/thumbnail.jpeg?height=720` : ''), found: true });
         }
-        if (list.length < 100 || (list.at(-1)?.viewer_count || 0) < 5) break;
+        if (!list.length || (list.at(-1)?.viewer_count || 0) < 5) break;
       }
     } catch (e) { log?.('اكتشاف بثوث ميستري: ' + e.message); }
     // تنبيه للي بدأ بث جديد (مو أول فحص بعد تشغيل السيرفر، ومرة وحدة كل ٣ ساعات لكل ستريمر)
