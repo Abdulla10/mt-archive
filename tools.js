@@ -192,6 +192,7 @@ module.exports = function tools({ db, log }) {
       const list = Array.isArray(r?.data) ? r.data : [];
       for (const ls of list) {
         if (ls.is_live === false || !/arab/i.test(ls.language || '')) continue;
+        if (/slots|casino|gambl/i.test(ls.categories?.[0]?.name || '')) continue; // بثوث القمار ما نعرضها
         const ch = ls.channel || {}, slug = String(ch.slug || '').toLowerCase();
         if (!slug || items.has(slug)) continue;
         items.set(slug, { slug, name: clean(ch.user?.username || slug).slice(0, 40), title: clean(ls.session_title).slice(0, 140), viewers: +ls.viewer_count || 0,
