@@ -1,6 +1,6 @@
 // خدمة الموقع في الخلفية: الإشعارات + فتح الموقع بدون إنترنت (نسخة محفوظة)
 // القاعدة: البث المباشر والأرقام اللي تتغير ما ننخزنها، عشان ما ينعرض شي قديم كأنه جديد
-const V = 'mt-v3', SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icon-192.png', '/theme.js?v=1'];
+const V = 'mt-v4', SHELL = ['/', '/manifest.webmanifest', '/logo.svg', '/icon-192.png', '/theme.js?v=1'];
 const NOCACHE = /^\/api\/(now|live|kick|sync|admin|react|hot|fact-request|push|ref|puzzle|myfeed|reacts|influence|find|suggest)/;
 const KEEP = /^\/api\/(home|wiki|news|sectors|dostour|facts|docs|promos|relations|dossier|cases|moments|kickvods)/;
 // النسخة المحفوظة (بدون نت) ما فيها بث مباشر: البث القديم ما ينعرض كأنه الحين
