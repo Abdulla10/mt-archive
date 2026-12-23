@@ -1,6 +1,8 @@
 // قناة «البلدة الغامضة» على كيك: السيرفر يبث بروحه ٢٤ ساعة من لقطات الموقع وأخباره
 // كل مقطع يتحوّل لنفس الشكل (٧٢٠ أو ٤٨٠) ومعه رسومات القناة، ويندفع في أنبوب واحد يرسل لكيك
 'use strict';
+// البث المباشر: إذا آخر فحص قديم (السيرفر توقف أو كيك ما رد) ما نعرض بثوث قديمة كأنها شغالة
+const kickFresh = db => (db.kickLive && Date.now() - Date.parse(db.kickLive.at) < 12 * 60e3) ? (db.kickLive.items || []) : [];
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -35,7 +37,7 @@ module.exports = function channel({ db, save, log, DATA_DIR, FONTS, puzzle }) {
 
   // ---- رسومات القناة (ملف ASS يرسمه ffmpeg بخط عربي صحيح) ----
   function ass(it, dur) {
-    const live = db.kickLive?.items || [], news = (db.news || []).slice().sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 6).map(n => n.title);
+    const live = kickFresh(db), news = (db.news || []).slice().sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 6).map(n => n.title);
     const tick = assEsc([...news, 'كل شي عن ميستري تاون في ghamida.my', 'حل لغز اليوم وكبّر سلسلتك'].join('   ◆   ')).slice(0, 320);
     const E = [];
     // كل نص عربي يتغلّف باتجاه من اليمين (عشان الكلمات الإنجليزية والأرقام ما تلخبط الترتيب)

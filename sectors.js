@@ -1,6 +1,8 @@
 // مباشر القطاعات: صاحب الموقع يكتب القطاعات ومين في كل قطاع (اسم الشخصية + قناة كيك + حساب إكس)
 // والموقع يوضح مين يبث الحين من كل قطاع
 'use strict';
+// البث المباشر: إذا آخر فحص قديم (السيرفر توقف أو كيك ما رد) ما نعرض بثوث قديمة كأنها شغالة
+const kickFresh = db => (db.kickLive && Date.now() - Date.parse(db.kickLive.at) < 12 * 60e3) ? (db.kickLive.items || []) : [];
 const crypto = require('node:crypto');
 
 module.exports = function sectors({ db, save }) {
@@ -12,7 +14,7 @@ module.exports = function sectors({ db, save }) {
   const slugs = () => [...new Map(db.sectors.flatMap(s => s.members).map(m => [m.slug, { name: m.name, slug: m.slug }])).values()];
 
   function list() {
-    const lv = Object.fromEntries((db.kickLive?.items || []).map(k => [k.slug, k]));
+    const lv = Object.fromEntries(kickFresh(db).map(k => [k.slug, k]));
     const out = db.sectors.map(s => {
       // اللي يبثون أول (الأكثر مشاهدين)، والباقي بنفس ترتيب الرتب المكتوب
       const members = s.members.map((m, i) => { const l = lv[m.slug]; return { i, name: m.name, slug: m.slug, x: m.x || '', rank: m.rank || '', pic: db.kickPics?.[m.slug] || '', live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0, thumb: l ? l.thumb || '' : '' }; })

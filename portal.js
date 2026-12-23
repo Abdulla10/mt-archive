@@ -1,6 +1,8 @@
 // بوابة ميستري تاون: الموسوعة، التحدّي، مباشر، الأخبار
 // كل المحتوى هني يمر من فلتر «مؤكد» صارم عشان يكون من سيرفر MT بس
 'use strict';
+// البث المباشر: إذا آخر فحص قديم (السيرفر توقف أو كيك ما رد) ما نعرض بثوث قديمة كأنها شغالة
+const kickFresh = db => (db.kickLive && Date.now() - Date.parse(db.kickLive.at) < 12 * 60e3) ? (db.kickLive.items || []) : [];
 const crypto = require('node:crypto');
 
 module.exports = function portal(ctx) {
@@ -500,7 +502,7 @@ module.exports = function portal(ctx) {
     const now = Date.now(), H = 3600e3, items = [];
     const ents = [...(db.characters || []).map(e => ({ e, k: 'c' })), ...(db.factions || []).map(e => ({ e, k: 'f' }))];
     const entsOf = v => ents.filter(({ e }) => mentions(v, e)).map(({ e }) => e.id);
-    for (const k of db.kickLive?.items || []) items.push({ type: 'live', lvl: 'red', id: 'k:' + k.slug, title: k.title, sub: `${k.name} يبث الحين على كيك · ${nfmt(k.viewers)} مشاهد`, t: k.since ? new Date(String(k.since).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(k.since) ? '' : 'Z')).toISOString() : db.kickLive.at, w: k.viewers, kick: k.slug, name: k.name, ents: [] });
+    for (const k of kickFresh(db)) items.push({ type: 'live', lvl: 'red', id: 'k:' + k.slug, title: k.title, sub: `${k.name} يبث الحين على كيك · ${nfmt(k.viewers)} مشاهد`, t: k.since ? new Date(String(k.since).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(k.since) ? '' : 'Z')).toISOString() : db.kickLive.at, w: k.viewers, kick: k.slug, name: k.name, ents: [] });
     for (const l of live().now.slice(0, 6)) items.push({ type: 'live', lvl: 'red', id: 'y:' + l.id, title: l.title, sub: `${l.channelTitle} يبث الحين على يوتيوب`, t: l.publishedAt, w: l.views || 0, play: pv(l), ents: entsOf(l) });
     for (const c of db.cases || []) if (c.status !== 'مغلقة') items.push({ type: 'case', lvl: 'red', id: 'c:' + c.id, title: c.title, sub: `قضية ${c.status}`, t: (c.date || '') + 'T12:00:00Z', w: 0, go: '/cases/' + c.id, ents: c.videos.map(id => db.videos[id]).filter(Boolean).flatMap(entsOf) });
     for (const n of db.news || []) if (now - new Date(n.date) < 14 * 24 * H) items.push({ type: 'news', lvl: 'orange', id: 'n:' + n.id, title: n.title, sub: 'خبر من إدارة الموقع', t: n.date, w: 0, go: '/news/' + n.id, ents: [] });
@@ -566,7 +568,7 @@ module.exports = function portal(ctx) {
     return {
       stats: w.stats, facts: w.facts,
       liveNow: l.now.slice(0, 4), streams: l.streams.slice(0, 4),
-      kickLive: (db.kickLive?.items || []).map(k => ({ name: k.name, slug: k.slug, title: k.title, viewers: k.viewers })).slice(0, 6),
+      kickLive: kickFresh(db).map(k => ({ name: k.name, slug: k.slug, title: k.title, viewers: k.viewers })).slice(0, 6),
       news: n.slice(0, 7),
       trend: trending(),
       characters: w.characters.filter(c => c.count).slice(0, 8),
@@ -605,7 +607,7 @@ module.exports = function portal(ctx) {
         return send(res, 200, { total: all.length, items: all.slice(off, off + 12) }, undefined, { 'Cache-Control': 'public, max-age=60' });
       }
       if (p === '/api/kick') {
-        const lv = Object.fromEntries((db.kickLive?.items || []).map(k => [k.slug, k]));
+        const lv = Object.fromEntries(kickFresh(db).map(k => [k.slug, k]));
         return send(res, 200, db.settings.kick.map(n => { const slug = n.toLowerCase(), l = lv[slug]; return { name: n, slug, live: !!l, title: l ? l.title : '', viewers: l ? l.viewers : 0, thumb: l ? l.thumb || '' : '', pic: db.kickPics?.[slug] || '' }; })
           .sort((a, b) => b.live - a.live || b.viewers - a.viewers), undefined, { 'Cache-Control': 'public, max-age=60' });
       }
