@@ -1051,6 +1051,15 @@ if ($('ingPanel')) {
   };
 }
 
+// ---------- مفتاح فحص الروابط ----------
+if ($('sbPanel')) {
+  const sbLoad = async () => { try { const r = await api('sb-key'); $('sbState').textContent = r.set ? 'المفتاح محطوط ✔ والفحص من قائمة قوقل شغّال' : 'ما في مفتاح، الفحص بعلامات النصب بس'; } catch {} };
+  sbLoad();
+  $('sbForm').onsubmit = async e => { e.preventDefault(); const k = $('sbKey').value.trim(); if (!k) return;
+    try { await api('sb-key-set', { key: k }); $('sbKey').value = ''; msg($('sbMsg'), 'انحفظ المفتاح ✔', true); sbLoad(); } catch (er) { msg($('sbMsg'), er.message, false); } };
+  $('sbDel').onclick = async () => { if (!confirm('تشيل المفتاح؟')) return; try { await api('sb-key-set', { key: '' }); msg($('sbMsg'), 'انشال المفتاح', true); sbLoad(); } catch (er) { msg($('sbMsg'), er.message, false); } };
+}
+
 // التبويبات تلزق تحت الهيدر مهما كان طوله
 const topH = () => document.documentElement.style.setProperty('--topH', (document.querySelector('#app .top')?.offsetHeight || 64) + 'px');
 addEventListener('resize', topH); setTimeout(topH, 300); setTimeout(topH, 1500);

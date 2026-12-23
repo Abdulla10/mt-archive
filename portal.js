@@ -179,6 +179,13 @@ module.exports = function portal(ctx) {
       .map(o => ({ id: o.id, name: o.name, n: vids.filter(v => mentions(v, o)).length })).filter(o => o.n >= 2)
       .sort((a, b) => b.n - a.n).slice(0, 6);
     if (!e.bio && vids.length) e.bio = autoBio(e, vids, chans, others);
+    // ملف الإحصائيات: كل سنة كم مقطع، وآخر ظهور، وكم خبر انذكر فيه
+    const byYear = {}; for (const v of vids) { const y = v.publishedAt.slice(0, 4); (byYear[y] ||= { n: 0, views: 0 }); byYear[y].n++; byYear[y].views += v.views; }
+    const lastV = [...vids].sort(byNew)[0];
+    const names = [ent.name, ...(ent.aliases || [])].filter(x => x && x.length >= 3);
+    const newsN = (db.news || []).filter(n => !n.hidden && names.some(a => (n.title + ' ' + (n.body || '')).includes(a))).length;
+    e.stats = { years: Object.entries(byYear).sort((a, b) => a[0].localeCompare(b[0])).map(([y, x]) => ({ y, n: x.n, views: x.views })), last: lastV ? lastV.publishedAt : null,
+      avg: vids.length ? Math.round(e.views / vids.length) : 0, best: vids.length ? pv([...vids].sort(byViews)[0]) : null, news: newsN, channelsN: Object.keys(chans).length };
     return { ...e, top: [...vids].sort(byViews).slice(0, 12).map(pv), latest: [...vids].sort(byNew).slice(0, 12).map(pv),
       channels: Object.entries(chans).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, n]) => ({ name, n })), related: others };
   }
@@ -439,8 +446,8 @@ module.exports = function portal(ctx) {
   }
 
   // ---------- في مثل هذا اليوم ----------
-  function onThisDay() {
-    const md = today().slice(5), y0 = +today().slice(0, 4);
+  function onThisDay(mdIn) {
+    const md = /^\d{2}-\d{2}$/.test(mdIn || '') ? mdIn : today().slice(5), y0 = +today().slice(0, 4);
     const collect = win => {
       const by = {}, [m0, d0] = md.split('-').map(Number);
       for (const v of V()) {
@@ -453,7 +460,7 @@ module.exports = function portal(ctx) {
       return by;
     };
     let by = collect(0), exact = true;
-    return { date: today(), exact, years: Object.keys(by).sort((a, b) => b - a).map(y => ({ year: y, ago: y0 - y, items: by[y].sort(byViews).slice(0, 4).map(pv) })) };
+    return { date: today(), md, exact, years: Object.keys(by).sort((a, b) => b - a).map(y => ({ year: y, ago: y0 - y, count: by[y].length, views: by[y].reduce((n, v) => n + v.views, 0), items: by[y].sort(byViews).slice(0, mdIn ? 12 : 4).map(pv) })) };
   }
 
   // ---------- ترند الأسبوع ----------
@@ -596,7 +603,7 @@ module.exports = function portal(ctx) {
       if (p === '/api/board') return send(res, 200, board());
       if (p === '/api/versus') return ok(cached('vs' + Q.a + Q.b, 60e3, () => versus(String(Q.a || ''), String(Q.b || ''))));
       if (p === '/api/random') return send(res, 200, random() || {}, undefined, { 'Cache-Control': 'no-store' });
-      if (p === '/api/onthisday') return ok(cached('otd', 300e3, onThisDay), 300);
+      if (p === '/api/onthisday') { const md = /^\d{2}-\d{2}$/.test(Q.d || '') ? Q.d : ''; return ok(cached('otd' + md, 300e3, () => onThisDay(md || undefined)), 300); }
       if (p === '/api/trends') return ok(cached('trends', 120e3, trends));
       if (p === '/api/streamers') return ok(cached('sts', 120e3, streamers));
       if (/^\/api\/streamer\/UC[\w-]{22}$/.test(p)) { const id = p.split('/')[3]; return ok(cached('st' + id, 120e3, () => streamer(id))); }

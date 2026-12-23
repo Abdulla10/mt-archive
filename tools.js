@@ -6,8 +6,15 @@
 // 5) كاشف التسريب: الإيميل (XposedOrNot) وكلمة المرور (Pwned Passwords بطريقة ما ترسل الكلمة نفسها)
 'use strict';
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
-module.exports = function tools({ db, log }) {
+module.exports = function tools({ db, log, DATA_DIR, push }) {
+  // ملفات منفصلة عن قاعدة البيانات (عشان ما تكبر db.json)
+  const FILE = n => DATA_DIR ? path.join(DATA_DIR, n) : null;
+  const load = (n, d) => { try { const f = FILE(n); return f && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : d; } catch { return d; } };
+  const store = (n, v) => { try { const f = FILE(n); if (!f) return; fs.writeFileSync(f + '.tmp', JSON.stringify(v)); fs.renameSync(f + '.tmp', f); } catch (e) { log?.('أدوات: ما قدرت أحفظ ' + n + ': ' + e.message); } };
+
   const UA = 'Mozilla/5.0 (compatible; GhamidaTools/1.0; +https://ghamida.my)';
   const cache = new Map();   // مفتاح ← { t, v }
   const inflight = new Map();
@@ -83,6 +90,7 @@ module.exports = function tools({ db, log }) {
       if (r.status !== 200) throw new Error('قائمة FiveM ما ردّت (' + r.status + ')');
       const j = JSON.parse(r.body);
       if (!j?.Data) return { error: 'ما لقينا سيرفر بهذا الكود', status: 404 };
+      H.look[code] = Date.now();   // من الحين نسجّل هالسيرفر أسبوع
       return { server: shapeServer(code, j.Data, j.Data.lastSeen), at: new Date().toISOString() };
     });
   }
@@ -109,10 +117,72 @@ module.exports = function tools({ db, log }) {
     for (const [a, b] of d[12] || []) { const kv = pbFields(buf, a, b, { 1: 's', 2: 's' }); const k = str(buf, kv[1]); if (/^(locale|sv_projectName|sv_projectDesc|icon_url|tags|discord_link|gamename)$/.test(k)) vars[k] = str(buf, kv[2]); }
     return { code, clients: d[2] || 0, max: d[1] || 0, hostname: str(buf, d[4]), upvotes: d[17] || 0, vars };
   }
+  // ---- سجل السيرفرات: متوسط اللاعبين لكل ساعة (١٤ يوم) + أعلى رقم + ترتيب كل ساعة (٣ أيام) ----
+  const H = load('fivem-hist.json', { servers: {}, ranks: [], up: {} });
+  H.servers ||= {}; H.ranks ||= []; H.up ||= {}; H.look ||= {};
+  const hourKey = t => new Date(t).toISOString().slice(0, 13);   // UTC
+  function record(keep, seenNow, watch) {
+    const now = Date.now(), hk = hourKey(now);
+    const track = keep.slice(0, 400);
+    for (const sv of seenNow.values()) if (!track.includes(sv)) track.push(sv);
+    for (const sv of track) {
+      const r = H.servers[sv.code] ||= { h: {} };
+      r.n = clean(sv.vars.sv_projectName || sv.hostname).slice(0, 100); r.i = safeUrl(sv.vars.icon_url, ICON_HOST); r.g = sv.vars.gamename === 'rdr3' ? 'RedM' : 'FiveM'; r.m = sv.max;
+      const b = r.h[hk] ||= [0, 0]; b[0] += sv.clients; b[1]++;
+      if (!r.pk || sv.clients > r.pk[0]) r.pk = [sv.clients, new Date(now).toISOString()];
+      r.seen = new Date(now).toISOString();
+    }
+    // نحذف الساعات الأقدم من ١٤ يوم، والسيرفرات اللي ما ظهرت ٣٠ يوم
+    const cut = hourKey(now - 14 * 864e5);
+    for (const [code, r] of Object.entries(H.servers)) {
+      for (const k of Object.keys(r.h)) if (k < cut) delete r.h[k];
+      if (Date.parse(r.seen || 0) < now - 30 * 864e5) delete H.servers[code];
+    }
+    // ترتيب كل ساعة (أول ٢٠٠)
+    if (!H.ranks.length || H.ranks.at(-1).t.slice(0, 13) !== hk) H.ranks.push({ t: new Date(now).toISOString(), top: keep.slice(0, 200).map(s => s.code) });
+    else H.ranks[H.ranks.length - 1] = { t: H.ranks.at(-1).t, top: keep.slice(0, 200).map(s => s.code) };
+    H.ranks = H.ranks.filter(r => Date.parse(r.t) > now - 3 * 864e5);
+    // تنبيه «السيرفر فتح»: كان طافي (ما ظهر في القائمة ٣٠ دقيقة أو أكثر) ورجع
+    for (const code of watch) {
+      const sv = seenNow.get(code), st = H.up[code] ||= { on: null, since: null };
+      if (sv && st.on === false && Date.now() - Date.parse(st.since) >= 30 * 60e3) onBack(code, sv);
+      if (sv && st.on !== true) { st.on = true; st.since = new Date(now).toISOString(); }
+      if (!sv && st.on !== false) { st.on = false; st.since = new Date(now).toISOString(); }
+    }
+    for (const code of Object.keys(H.up)) if (!watch.has(code)) delete H.up[code];
+    store('fivem-hist.json', H);
+  }
+  function rankAgo(hours) {
+    const target = Date.now() - hours * 3600e3;
+    let best = null; for (const r of H.ranks) if (Date.parse(r.t) <= target + 30 * 60e3) best = r;
+    if (!best || Date.now() - Date.parse(best.t) < (hours - 3) * 3600e3) return null;
+    return Object.fromEntries(best.top.map((c, i) => [c, i + 1]));
+  }
+  function fivemHist(q) {
+    const code = cfxCode(q); const r = code && H.servers[code];
+    if (!r) return { error: 'بدأنا نسجّل هالسيرفر من الحين. ارجع بعد ساعات وتلقى سجل اللاعبين، وبعد يوم تلقى أوقات الزحمة.', status: 404 };
+    const hours = Object.entries(r.h).sort((a, b) => a[0].localeCompare(b[0])).map(([k, [sum, n]]) => [k + ':00:00Z', Math.round(sum / n)]);
+    return { code, name: r.n, icon: r.i, game: r.g, max: r.m || 0, peak: r.pk ? { clients: r.pk[0], at: r.pk[1] } : null, hours, since: hours[0]?.[0] || null };
+  }
+  // المتابَعين (من أجهزة فعّلت التنبيه)
+  const followedCodes = () => [...new Set((db.push?.subs || []).flatMap(x => x.fivem || []))].slice(0, 500);
+  function onBack(code, sv) {
+    const name = clean(sv.vars.sv_projectName || sv.hostname).slice(0, 60) || code;
+    push?.sendWhere(x => (x.fivem || []).includes(code), { title: '🟢 السيرفر فتح!', body: `${name} رجع يشتغل الحين · ${sv.clients} لاعب`, url: '/tools/fivem?q=' + code, tag: 'fm-' + code }).catch(() => {});
+    log?.(`أدوات: سيرفر ${name} رجع يشتغل، نبهنا المتابعين`);
+  }
+  function setFollow(endpoint, codes) {
+    const x = (db.push?.subs || []).find(y => y.endpoint === endpoint); if (!x) return false;
+    x.fivem = [...new Set((codes || []).map(c => cfxCode(c)).filter(Boolean))].slice(0, 20);
+    return true;
+  }
   let arab = { at: null, servers: [], totalPlayers: 0, totalServers: 0, scanned: 0 }, arabBusy = false;
   async function scanArab() {
     if (arabBusy) return; arabBusy = true;
     const keep = []; let scanned = 0;
+    const watch = new Set(followedCodes()), seenNow = new Map();
+    const looked = new Set(Object.entries(H.look).filter(([, t]) => Date.now() - t < 7 * 864e5).map(([c]) => c).slice(-300));
+    for (const c of Object.keys(H.look)) if (!looked.has(c)) delete H.look[c];
     try {
       const r = await fetch(`${CFX}/streamRedir/`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(120e3) });
       if (!r.ok || !r.body) throw new Error('قائمة FiveM ما ردّت (' + r.status + ')');
@@ -128,6 +198,7 @@ module.exports = function tools({ db, log }) {
           if (len > 4e6) throw new Error('شكل القائمة تغيّر');
           if (buf.length - off < hdr + len) break;
           const sv = decodeServer(buf, off + hdr, off + hdr + len); scanned++;
+          if (sv && (watch.has(sv.code) || looked.has(sv.code))) seenNow.set(sv.code, sv);
           if (sv && (/^ar(-|$)/i.test(sv.vars.locale || '') || isArab(sv.hostname + ' ' + (sv.vars.sv_projectName || '')))) keep.push(sv);
           off += hdr + len;
         }
@@ -136,9 +207,10 @@ module.exports = function tools({ db, log }) {
       for await (const chunk of r.body) { buf = buf.length ? Buffer.concat([buf, chunk]) : Buffer.from(chunk); take(); }
       if (scanned < 100) throw new Error('القائمة جات ناقصة');
       keep.sort((a, b) => b.clients - a.clients);
+      record(keep, seenNow, watch);
       arab = {
         at: new Date().toISOString(), scanned, totalServers: keep.length, totalPlayers: keep.reduce((n, s) => n + s.clients, 0),
-        servers: keep.slice(0, 60).map(s => ({ code: s.code, name: clean(s.vars.sv_projectName || s.hostname).slice(0, 100), clients: s.clients, max: s.max, upvotes: s.upvotes,
+        servers: keep.slice(0, 60).map((s, i) => ({ code: s.code, name: clean(s.vars.sv_projectName || s.hostname).slice(0, 100), clients: s.clients, max: s.max, upvotes: s.upvotes, rank: i + 1,
           locale: s.vars.locale || '', icon: safeUrl(s.vars.icon_url, ICON_HOST), game: s.vars.gamename === 'rdr3' ? 'RedM' : 'FiveM' })),
       };
     } catch (e) { log?.('أدوات FiveM: ' + e.message); }
@@ -166,6 +238,7 @@ module.exports = function tools({ db, log }) {
       for (const k of ['instagram', 'twitter', 'youtube', 'tiktok', 'discord']) { const x = String(u[k] || '').trim().replace(/^@/, ''); if (x && x.length < 80 && !/\s/.test(x)) social[k] = x; }
       return {
         at: new Date().toISOString(),
+        sched: vids.slice(0, 100).map(v => [v.start_time || v.created_at || null, Math.round((v.duration || 0) / 1000)]).filter(x => x[0] && x[1] > 0),
         channel: {
           slug: c.slug, name: clean(u.username || c.slug), verified: !!c.verified, bio: clean(u.bio).slice(0, 400),
           pic: safeUrl(u.profile_pic, /^files\.kick\.com$/), followers: +c.followers_count || 0, banned: !!c.is_banned,
@@ -204,9 +277,52 @@ module.exports = function tools({ db, log }) {
     const all = [...items.values()].sort((a, b) => b.viewers - a.viewers);
     if (!all.length) throw new Error('كيك ما رجّع بثوث');
     arabLive = { at: new Date().toISOString(), items: all.slice(0, 200), total: all.length, viewers: all.reduce((n, x) => n + x.viewers, 0) };
+    weekAdd(all);
   }
+  // ---- الترتيب الأسبوعي: كل ١٠ دقايق نضيف دقايق البث ومشاهديه لكل ستريمر ولعبة ----
+  const W = load('kick-week.json', { weeks: {}, last: null, since: null });
+  W.weeks ||= {};
+  // الأسبوع يبدأ السبت ٠٠:٠٠ بتوقيت مكة (UTC+3)
+  function weekOf(t) {
+    const d = new Date(t + 3 * 3600e3); const day = (d.getUTCDay() + 1) % 7; // السبت = 0
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10);   // تاريخ السبت بتوقيت مكة
+  }
+  function weekAdd(all) {
+    const now = Date.now();
+    const mins = W.last ? Math.min(15, Math.max(1, (now - Date.parse(W.last)) / 60e3)) : 10;
+    W.last = new Date(now).toISOString(); W.since ||= W.last;
+    const wk = W.weeks[weekOf(now)] ||= { s: {}, c: {} };
+    for (const x of all) {
+      const r = wk.s[x.slug] ||= { n: x.name, m: 0, v: 0, pk: 0, p: x.pic, c: {} };
+      r.n = x.name; if (x.pic) r.p = x.pic;
+      r.m += mins; r.v += x.viewers * mins; r.pk = Math.max(r.pk, x.viewers); r.c[x.category] = (r.c[x.category] || 0) + mins;
+      const c = wk.c[x.category] ||= { v: 0, m: 0, ch: {} };
+      c.v += x.viewers * mins; c.m += mins; c.ch[x.slug] = 1;
+    }
+    // نخلي آخر ٦ أسابيع بس، ونشيل الصغار من الأسابيع القديمة
+    const keys = Object.keys(W.weeks).sort(); while (keys.length > 6) delete W.weeks[keys.shift()];
+    store('kick-week.json', W);
+  }
+  function kickTop(which) {
+    const keys = Object.keys(W.weeks).sort();
+    const key = which === 'prev' ? keys.at(-2) : keys.at(-1);
+    const wk = key && W.weeks[key];
+    if (!wk) return { week: null, streamers: [], games: [], since: W.since };
+    const streamers = Object.entries(wk.s).map(([slug, r]) => ({ slug, name: r.n, pic: r.p || '', hours: Math.round(r.m / 6) / 10, watch: Math.round(r.v / 60), avg: r.m ? Math.round(r.v / r.m) : 0, peak: r.pk,
+      game: Object.entries(r.c).sort((a, b) => b[1] - a[1])[0]?.[0] || '' })).filter(x => x.hours >= 0.5);
+    const games = Object.entries(wk.c).map(([name, c]) => ({ name, watch: Math.round(c.v / 60), hours: Math.round(c.m / 6) / 10, channels: Object.keys(c.ch).length })).sort((a, b) => b.watch - a.watch).slice(0, 15);
+    return {
+      week: key, end: new Date(Date.parse(key + 'T00:00:00+03:00') + 7 * 864e5 - 60e3).toISOString(), since: W.since, hasPrev: keys.length > 1 && which !== 'prev',
+      byWatch: [...streamers].sort((a, b) => b.watch - a.watch).slice(0, 30),
+      byHours: [...streamers].sort((a, b) => b.hours - a.hours).slice(0, 15),
+      byPeak: [...streamers].sort((a, b) => b.peak - a.peak).slice(0, 15),
+      games, totalStreamers: streamers.length,
+    };
+  }
+  setTimeout(() => { liveBusy ||= scanArabLive().catch(e => log?.('أدوات كيك: ' + e.message)).finally(() => { liveBusy = null; }); }, 90e3);
+  setInterval(() => { if (!liveBusy) liveBusy = scanArabLive().catch(e => log?.('أدوات كيك: ' + e.message)).finally(() => { liveBusy = null; }); }, 10 * 60e3);
   async function arabKickLive() {
-    if (!arabLive.at || Date.now() - Date.parse(arabLive.at) > 5 * 60e3) {
+    if (!arabLive.at || Date.now() - Date.parse(arabLive.at) > 12 * 60e3) {
       liveBusy ||= scanArabLive().catch(e => log?.('أدوات كيك: ' + e.message)).finally(() => { liveBusy = null; });
       if (!arabLive.at) await liveBusy;
     }
@@ -246,6 +362,87 @@ module.exports = function tools({ db, log }) {
     });
   }
 
+  // ================= فحص الروابط =================
+  const dns = require('node:dns').promises, net = require('node:net');
+  const keyFile = () => FILE('safebrowsing.key');
+  let sbKey = (() => { try { return (process.env.MT_SAFEBROWSING_KEY || fs.readFileSync(keyFile(), 'utf8')).trim(); } catch { return ''; } })();
+  const OFFICIAL = { discord: ['discord.com', 'discord.gg', 'discordapp.com', 'discord.new', 'discordapp.net'], steam: ['steamcommunity.com', 'steampowered.com', 'steamstatic.com', 'steam.tv'],
+    kick: ['kick.com'], twitch: ['twitch.tv'], youtube: ['youtube.com', 'youtu.be'], google: ['google.com', 'goo.gl', 'g.co'], apple: ['apple.com', 'icloud.com'], microsoft: ['microsoft.com', 'live.com', 'outlook.com'],
+    instagram: ['instagram.com'], snapchat: ['snapchat.com'], tiktok: ['tiktok.com'], twitter: ['twitter.com', 'x.com', 't.co'], paypal: ['paypal.com', 'paypal.me'], epicgames: ['epicgames.com'], roblox: ['roblox.com'],
+    fivem: ['fivem.net', 'cfx.re'], rockstar: ['rockstargames.com'], whatsapp: ['whatsapp.com', 'wa.me'], telegram: ['telegram.org', 't.me'], facebook: ['facebook.com', 'fb.com', 'fb.me'], netflix: ['netflix.com'], amazon: ['amazon.com', 'amazon.ae', 'amazon.sa'] };
+  const SHORT = /^(bit\.ly|tinyurl\.com|cutt\.ly|t\.ly|is\.gd|rb\.gy|shorturl\.at|ow\.ly|tiny\.cc|rebrand\.ly|s\.id|v\.gd|shorturl\.asia|bit\.do|t2m\.io)$/;
+  const RISKY_TLD = /\.(zip|mov|xyz|top|click|gift|gifts|cam|rest|loan|work|country|kim|men|tk|ml|ga|cf|gq|cfd|sbs|lol|quest|monster)$/;
+  const lev = (a, b) => { const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+  const isPrivate = ip => net.isIPv4(ip) ? /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip) : /^(::1|fc|fd|fe80|::ffff:(10|127|192\.168)\.)/i.test(ip);
+  async function expand(u) {   // نفتح الروابط المختصرة بس (بدون ما نفتح الصفحة نفسها)
+    let cur = u;
+    for (let i = 0; i < 5; i++) {
+      const h = new URL(cur).hostname; if (!SHORT.test(h)) break;
+      const ips = await dns.lookup(h, { all: true }).catch(() => []); if (!ips.length || ips.some(x => isPrivate(x.address))) break;
+      const r = await fetch(cur, { method: 'HEAD', redirect: 'manual', headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8e3) }).catch(() => null);
+      const loc = r && r.headers.get('location'); if (!loc) break;
+      try { cur = new URL(loc, cur).href; } catch { break; }
+    }
+    return cur;
+  }
+  function inspect(u) {
+    const x = new URL(u), host = x.hostname.toLowerCase().replace(/\.$/, ''), flags = [];
+    const base = host.split('.').slice(-2).join('.');
+    const isOfficial = Object.values(OFFICIAL).flat().some(d => host === d || host.endsWith('.' + d));
+    if (x.protocol !== 'https:') flags.push(['warn', 'الرابط مو مشفّر (http). لا تكتب فيه أي بيانات.']);
+    if (net.isIP(host)) flags.push(['bad', 'الرابط رقم IP بدل اسم موقع، وهذا شائع في روابط النصب.']);
+    if (/(^|\.)xn--/.test(host)) flags.push(['bad', 'اسم الموقع فيه حروف مموّهة (Punycode) ممكن تقلّد اسم موقع معروف.']);
+    if (x.username || x.password || /@/.test(x.href.split('?')[0].replace(/^https?:\/\//, '').split('/')[0])) flags.push(['bad', 'الرابط فيه علامة @ قبل اسم الموقع، وهذي حيلة تخفي الموقع الحقيقي.']);
+    if (!isOfficial) {
+      for (const [brand, doms] of Object.entries(OFFICIAL)) {
+        const label = base.split('.')[0];
+        const near = doms.some(d => { const dl = d.split('.')[0]; return dl.length >= 4 && label !== dl && lev(label, dl) <= (dl.length >= 7 ? 2 : 1); });
+        if (near) { flags.push(['bad', `اسم الموقع قريب جداً من ${doms[0]} بس مو هو. هذي طريقة معروفة لسرقة الحسابات.`]); break; }
+        if (brand.length >= 5 && host.includes(brand)) { flags.push(['warn', `الرابط فيه اسم ${brand} بس مو موقعه الرسمي (${doms[0]}). تأكد قبل لا تدخل أي بيانات.`]); break; }
+      }
+    }
+    if (RISKY_TLD.test(host)) flags.push(['warn', 'نهاية اسم الموقع من النهايات اللي تنستخدم كثير في روابط النصب.']);
+    if (/nitro|free-?gift|giveaway|airdrop|claim|verify-?account|steam-?gift|login-?verify/i.test(x.pathname + x.search + host) && !isOfficial) flags.push(['warn', 'الرابط فيه كلمات مثل «هدية» أو «نيترو مجاني» أو «تحقق من حسابك»، وهذي أشهر طعوم النصب.']);
+    if (SHORT.test(host)) flags.push(['warn', 'هذا رابط مختصر، وما قدرنا نعرف وين يوديك بالضبط.']);
+    return { host, official: isOfficial, flags };
+  }
+  async function linkCheck(raw) {
+    let s = String(raw || '').trim().slice(0, 2000);
+    if (!s) return { error: 'الصق الرابط', status: 400 };
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s;
+    let u; try { u = new URL(s); } catch { return { error: 'هذا مو رابط صحيح', status: 400 }; }
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return { error: 'هذا مو رابط موقع صحيح', status: 400 };
+    return cached('lk:' + u.href, 30 * 60e3, async () => {
+      const final = await expand(u.href).catch(() => u.href);
+      const ins = inspect(final);
+      let google = null;
+      if (sbKey) {
+        try {
+          const r = await fetch('https://safebrowsing.googleapis.com/v4/threatMatches:find?key=' + encodeURIComponent(sbKey), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10e3),
+            body: JSON.stringify({ client: { clientId: 'ghamida', clientVersion: '1.0' }, threatInfo: { threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'], platformTypes: ['ANY_PLATFORM'], threatEntryTypes: ['URL'], threatEntries: [...new Set([u.href, final])].map(url => ({ url })) } }) });
+          if (r.ok) { const j = await r.json(); google = { checked: true, threats: [...new Set((j.matches || []).map(m => m.threatType))] }; }
+          else log?.('فحص الروابط: قوقل رد برقم ' + r.status);
+        } catch (e) { log?.('فحص الروابط: ' + e.message); }
+      }
+      const bad = (google?.threats.length || 0) + ins.flags.filter(f => f[0] === 'bad').length;
+      const warn = ins.flags.filter(f => f[0] === 'warn').length;
+      return { url: u.href, final: final !== u.href ? final : null, host: ins.host, official: ins.official, flags: ins.flags, google: google || { checked: false, threats: [] },
+        level: bad ? 'bad' : warn ? 'warn' : 'ok' };
+    });
+  }
+  function admin(route, body) {
+    if (route === 'sb-key') return { set: !!sbKey, from: process.env.MT_SAFEBROWSING_KEY ? 'env' : 'file' };
+    if (route === 'sb-key-set') {
+      const k = String(body?.key || '').trim();
+      if (k && !/^[A-Za-z0-9_-]{30,60}$/.test(k)) return { error: 'شكل المفتاح مو صحيح. مفاتيح قوقل تبدأ عادة بـ AIza' };
+      try { if (k) fs.writeFileSync(keyFile(), k + '\n', { mode: 0o600 }); else fs.rmSync(keyFile(), { force: true }); } catch (e) { return { error: 'ما قدرت أحفظ المفتاح: ' + e.message }; }
+      sbKey = k; cache.clear();
+      return { ok: true, set: !!k };
+    }
+    return null;
+  }
+
   // ================= الطرق =================
   async function api(p, Q, ip, send, res, extra) {
     const go = async (kind, max, fn) => {
@@ -254,12 +451,24 @@ module.exports = function tools({ db, log }) {
       catch (e) { log?.('أدوات: ' + e.message); return send(res, 502, { error: 'المصدر ما رد الحين، جرّب بعد شوي' }); }
     };
     if (p === '/api/tools/fivem') return go('fm', 20, () => fivemServer(Q.q));
-    if (p === '/api/tools/fivem-arab') return send(res, 200, arab.at && Date.now() - Date.parse(arab.at) < 60 * 60e3 ? arab : { ...arab, servers: [], stale: true }, undefined, { 'Cache-Control': 'public, max-age=120' });
+    if (p === '/api/tools/fivem-arab') {
+      if (!arab.at || Date.now() - Date.parse(arab.at) > 60 * 60e3) return send(res, 200, { ...arab, servers: [], stale: true });
+      const prev = rankAgo(24), hk = hourKey(Date.now() - 24 * 3600e3);
+      const ago = code => { const b = H.servers[code]?.h[hk]; return b ? Math.round(b[0] / b[1]) : null; };
+      const servers = arab.servers.map(s => ({ ...s, prevRank: prev ? prev[s.code] || 0 : null, ago: ago(s.code) }));
+      // الطالعين والنازلين: فرق اللاعبين عن نفس الساعة أمس
+      const moves = Object.entries(H.servers).map(([code, r]) => { const now = r.h[hourKey(Date.now())] || r.h[hourKey(Date.now() - 3600e3)]; const a = ago(code); return now && a !== null && a >= 20 ? { code, name: r.n, icon: r.i, now: Math.round(now[0] / now[1]), ago: a } : null; }).filter(Boolean).map(x => ({ ...x, diff: x.now - x.ago }));
+      return send(res, 200, { ...arab, servers, hasPrev: !!prev,
+        up: moves.filter(x => x.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 5), down: moves.filter(x => x.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 5) }, undefined, { 'Cache-Control': 'public, max-age=120' });
+    }
+    if (p === '/api/tools/fivem-hist') return go('fh', 30, () => fivemHist(Q.q));
     if (p === '/api/tools/kick') return go('ks', 12, () => kickStreamer(Q.q, extra));
     if (p === '/api/tools/kick-arab') return go('ka', 30, () => arabKickLive());
+    if (p === '/api/tools/kick-top') return send(res, 200, kickTop(Q.w), undefined, { 'Cache-Control': 'public, max-age=300' });
     if (p === '/api/tools/breach') return go('br', 6, () => breachEmail(Q.email));
+    if (p === '/api/tools/link') return go('lk', 10, () => linkCheck(Q.url));
     if (/^\/api\/tools\/pwned\/[0-9A-Fa-f]{5}$/.test(p)) return go('pw', 15, () => pwnedRange(p.slice(-5)));
     return false;
   }
-  return { api };
+  return { api, setFollow, admin, _scan: () => scanArab(), _week: weekOf, _H: H };
 };

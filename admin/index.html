@@ -76,6 +76,17 @@
       </div>
     </section>
 
+    <section data-lv="3" class="panel" style="margin-bottom:18px" id="sbPanel">
+      <h2>🔗 مفتاح فحص الروابط (قوقل)</h2>
+      <p class="sub">أداة «فحص الروابط» تشتغل بدونه بعلامات النصب المعروفة، بس مع مفتاح قوقل Safe Browsing (مجاني) تفحص الروابط في قائمة قوقل للمواقع الخطيرة كمان. المفتاح سري: الصقه هنا بنفسك ولا ترسله لأحد.</p>
+      <p class="sub">الحالة: <b id="sbState">—</b></p>
+      <form id="sbForm" class="stack" style="margin-top:10px">
+        <label class="field"><input id="sbKey" type="password" placeholder="الصق المفتاح هنا (يبدأ بـ AIza)" dir="ltr" autocomplete="off"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary sm" type="submit">حفظ</button><button class="btn outline sm" type="button" id="sbDel">شيل المفتاح</button></div>
+        <p class="msg" id="sbMsg"></p>
+      </form>
+    </section>
+
     <section data-lv="3" class="panel" style="margin-bottom:18px">
       <h2>زر الدعم ☕</h2>
       <p class="sub">الصق رابط صفحتك في Ko-fi واضغط حفظ، ويطلع زر «ادعم الموقع» آخر كل صفحة. إذا تبي تشيل الزر، امسح الرابط واضغط حفظ.</p>
@@ -583,6 +594,6 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="assets/admin.js?v=clean1"></script>
+<script src="assets/admin.js?v=clean2"></script>
 </body>
 </html>

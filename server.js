@@ -744,7 +744,7 @@ setInterval(async () => {
 }, 60e3);
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const sec = require('./sectors.js')({ db, save });
-const toolsM = require('./tools.js')({ db, log });
+const toolsM = require('./tools.js')({ db, log, DATA_DIR, push });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
 const soc = require('./social.js')({ db, save });
@@ -901,10 +901,11 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- الإشعارات ----
     if (p === '/api/push/key' && req.method === 'GET') return send(res, 200, { key: push.publicKey });
-    if ((p === '/api/push/sub' || p === '/api/push/unsub' || p === '/api/push/follows' || p === '/api/push/live') && req.method === 'POST') {
+    if ((p === '/api/push/sub' || p === '/api/push/unsub' || p === '/api/push/follows' || p === '/api/push/live' || p === '/api/push/fivem') && req.method === 'POST') {
       if (req.headers['x-mt'] !== '1') return send(res, 403, { error: 'طلب مرفوض' });
       const b = await readBody(req);
       if (p === '/api/push/unsub') { push.unsubscribe(String(b.endpoint || '')); return send(res, 200, { ok: true }); }
+      if (p === '/api/push/fivem') { if (!toolsM.setFollow(String(b.endpoint || ''), b.fivem)) return send(res, 404, { error: 'فعّل التنبيه أول' }); save(); return send(res, 200, { ok: true }); }
       if (p === '/api/push/live') return push.setLive(String(b.endpoint || ''), b.live) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'فعّل التنبيه أول' });
       if (p === '/api/push/follows') return push.setFollows(String(b.endpoint || ''), b.follows) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'فعّل التنبيه أول' });
       return push.subscribe(b) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'ما قدرنا نفعّل التنبيه' });
@@ -1283,6 +1284,7 @@ const server = http.createServer(async (req, res) => {
       { const r = teamsM.admin(route, body, send, res); if (r !== false) return; }
       { const r = muM.admin(route, body, send, res); if (r !== false) return; }
       { const r = ingM.admin(route, body); if (r) return send(res, r.error ? 400 : 200, r, undefined, { 'Cache-Control': 'no-store' }); }
+      { const r = toolsM.admin(route, body); if (r) return send(res, r.error ? 400 : 200, r, undefined, { 'Cache-Control': 'no-store' }); }
       { const r = wM.admin(route, body, send, res); if (r !== false) return; }
       if (route === 'kick-status') return send(res, 200, { ...kick.status(), pushSubs: push.count() });
       if (route === 'push-test' && req.method === 'POST') { const n = await push.broadcast({ title: '🔔 تجربة من البلدة الغامضة', body: 'التنبيهات شغّالة', url: '/live', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
@@ -1335,7 +1337,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|influence|me|studio|privacy|terms|history|streams|observatory|now|world|tools)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|influence|me|studio|privacy|terms|history|streams|observatory|now|world|tools|today)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');

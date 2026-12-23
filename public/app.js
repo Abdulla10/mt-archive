@@ -83,6 +83,7 @@ const SECTIONS = [
     ['/wiki', '👤', 'الشخصيات والعصابات', 'موسوعة ميستري تاون'],
     ['/sectors', '🛡️', 'القطاعات', 'رجال كل قطاع ومين يبث منهم'],
     ['/influence', '📈', 'مؤشر النفوذ', 'أكثر الشخصيات انتشاراً'],
+    ['/today', '📅', 'هذا اليوم في ميستري', 'وش صار بنفس اليوم في السنين اللي فاتت'],
     ['/dostour', '⚖️', 'دستور العدل', 'الدستور كامل، تقلّبه مثل الكتاب'],
     ['/observatory', '🛰️', 'المرصد الإعلامي', 'نشاط البلدة بالأرقام والرسوم'],
     ['/search', '🔍', 'البحث', 'دوّر على أي اسم أو حدث'],
@@ -97,9 +98,11 @@ const SECTIONS = [
     ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وأكبر السيرفرات العربية'],
     ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'أرقام أي قناة في كيك'],
     ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك'],
+    ['/tools/top', '🏆', 'ترتيب الستريمرز العرب', 'الأكثر مشاهدة هالأسبوع'],
     ['/tools/vs', '⚔️', 'قارن بين ستريمرين', 'مين أقوى بالأرقام'],
     ['/tools/rp', '🎭', 'مولّد شخصية RP', 'شخصية كاملة بضغطة'],
     ['/tools/leak', '🛡️', 'كاشف التسريب', 'هل إيميلك أو كلمة مرورك تسربت؟'],
+    ['/tools/link', '🔗', 'فحص الروابط', 'افحص أي رابط قبل لا تفتحه'],
   ]],
   ['you', 'أنت', 'هويتك ومحفوظاتك وتصاميمك', '/me', [
     ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك'],
@@ -653,6 +656,11 @@ async function pageEntity(id) {
     <button class="btn followbtn ${isFollow(e.id) ? 'on' : ''}" data-follow="${esc(e.id)}" data-fname="${esc(e.name)}">${isFollow(e.id) ? '⭐ تتابعه' : '☆ تابع'}</button>
   </div></section>
   <div class="wrap">
+    ${e.stats ? `<section class="sec">${head('📊 ملف الإحصائيات', 'من مقاطع الأرشيف والأخبار المحفوظة في الموقع')}
+      <div class="tl-num"><div><b>${nf.format(e.count)}</b><span>مقطع</span></div><div><b>${nc.format(e.stats.avg)}</b><span>معدل المشاهدات للمقطع</span></div><div><b>${nf.format(e.stats.channelsN)}</b><span>قناة نزّلت عنه</span></div>${e.stats.news ? `<div><b>${nf.format(e.stats.news)}</b><span>خبر انذكر فيه</span></div>` : ''}${e.stats.last ? `<div><b>${esc(date(e.stats.last))}</b><span>آخر ظهور</span></div>` : ''}</div>
+      ${e.stats.years.length > 1 ? `<div class="yb">${(() => { const mx = Math.max(...e.stats.years.map(y => y.n)); return e.stats.years.map(y => `<a class="yb-i" href="/wiki/year/${esc(y.y)}" data-go><i style="height:${Math.max(6, Math.round(y.n / mx * 100))}%"></i><b>${nf.format(y.n)}</b><span>${esc(y.y)}</span></a>`).join(''); })()}</div>` : ''}
+      ${e.channels?.length ? `<h4 class="tl-h4">أكثر القنوات اللي تنزّل عنه</h4><div class="tl-tags">${e.channels.map(c => `<span class="chip">${esc(c.name)} · ${nf.format(c.n)}</span>`).join('')}</div>` : ''}
+    </section>` : ''}
     <div id="dosBox"></div>
     ${e.related.length ? `<section class="sec" style="padding-top:4px">${head('أسماء تنكتب معه في نفس العنوان', 'هذا ذكر في العناوين بس، مو دليل إنه شارك معهم في نفس الحدث')}<div class="chips">${e.related.map(r => `<a class="chip" href="/wiki/${esc(r.id)}" data-go>${esc(r.name)} · ${nf.format(r.n)}</a>`).join('')}</div></section>` : ''}
     <section class="sec">${head('الأكثر مشاهدة')}<div class="grid">${e.top.map(v => card(v)).join('') || '<div class="empty">ما في مقاطع للحين</div>'}</div></section>
@@ -1781,6 +1789,9 @@ const routes = [
   [/^\/tools\/fivem$/, 'more', pageToolFivem, 'فحص سيرفر FiveM وأكبر السيرفرات العربية — البلدة الغامضة'],
   [/^\/tools\/kick$/, 'more', pageToolKick, 'إحصائيات ستريمر كيك — البلدة الغامضة'],
   [/^\/tools\/kick-live$/, 'live', pageToolKickLive, 'العرب اللي يبثون الحين في كيك — البلدة الغامضة'],
+  [/^\/tools\/top$/, 'more', pageToolTop, 'ترتيب الستريمرز العرب في كيك هالأسبوع — البلدة الغامضة'],
+  [/^\/tools\/link$/, 'more', pageToolLink, 'فحص الروابط المشبوهة — البلدة الغامضة'],
+  [/^\/today$/, 'wiki', pageToday, 'هذا اليوم في ميستري — البلدة الغامضة'],
   [/^\/tools\/vs$/, 'more', pageToolVs, 'قارن بين ستريمرين في كيك — البلدة الغامضة'],
   [/^\/tools\/rp$/, 'more', pageToolRp, 'مولّد شخصية RP — البلدة الغامضة'],
   [/^\/tools\/leak$/, 'more', pageToolLeak, 'كاشف التسريب: هل إيميلك مسرّب؟ — البلدة الغامضة'],
@@ -3667,9 +3678,11 @@ const TOOLS = [
   ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وكم لاعب داخله، وأكبر السيرفرات العربية'],
   ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'المتابعين والبث الحين وآخر البثوث لأي قناة'],
   ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك مرتبة حسب اللعبة'],
+  ['/tools/top', '🏆', 'ترتيب الستريمرز العرب', 'الأكثر مشاهدة وبثاً هالأسبوع، وأكثر الألعاب'],
   ['/tools/vs', '⚔️', 'قارن بين ستريمرين', 'مين أقوى بالأرقام؟ متابعين ومشاهدات وساعات بث'],
   ['/tools/rp', '🎭', 'مولّد شخصية RP', 'اسم وقصة ودور لشخصيتك الجاية'],
   ['/tools/leak', '🛡️', 'كاشف التسريب', 'هل إيميلك أو كلمة مرورك تسربت؟'],
+  ['/tools/link', '🔗', 'فحص الروابط المشبوهة', 'افحص أي رابط قبل لا تفتحه'],
 ];
 const tbar = cur => `<nav class="tl-bar" aria-label="الأدوات">${TOOLS.map(([u, e, n]) => `<a href="${u}" data-go${u === cur ? ' aria-current="page"' : ''}><span>${e}</span>${n}</a>`).join('')}</nav>`;
 const tsrc = t => `<p class="tl-src">${t}</p>`;
@@ -3712,10 +3725,12 @@ async function pageToolFivem() {
         <div class="tl-num"><div><b>${nf.format(s.clients)}</b><span>لاعب الحين</span></div><div><b>${nf.format(s.max)}</b><span>أقصى عدد</span></div>${s.peak ? `<div><b>${nf.format(s.peak)}</b><span>أعلى عدد (من السيرفر)</span></div>` : ''}<div><b>${nf.format(s.upvotes)}</b><span>نقاط الترقية</span></div></div>
         <div class="tl-meter" role="img" aria-label="امتلاء السيرفر ${pct}%"><i style="width:${pct}%"></i></div><p class="hint">امتلاء السيرفر: ${pct}%</p>
         ${s.tags.length ? `<div class="tl-tags">${s.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
-        <div class="tl-act"><a class="btn" href="${esc(s.join)}" target="_blank" rel="noopener">ادخل السيرفر</a>${s.discord ? `<a class="btn ghost" href="${esc(s.discord)}" target="_blank" rel="noopener nofollow">ديسكورد السيرفر</a>` : ''}<button class="btn ghost" type="button" id="fmCopy">انسخ رابط الفحص</button></div>
+        <div class="tl-act"><a class="btn" href="${esc(s.join)}" target="_blank" rel="noopener">ادخل السيرفر</a>${s.discord ? `<a class="btn ghost" href="${esc(s.discord)}" target="_blank" rel="noopener nofollow">ديسكورد السيرفر</a>` : ''}<button class="btn ghost" type="button" id="fmCopy">انسخ رابط الفحص</button>${fmBtn(s.code, s.name || s.host)}</div>
+        <div id="fmHist"><div class="tl-load"><i></i>نجيب سجل السيرفر…</div></div>
         ${tsrc(`المصدر: قائمة Cfx.re الرسمية · وقت الفحص ${esc(new Date(at).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' }))}${s.resources ? ` · ${nf.format(s.resources)} مود شغّال` : ''}`)}
       </article>`;
       $('fmCopy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('انسخ الرابط ✔'); } catch {} };
+      fmHistInto($('fmHist'), s.code);
     } catch (e) { tErr(out, e); }
   };
   $('fmQF').onsubmit = e => { e.preventDefault(); show($('fmQ').value.trim()); };
@@ -3723,8 +3738,12 @@ async function pageToolFivem() {
   try {
     const d = await get('tools/fivem-arab'), el = $('fmTop');
     if (!el) return;
+    const mv = s => s.prevRank == null ? '' : s.prevRank === 0 ? '<i class="rk new">جديد</i>' : s.prevRank > s.rank ? `<i class="rk up">▲${nf.format(s.prevRank - s.rank)}</i>` : s.prevRank < s.rank ? `<i class="rk dn">▼${nf.format(s.rank - s.prevRank)}</i>` : '<i class="rk eq">–</i>';
+    const mlist = (a, up) => a.length ? `<ul class="tl-ul">${a.map(x => `<li><button type="button" class="lnk" data-fm="${esc(x.code)}">${esc(x.name)}</button> <b class="${up ? 'upc' : 'dnc'}">${up ? '+' : ''}${nf.format(x.diff)}</b> <small>(${nf.format(x.ago)} ← ${nf.format(x.now)})</small></li>`).join('')}</ul>` : '<p class="hint">ما في تغيير كبير</p>';
     el.innerHTML = d.servers.length ? `<div class="sc-sum"><div><b>${nf.format(d.totalServers)}</b><span>سيرفر عربي شغّال</span></div><div><b>${nf.format(d.totalPlayers)}</b><span>لاعب عربي الحين</span></div></div>
-      <ol class="tl-list">${d.servers.map((s, i) => `<li><button type="button" data-fm="${esc(s.code)}"><em>${nf.format(i + 1)}</em>${s.icon ? `<img src="${esc(s.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="tl-ph">🖥️</span>'}<span><b>${esc(s.name)}</b><small>${esc(s.game)} · <span dir="ltr">${esc(s.code)}</span></small></span><strong>${nf.format(s.clients)}<small>/${nf.format(s.max)}</small></strong></button></li>`).join('')}</ol>
+      ${d.up?.length || d.down?.length ? `<div class="tl-two sm"><div class="tl-box"><b>📈 طالعين اليوم</b><small class="hint">مقارنة بنفس الساعة أمس</small>${mlist(d.up, true)}</div><div class="tl-box"><b>📉 نازلين اليوم</b><small class="hint">مقارنة بنفس الساعة أمس</small>${mlist(d.down, false)}</div></div>` : ''}
+      ${d.hasPrev ? '' : '<p class="hint">الأسهم (طالع ونازل في الترتيب) تطلع بعد ما نكمل ٢٤ ساعة تسجيل.</p>'}
+      <ol class="tl-list">${d.servers.map((s, i) => `<li><button type="button" data-fm="${esc(s.code)}"><em>${nf.format(i + 1)}${mv(s)}</em>${s.icon ? `<img src="${esc(s.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="tl-ph">🖥️</span>'}<span><b>${esc(s.name)}</b><small>${esc(s.game)} · <span dir="ltr">${esc(s.code)}</span></small></span><strong>${nf.format(s.clients)}<small>/${nf.format(s.max)}</small></strong></button></li>`).join('')}</ol>
       ${tsrc('السيرفر يعتبر عربي إذا لغته عربية أو اسمه بالعربي · آخر تحديث: ' + esc(tAgo(d.at)) + ' مضت')}`
       : `<div class="empty">القائمة للحين ما تجهّزت، ارجع بعد دقايق.</div>`;
     el.querySelectorAll('[data-fm]').forEach(b => b.onclick = () => { $('fmQ').value = b.dataset.fm; show(b.dataset.fm); scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -3751,6 +3770,13 @@ async function pageToolKick() {
         ${c.bio ? `<p class="tl-d">${esc(c.bio)}</p>` : ''}
         ${c.live ? `<div class="tl-live"><b>${esc(c.live.title)}</b><span>👁 ${nf.format(c.live.viewers)} يشاهدون · ${esc(c.live.category)} · صار له ${esc(tAgo(c.live.since))}</span><button class="btn" type="button" data-kick="${esc(c.slug)}" data-kname="${esc(c.name)}">▶ شاهد البث هنا</button></div>` : ''}
         <div class="tl-num"><div><b>${nf.format(c.followers)}</b><span>متابع</span></div><div><b>${nf.format(s.count)}</b><span>بث محفوظ في كيك</span></div><div><b>${nf.format(s.hours)}</b><span>ساعة بث (المحفوظة)</span></div><div><b>${nf.format(s.avgHours)}</b><span>معدل البث بالساعات</span></div>${s.mt ? `<div><b>${nf.format(s.mt)}</b><span>بث ميستري منها</span></div>` : ''}</div>
+        ${(() => { const cells = Array.from({ length: 7 }, () => Array(24).fill(0)); let n = 0;
+          for (const [st, du] of d.sched || []) { let t = Date.parse(String(st).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(st) ? '' : 'Z')); if (!t) continue; n++; const end = t + du * 1000; for (; t < end; t += 3600e3) { const x = new Date(t); cells[tDay(x)][x.getHours()]++; } }
+          if (n < 3) return '';
+          const flat = cells.flatMap((r, dd) => r.map((v, h) => ({ dd, h, v }))).sort((a, b) => b.v - a.v);
+          const dayT = cells.map((r, i) => [i, r.reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]);
+          return `<h4 class="tl-h4">🗓️ متى يبث عادة؟</h4>${tHeat(cells.map(r => r.map(v => v || null)), 'مرة بث في هالساعة')}
+            <p class="hint">من آخر ${nf.format(n)} بث محفوظ · أكثر أيامه: <b>${dayT.slice(0, 3).filter(x => x[1]).map(x => T_DAYS[x[0]]).join('، ')}</b> · أكثر ساعة: <b>${tHr(flat[0].h)}</b></p>`; })()}
         ${s.topCategories.length ? `<h4 class="tl-h4">أكثر شي يبثه</h4><div class="tl-tags">${s.topCategories.map(x => `<span class="chip">${esc(x.name)} · ${nf.format(x.count)}</span>`).join('')}</div>` : ''}
         ${s.list.length ? `<h4 class="tl-h4">آخر البثوث</h4><ul class="tl-vods">${s.list.map(v => `<li><b>${esc(v.title || 'بدون عنوان')}</b><small>${v.date ? esc(date(v.date.replace(' ', 'T') + 'Z')) : ''}${v.duration ? ' · ' + dur(v.duration) : ''}${v.views ? ' · ' + nf.format(v.views) + ' مشاهدة' : ''}${v.category ? ' · ' + esc(v.category) : ''}</small></li>`).join('')}</ul>` : '<p class="hint">ما عنده بثوث محفوظة في كيك.</p>'}
         ${Object.keys(c.social).length ? `<div class="tl-act">${Object.entries(c.social).filter(([k]) => soc[k]).map(([k, v]) => `<a class="btn ghost" href="${soc[k][1]}${encodeURIComponent(v.replace(/^.*\//, ''))}" target="_blank" rel="noopener nofollow">${soc[k][0]}</a>`).join('')}<a class="btn ghost" href="https://kick.com/${esc(c.slug)}" target="_blank" rel="noopener">قناته في كيك</a></div>` : `<div class="tl-act"><a class="btn ghost" href="https://kick.com/${esc(c.slug)}" target="_blank" rel="noopener">قناته في كيك</a></div>`}
@@ -3766,7 +3792,7 @@ async function pageToolKick() {
 async function pageToolKickLive() {
   view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/kick-live')}
     <span class="kicker"><i class="ldot"></i> مباشر</span>
-    ${head('العرب اللي يبثون الحين في كيك', 'كل البثوث اللي لغتها عربية، مرتبة حسب اللعبة · تتحدث كل ٥ دقايق')}
+    ${head('العرب اللي يبثون الحين في كيك', 'كل البثوث اللي لغتها عربية، مرتبة حسب اللعبة · تتحدث كل ١٠ دقايق')}
     <div id="klOut"><div class="tl-load"><i></i>نجيب البثوث من كيك…</div></div>
   </section></div>`;
   const out = $('klOut');
@@ -3920,6 +3946,142 @@ async function pageToolVs() {
   const maxV = d => d.streams.list.reduce((m, v) => Math.max(m, v.views), 0);
   $('vsF').onsubmit = e => { e.preventDefault(); run($('vsA').value.trim(), $('vsB').value.trim()); };
   if (q.get('a') && q.get('b')) run(q.get('a'), q.get('b'));
+}
+
+// ===== رسوم بسيطة للأدوات =====
+const T_DAYS = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+const tDay = d => (d.getDay() + 1) % 7;   // السبت = 0
+const tHr = h => { const p = h < 12 ? 'ص' : 'م', x = h % 12 || 12; return `${x}${p}`; };
+// خريطة حرارية ٧ أيام × ٢٤ ساعة (بتوقيت جهاز الزائر)
+function tHeat(cells, unit) {
+  const max = Math.max(1, ...cells.flat().filter(v => v != null));
+  return `<div class="hm" role="img" aria-label="خريطة الأيام والساعات"><div class="hm-g">
+    <span></span>${Array.from({ length: 24 }, (_, h) => `<span class="hm-h">${h % 3 ? '' : tHr(h)}</span>`).join('')}
+    ${cells.map((row, d) => `<span class="hm-d">${T_DAYS[d]}</span>${row.map((v, h) => `<i style="--a:${v == null ? 0 : (0.12 + 0.88 * v / max).toFixed(2)}" title="${T_DAYS[d]} ${tHr(h)}: ${v == null ? 'ما في بيانات' : nf.format(Math.round(v)) + ' ' + unit}"></i>`).join('')}`).join('')}
+  </div><p class="hint">الأوقات بتوقيت جهازك · كل ما زاد اللون زاد العدد</p></div>`;
+}
+// خط بياني بسيط
+function tLine(pts, label) {
+  if (pts.length < 2) return '';
+  const W = 640, Hh = 160, xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = Math.max(1, ...ys);
+  const X = x => ((x - x0) / (x1 - x0 || 1)) * W, Y = y => Hh - (y / y1) * (Hh - 10);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+  return `<svg class="tl-chart" viewBox="0 0 ${W} ${Hh + 2}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><path d="${d}L${W},${Hh}L0,${Hh}Z" class="a"/><path d="${d}" class="l"/></svg>
+    <div class="tl-chx"><span>${esc(date(new Date(x0).toISOString()))}</span><span>أعلى: ${nf.format(y1)}</span><span>${esc(date(new Date(x1).toISOString()))}</span></div>`;
+}
+// ===== FiveM: سجل السيرفر + التنبيه =====
+const fmF = () => { try { return JSON.parse(localStorage.getItem('mt_fmf') || '[]'); } catch { return []; } };
+async function syncFm() {
+  if (!notifOn()) return;
+  try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await post('push/fivem', { endpoint: sub.endpoint, fivem: fmF() }); } catch {}
+}
+const fmBtn = (code, name) => { const on = fmF().includes(code); return `<button class="btn ghost" type="button" data-fmf="${esc(code)}" data-fmn="${esc(name)}">🔔 ${on ? 'بننبهك لما يفتح ✓' : 'نبّهني لما يفتح السيرفر'}</button>`; };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-fmf]'); if (!b) return; e.preventDefault();
+  const code = b.dataset.fmf, name = b.dataset.fmn; let f = fmF(); const on = !f.includes(code);
+  if (on && !notifOn()) { await toggleBell(); if (!notifOn()) return; }
+  f = on ? [...f, code].slice(-20) : f.filter(x => x !== code);
+  try { localStorage.setItem('mt_fmf', JSON.stringify(f)); } catch {}
+  b.outerHTML = fmBtn(code, name); await syncFm();
+  toast(on ? `تمام! إذا ${name} طفى ورجع يشتغل يجيك تنبيه 🟢` : 'وقّفنا التنبيه');
+});
+async function fmHistInto(el, code) {
+  try {
+    const h = await get('tools/fivem-hist?q=' + encodeURIComponent(code));
+    const pts = h.hours.map(([t, v]) => [Date.parse(t), v]);
+    const cells = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => [0, 0]));
+    for (const [t, v] of pts) { const d = new Date(t); const c = cells[tDay(d)][d.getHours()]; c[0] += v; c[1]++; }
+    const avg = cells.map(r => r.map(([s, n]) => n ? s / n : null));
+    const flat = avg.flatMap((r, d) => r.map((v, hh) => ({ d, hh, v }))).filter(x => x.v != null);
+    const busy = [...flat].sort((a, b) => b.v - a.v).slice(0, 3), calm = [...flat].sort((a, b) => a.v - b.v).slice(0, 3);
+    const days = Math.max(1, Math.round((Date.now() - Date.parse(h.since)) / 864e5));
+    el.innerHTML = `<h4 class="tl-h4">سجل اللاعبين (آخر ${nf.format(Math.min(days, 14))} يوم)</h4>${tLine(pts.slice(-24 * 7), 'عدد اللاعبين')}
+      ${h.peak ? `<p class="hint">أعلى عدد سجلناه: <b>${nf.format(h.peak.clients)}</b> لاعب · ${esc(date(h.peak.at))}</p>` : ''}
+      ${flat.length >= 24 ? `<h4 class="tl-h4">متى يكون زحمة؟</h4>${tHeat(avg, 'لاعب بالمتوسط')}
+      <div class="tl-two sm"><div class="tl-box"><b>🔥 أزحم وقت</b><ul class="tl-ul">${busy.map(x => `<li>${T_DAYS[x.d]} ${tHr(x.hh)} · ${nf.format(Math.round(x.v))} لاعب</li>`).join('')}</ul></div>
+      <div class="tl-box"><b>😌 أهدأ وقت</b><ul class="tl-ul">${calm.map(x => `<li>${T_DAYS[x.d]} ${tHr(x.hh)} · ${nf.format(Math.round(x.v))} لاعب</li>`).join('')}</ul></div></div>` : `<p class="hint">نحتاج يوم كامل من التسجيل عشان نطلع لك أوقات الزحمة. بدأنا نسجل من ${esc(date(h.since))}.</p>`}`;
+  } catch (e) { el.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
+}
+
+// ===== الترتيب الأسبوعي =====
+async function pageToolTop() {
+  const w = new URLSearchParams(location.search).get('w') === 'prev' ? 'prev' : '';
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/top')}
+    <span class="kicker">🏆 ترتيب</span>
+    ${head('ترتيب الستريمرز العرب في كيك', 'الأكثر مشاهدة وبثاً هالأسبوع · نحسبه من البثوث العربية المباشرة كل ١٠ دقايق')}
+    <div id="tpOut"><div class="tl-load"><i></i>نجيب الترتيب…</div></div></section></div>`;
+  const out = $('tpOut');
+  let d; try { d = await get('tools/kick-top' + (w ? '?w=prev' : '')); } catch (e) { return tErr(out, e); }
+  if (!d.week) { out.innerHTML = '<div class="empty">بدأنا نحسب الترتيب الحين. ارجع بعد ساعة ويطلع لك أول ترتيب.</div>'; return; }
+  let tab = 'watch';
+  const L = { watch: ['byWatch', 'ساعات المشاهدة', x => nf.format(x.watch) + ' ساعة'], hours: ['byHours', 'ساعات البث', x => nf.format(x.hours) + ' ساعة'], peak: ['byPeak', 'أعلى مشاهدين', x => nf.format(x.peak)] };
+  const draw = () => {
+    const [k, , f] = L[tab];
+    out.innerHTML = `<p class="hint">الأسبوع: من ${esc(date(d.week + 'T00:00:00+03:00'))} إلى ${esc(date(d.end))}${w ? '' : ' (للحين)'} · ${nf.format(d.totalStreamers)} ستريمر عربي ظهر${d.since ? ` · بدأنا الحساب ${esc(date(d.since))}` : ''}</p>
+      <div class="tl-cats">${Object.entries(L).map(([t, [, n]]) => `<button type="button" data-tt="${t}" aria-pressed="${t === tab}">${n}</button>`).join('')}${w ? '<a class="chip" href="/tools/top" data-go>هالأسبوع</a>' : d.hasPrev ? '<a class="chip" href="/tools/top?w=prev" data-go>الأسبوع اللي فات</a>' : ''}</div>
+      <ol class="tl-list">${d[k].map((x, i) => `<li><button type="button" data-kick="${esc(x.slug)}" data-kname="${esc(x.name)}"><em>${i < 3 ? ['🥇', '🥈', '🥉'][i] : nf.format(i + 1)}</em>${x.pic ? `<img class="rnd" src="${esc(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="tl-ph">👤</span>'}<span><b>${esc(x.name)}</b><small>${esc(x.game)} · ${nf.format(x.hours)} ساعة بث · معدل ${nf.format(x.avg)} مشاهد</small></span><strong>${f(x)}</strong></button></li>`).join('')}</ol>
+      <h3 class="tl-h4" style="margin-top:24px">🎮 أكثر الألعاب اللي يبثها العرب ${w ? 'الأسبوع اللي فات' : 'هالأسبوع'}</h3>
+      <ol class="tl-list">${d.games.map((g, i) => `<li><button type="button" tabindex="-1"><em>${nf.format(i + 1)}</em><span><b>${esc(g.name)}</b><small>${nf.format(g.channels)} ستريمر · ${nf.format(g.hours)} ساعة بث</small></span><strong>${nf.format(g.watch)}<small> ساعة مشاهدة</small></strong></button></li>`).join('')}</ol>
+      ${tsrc('المصدر: كيك (البثوث اللي لغتها عربية) · «ساعات المشاهدة» = عدد المشاهدين × مدة البث · الأرقام تبدأ من وقت بداية الحساب، فالأسبوع الأول ممكن يكون ناقص')}`;
+    out.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { tab = b.dataset.tt; draw(); });
+  };
+  draw();
+}
+
+// ===== فحص الروابط =====
+function pageToolLink() {
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/link')}
+    <span class="kicker">🔗 حماية</span>
+    ${head('فحص الروابط المشبوهة', 'وصلك رابط في الديسكورد أو الواتساب؟ افحصه قبل لا تفتحه')}
+    ${tIn('lnQ', 'الصق الرابط هنا', 'افحص', new URLSearchParams(location.search).get('url') || '')}
+    <div id="lnOut"></div>
+    <div class="tl-tips"><h3>علامات الرابط النصّاب</h3><ol>
+      <li>يوعدك بنيترو مجاني أو سكنات أو هدية أو فلوس.</li>
+      <li>اسم الموقع قريب من موقع معروف بحرف واحد، مثل dlscord بدل discord.</li>
+      <li>يطلب منك تسجل دخول أو تمسح باركود عشان «تتحقق».</li>
+      <li>يجيك من حساب ربعك فجأة، وهذا يعني إن حسابه ممكن انسرق.</li>
+    </ol></div>
+  </section></div>`;
+  const out = $('lnOut');
+  const run = async q => {
+    const u = new URL(location.href); u.searchParams.set('url', q); history.replaceState(null, '', u); tBusy(out);
+    try {
+      const d = await get('tools/link?url=' + encodeURIComponent(q));
+      const head2 = { bad: ['tl-bad', '⛔ الرابط خطير، لا تفتحه'], warn: ['tl-warn', '⚠️ انتبه، فيه علامات مشبوهة'], ok: ['tl-ok', '✅ ما لقينا شي مشبوه'] }[d.level];
+      out.innerHTML = `<article class="tl-res fade"><div class="${head2[0]}"><b>${head2[1]}</b></div>
+        <p class="tl-d">الموقع: <b dir="ltr">${esc(d.host)}</b>${d.official ? ' · <span class="chip">موقع رسمي معروف</span>' : ''}</p>
+        ${d.final ? `<p class="tl-d">الرابط المختصر يوديك لـ: <code dir="ltr" class="tl-code">${esc(d.final)}</code></p>` : ''}
+        ${d.google.checked ? `<p class="tl-d">${d.google.threats.length ? `⛔ قوقل يصنّف هالرابط: <b>${d.google.threats.map(t => ({ MALWARE: 'برامج ضارة', SOCIAL_ENGINEERING: 'تصيّد واحتيال', UNWANTED_SOFTWARE: 'برامج مزعجة', POTENTIALLY_HARMFUL_APPLICATION: 'تطبيق ضار' }[t] || t)).join('، ')}</b>` : '✔ قوقل (Safe Browsing) ما عنده هالرابط في قائمة المواقع الخطيرة'}</p>` : ''}
+        ${d.flags.length ? `<ul class="tl-ul">${d.flags.map(([lv, t]) => `<li class="${lv}">${lv === 'bad' ? '⛔' : '⚠️'} ${esc(t)}</li>`).join('')}</ul>` : ''}
+        ${tsrc(d.level === 'ok' ? 'ما لقينا علامات خطر، بس هذا ما يعني إن الرابط آمن ١٠٠٪. لا تدخل كلمة مرورك إلا في الموقع الرسمي اللي تعرفه.' : 'الفحص من قائمة قوقل للمواقع الخطيرة ومن علامات النصب المعروفة. ما نفتح الصفحة نفسها ولا نحفظ الرابط.')}</article>`;
+    } catch (e) { tErr(out, e); }
+  };
+  $('lnQF').onsubmit = e => { e.preventDefault(); run($('lnQ').value.trim()); };
+  const q0 = new URLSearchParams(location.search).get('url'); if (q0) run(q0);
+}
+
+// ===== هذا اليوم في ميستري =====
+async function pageToday() {
+  const q = new URLSearchParams(location.search).get('d');
+  const now = new Date(), md = /^\d{2}-\d{2}$/.test(q || '') ? q : `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const [m, dd] = md.split('-').map(Number);
+  const label = new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'long' }).format(new Date(2024, m - 1, dd));
+  view.innerHTML = `<div class="wrap"><section class="sec">
+    <span class="kicker">📅 ذاكرة البلدة</span>
+    ${head(`هذا اليوم في ميستري: ${esc(label)}`, 'وش صار في البلدة بنفس هاليوم في السنين اللي فاتت، من مقاطع الأرشيف')}
+    <div class="td-nav"><button class="btn ghost" type="button" data-dd="-1">‹ اليوم اللي قبل</button><input type="date" id="tdPick" aria-label="اختر يوم" value="2024-${md}"><button class="btn ghost" type="button" data-dd="1">اليوم اللي بعد ›</button></div>
+    <div id="tdOut"><div class="tl-load"><i></i>نجيب الذكريات…</div></div>
+  </section></div>`;
+  const go = d => { const s = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; history.pushState(null, '', '/today?d=' + s); render(); };
+  view.querySelectorAll('[data-dd]').forEach(b => b.onclick = () => { const d = new Date(2024, m - 1, dd + +b.dataset.dd); go(d); });
+  $('tdPick').onchange = e => { const v = e.target.value; if (v) go(new Date(v + 'T12:00:00')); };
+  const out = $('tdOut');
+  try {
+    const d = await get('onthisday?d=' + md);
+    out.innerHTML = d.years.length ? d.years.map(y => `<section class="td-y"><h3>${esc(y.year)} <small>قبل ${nf.format(y.ago)} ${y.ago === 1 ? 'سنة' : y.ago === 2 ? 'سنتين' : 'سنين'} · ${nf.format(y.count)} مقطع · ${nc.format(y.views)} مشاهدة</small></h3><div class="grid">${y.items.map(v => card(v)).join('')}</div></section>`).join('')
+      : '<div class="empty">ما عندنا مقاطع في هاليوم من السنين اللي فاتت. جرّب يوم ثاني.</div>';
+  } catch (e) { tErr(out, e); }
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
