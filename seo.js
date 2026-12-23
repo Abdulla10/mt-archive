@@ -27,6 +27,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
     '/tools/fivem': ['فحص سيرفر FiveM — كم لاعب داخل السيرفر الحين؟', 'اكتب كود أي سيرفر FiveM وشوف حالته الحين: عدد اللاعبين، الحد الأقصى، الوصف، وروابط الدخول والديسكورد. مع ترتيب أكبر السيرفرات العربية من قائمة Cfx.re الرسمية.'],
     '/tools/kick': ['إحصائيات ستريمر كيك — المتابعين وآخر البثوث', 'اعرف أرقام أي قناة في كيك: المتابعين، هل يبث الحين، كم مشاهد، آخر البثوث ومدتها وأكثر الألعاب اللي يبثها. من كيك مباشرة.'],
     '/tools/kick-live': ['العرب اللي يبثون الحين في كيك', 'كل البثوث العربية المباشرة في كيك الحين، مرتبة حسب عدد المشاهدين واللعبة. تتحدث كل ٥ دقايق.'],
+    '/tools/vs': ['قارن بين ستريمرين في كيك', 'قارن بين أي ستريمرين في كيك بالأرقام: المتابعين، المشاهدين الحين، ساعات البث، ومعدل المشاهدات. من كيك مباشرة.'],
     '/tools/rp': ['مولّد شخصية RP بالعربي', 'ولّد شخصية رول بلاي كاملة لسيرفرات FiveM: الاسم، اللقب، الدور، الخلفية، الهدف، ونقطة الضعف. ثبّت اللي يعجبك وغيّر الباقي.'],
     '/tools/leak': ['كاشف التسريب — هل إيميلك مسرّب؟', 'افحص إذا إيميلك ظهر في تسريبات بيانات معروفة، وإذا كلمة مرورك مكشوفة، بطريقة آمنة ما ترسل كلمة المرور نفسها. مع خطوات تحمي حسابك.'],
     '/privacy': ['سياسة الخصوصية', 'كيف يتعامل موقع البلدة الغامضة مع بياناتك.'],
@@ -74,7 +75,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
       o.ld = [crumbs([['مؤشر النفوذ', '/influence'], [h.name, p]])];
-    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|teams|museum|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour|tools|tools\/(fivem|kick|kick-live|rp|leak))$/.test(p)) { /* STATIC */ }
+    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|teams|museum|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour|tools|tools\/(fivem|kick|kick-live|vs|rp|leak))$/.test(p)) { /* STATIC */ }
     if (!o.title) { o.title = SITE; o.desc = STATIC['/'][1]; o.generic = true; }
     return o;
   }

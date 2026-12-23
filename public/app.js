@@ -97,6 +97,7 @@ const SECTIONS = [
     ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وأكبر السيرفرات العربية'],
     ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'أرقام أي قناة في كيك'],
     ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك'],
+    ['/tools/vs', '⚔️', 'قارن بين ستريمرين', 'مين أقوى بالأرقام'],
     ['/tools/rp', '🎭', 'مولّد شخصية RP', 'شخصية كاملة بضغطة'],
     ['/tools/leak', '🛡️', 'كاشف التسريب', 'هل إيميلك أو كلمة مرورك تسربت؟'],
   ]],
@@ -1780,6 +1781,7 @@ const routes = [
   [/^\/tools\/fivem$/, 'more', pageToolFivem, 'فحص سيرفر FiveM وأكبر السيرفرات العربية — البلدة الغامضة'],
   [/^\/tools\/kick$/, 'more', pageToolKick, 'إحصائيات ستريمر كيك — البلدة الغامضة'],
   [/^\/tools\/kick-live$/, 'live', pageToolKickLive, 'العرب اللي يبثون الحين في كيك — البلدة الغامضة'],
+  [/^\/tools\/vs$/, 'more', pageToolVs, 'قارن بين ستريمرين في كيك — البلدة الغامضة'],
   [/^\/tools\/rp$/, 'more', pageToolRp, 'مولّد شخصية RP — البلدة الغامضة'],
   [/^\/tools\/leak$/, 'more', pageToolLeak, 'كاشف التسريب: هل إيميلك مسرّب؟ — البلدة الغامضة'],
 ];
@@ -3665,6 +3667,7 @@ const TOOLS = [
   ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وكم لاعب داخله، وأكبر السيرفرات العربية'],
   ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'المتابعين والبث الحين وآخر البثوث لأي قناة'],
   ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك مرتبة حسب اللعبة'],
+  ['/tools/vs', '⚔️', 'قارن بين ستريمرين', 'مين أقوى بالأرقام؟ متابعين ومشاهدات وساعات بث'],
   ['/tools/rp', '🎭', 'مولّد شخصية RP', 'اسم وقصة ودور لشخصيتك الجاية'],
   ['/tools/leak', '🛡️', 'كاشف التسريب', 'هل إيميلك أو كلمة مرورك تسربت؟'],
 ];
@@ -3873,6 +3876,50 @@ function pageToolLeak() {
         : `<div class="tl-ok">✅ هالكلمة ما ظهرت في التسريبات المعروفة. بس تأكد إنها طويلة ومو مستخدمة في أكثر من موقع.</div>`;
     } catch (er) { tErr(out, er); }
   };
+}
+
+// ===== 6) مقارنة ستريمرين =====
+async function pageToolVs() {
+  const q = new URLSearchParams(location.search);
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/vs')}
+    <span class="kicker">⚔️ مقارنة</span>
+    ${head('قارن بين ستريمرين', 'اكتب اسمين من كيك، ونقارن بينهم بالأرقام من كيك مباشرة')}
+    <form class="vs-f" id="vsF"><input id="vsA" placeholder="الستريمر الأول" value="${esc(q.get('a') || '')}" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" required><span class="vs-x">ضد</span><input id="vsB" placeholder="الستريمر الثاني" value="${esc(q.get('b') || '')}" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="btn" type="submit">قارن</button></form>
+    <div id="vsOut"></div>
+  </section></div>`;
+  const out = $('vsOut');
+  const run = async (a, b) => {
+    const u = new URL(location.href); u.searchParams.set('a', a); u.searchParams.set('b', b); history.replaceState(null, '', u);
+    tBusy(out);
+    let A, B;
+    try { [A, B] = await Promise.all([get('tools/kick?q=' + encodeURIComponent(a)), get('tools/kick?q=' + encodeURIComponent(b))]); }
+    catch (e) { return tErr(out, e); }
+    if (A.channel.slug === B.channel.slug) return tErr(out, new Error('اكتب ستريمرين مختلفين'));
+    const rows = [
+      ['المتابعين', A.channel.followers, B.channel.followers],
+      ['يشاهدونه الحين', A.channel.live ? A.channel.live.viewers : 0, B.channel.live ? B.channel.live.viewers : 0],
+      ['بثوث محفوظة في كيك', A.streams.count, B.streams.count],
+      ['ساعات البث (المحفوظة)', A.streams.hours, B.streams.hours],
+      ['معدل البث بالساعات', A.streams.avgHours, B.streams.avgHours],
+      ['معدل المشاهدات لكل بث', avgV(A), avgV(B)],
+      ['أعلى بث مشاهدة', maxV(A), maxV(B)],
+      ['بثوث ميستري', A.streams.mt, B.streams.mt],
+    ];
+    let wa = 0, wb = 0;
+    for (const [, x, y] of rows) { if (x > y) wa++; else if (y > x) wb++; }
+    const side = (d, win) => `<div class="vs-p${win ? ' win' : ''}">${d.channel.pic ? `<img class="rnd" src="${esc(d.channel.pic)}" alt="" referrerpolicy="no-referrer">` : '<span class="tl-ph">👤</span>'}<b>${esc(d.channel.name)}${d.channel.verified ? ' <span class="tl-v">✔</span>' : ''}</b><span class="tl-st ${d.channel.live ? 'on' : 'off'}"><i></i>${d.channel.live ? 'يبث الحين' : 'مو متصل'}</span>${d.mystery ? `<small class="chip gold">ميستري${d.mystery.rank ? ' · ' + esc(d.mystery.rank) : ''}</small>` : ''}</div>`;
+    out.innerHTML = `<article class="tl-res fade">
+      <div class="vs-top">${side(A, wa > wb)}<div class="vs-sc"><b>${nf.format(wa)}</b><span>-</span><b>${nf.format(wb)}</b><small>${wa === wb ? 'تعادل' : 'فاز ' + esc((wa > wb ? A : B).channel.name)}</small></div>${side(B, wb > wa)}</div>
+      <div class="vs-rows">${rows.map(([l, x, y]) => { const t = (x + y) || 1; return `<div class="vs-r"><div class="vs-n${x > y ? ' w' : ''}">${nf.format(x)}</div><div class="vs-m"><span>${l}</span><div class="vs-bar"><i style="width:${Math.round(x / t * 100)}%"></i><i style="width:${Math.round(y / t * 100)}%"></i></div></div><div class="vs-n${y > x ? ' w' : ''}">${nf.format(y)}</div></div>`; }).join('')}</div>
+      <div class="tl-act"><button class="btn ghost" type="button" id="vsCopy">انسخ رابط المقارنة</button><a class="btn ghost" href="/tools/kick?q=${esc(A.channel.slug)}" data-go>تفاصيل ${esc(A.channel.name)}</a><a class="btn ghost" href="/tools/kick?q=${esc(B.channel.slug)}" data-go>تفاصيل ${esc(B.channel.name)}</a></div>
+      ${tsrc('المصدر: كيك مباشرة · أرقام البثوث محسوبة من آخر البثوث المحفوظة في كل قناة (لين ٣٠ بث) · «فاز» يعني عنده أرقام أعلى في عدد أكثر من البنود، مو حكم على المحتوى')}
+    </article>`;
+    $('vsCopy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('انسخ الرابط ✔'); } catch {} };
+  };
+  const avgV = d => d.streams.list.length ? Math.round(d.streams.list.reduce((n, v) => n + v.views, 0) / d.streams.list.length) : 0;
+  const maxV = d => d.streams.list.reduce((m, v) => Math.max(m, v.views), 0);
+  $('vsF').onsubmit = e => { e.preventDefault(); run($('vsA').value.trim(), $('vsB').value.trim()); };
+  if (q.get('a') && q.get('b')) run(q.get('a'), q.get('b'));
 }
 
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)

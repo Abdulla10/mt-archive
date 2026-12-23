@@ -2239,3 +2239,22 @@ body.wd-full .tabs,body.wd-full .top{visibility:hidden}
 .rp-r button[aria-pressed="true"]{border-color:rgba(253,230,138,.5);background:rgba(253,230,138,.1)}
 .rp-story{margin:14px 0 0;padding:14px;border-radius:14px;background:var(--s2);color:var(--ink);font-size:15px;line-height:1.9}
 @media (max-width:520px){.tl-f{flex-direction:column}.tl-f .btn{width:100%}.tl-hd img,.tl-ph{width:54px;height:54px}}
+.vs-f{display:grid;grid-template-columns:1fr auto 1fr auto;gap:10px;align-items:center;margin:4px 0 8px}
+.vs-f input{min-width:0;height:48px;padding:0 14px;border-radius:13px;background:var(--s1);border:1px solid var(--line);color:var(--ink);font:16px "IBM Plex Sans Arabic",system-ui,sans-serif}
+.vs-x{color:var(--dim);font-weight:700}
+.vs-top{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start}
+.vs-p{display:grid;justify-items:center;gap:4px;text-align:center;padding:12px 6px;border-radius:16px;border:1px solid transparent;min-width:0}
+.vs-p.win{border-color:rgba(253,230,138,.45);background:rgba(253,230,138,.06)}
+.vs-p img,.vs-p .tl-ph{width:64px;height:64px;border-radius:50%;object-fit:cover}
+.vs-p b{font:700 16px "Alexandria",sans-serif;overflow-wrap:anywhere}
+.vs-sc{display:grid;grid-template-columns:auto auto auto;align-items:center;gap:6px;justify-items:center;padding-top:20px}
+.vs-sc b{font:800 28px "Alexandria",sans-serif}.vs-sc span{color:var(--dim)}
+.vs-sc small{grid-column:1/-1;color:#fde68a;font-size:12.5px;text-align:center}
+.vs-rows{display:grid;gap:10px;margin-top:16px}
+.vs-r{display:grid;grid-template-columns:76px 1fr 76px;gap:10px;align-items:center}
+.vs-n{text-align:center;white-space:nowrap;font:700 15px "Alexandria",sans-serif;color:var(--mute)}.vs-n.w{color:var(--ink)}
+.vs-n.w::after{content:" ★";color:#fde68a;font-size:12px}
+.vs-m span{display:block;text-align:center;font-size:13px;color:var(--mute);margin-bottom:4px}
+.vs-bar{display:flex;height:9px;border-radius:99px;overflow:hidden;background:var(--s2);gap:2px}
+.vs-bar i:first-child{background:#22c55e}.vs-bar i:last-child{background:#eab308}
+@media (max-width:620px){.vs-f{grid-template-columns:1fr}.vs-x{text-align:center}.vs-f .btn{width:100%}.vs-r{grid-template-columns:78px 1fr 78px;gap:6px}.vs-n{font-size:13px}}
