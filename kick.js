@@ -195,6 +195,27 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
         }
       } catch {}
     }
+    // اكتشاف: أي أحد يبث ميستري الحين في قسم GTA بكيك، حتى لو مو في قائمتنا
+    try {
+      const seen = new Set(items.map(x => x.slug));
+      for (let page = 1; page <= 4; page++) {
+        const r = await getJSON(`https://kick.com/stream/livestreams/ar?page=${page}&limit=100&subcategory=grand-theft-auto-v&sort=desc`);
+        const list = Array.isArray(r?.data) ? r.data : [];
+        for (const ls of list) {
+          const ch = ls.channel || {}, slug = String(ch.slug || '').toLowerCase(), t = String(ls.session_title || '');
+          if (!slug || seen.has(slug) || ls.is_live === false || !MT.test(t) || BAD.test(t)) continue;
+          // عنوان واضح لميستري (!MT أو MTRP أو اسم السيرفر)، أو بث عربي فيه MT
+          if (!/!\s*mt([^a-z]|$)|mtrp|mtrd|ميستري|مستري|mystery\s*town/i.test(t) && !/arab/i.test(ls.language || '')) continue;
+          seen.add(slug);
+          const pic = ch.user?.profilepic;
+          if (typeof pic === 'string' && /^https:\/\/files\.kick\.com\//.test(pic)) (db.kickPics ??= {})[slug] = pic;
+          if (typeof ch.playback_url === 'string') pb[slug] = ch.playback_url;
+          items.push({ name: String(ch.user?.username || slug).slice(0, 40), slug, title: t.slice(0, 160), viewers: ls.viewer_count || 0, since: ls.start_time || ls.created_at || null,
+            thumb: /^https:\/\/(images|web)\.kick\.com\//.test(ls.thumbnail?.src || '') ? ls.thumbnail.src : (ch.id ? `https://web.kick.com/api/v1/channels/${+ch.id}/thumbnail.jpeg?height=720` : ''), found: true });
+        }
+        if (list.length < 100 || (list.at(-1)?.viewer_count || 0) < 5) break;
+      }
+    } catch (e) { log?.('اكتشاف بثوث ميستري: ' + e.message); }
     // تنبيه للي بدأ بث جديد (مو أول فحص بعد تشغيل السيرفر، ومرة وحدة كل ٣ ساعات لكل ستريمر)
     db.kickNotified ??= {};
     const before = new Set((db.kickLive?.items || []).map(x => x.slug));
