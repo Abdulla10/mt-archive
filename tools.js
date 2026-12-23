@@ -309,14 +309,16 @@ module.exports = function tools({ db, log, DATA_DIR, push }) {
     const wk = key && W.weeks[key];
     if (!wk) return { week: null, streamers: [], games: [], since: W.since };
     const streamers = Object.entries(wk.s).map(([slug, r]) => ({ slug, name: r.n, pic: r.p || '', hours: Math.round(r.m / 6) / 10, watch: Math.round(r.v / 60), avg: r.m ? Math.round(r.v / r.m) : 0, peak: r.pk,
-      game: Object.entries(r.c).sort((a, b) => b[1] - a[1])[0]?.[0] || '' })).filter(x => x.hours >= 0.5);
+      game: Object.entries(r.c).sort((a, b) => b[1] - a[1])[0]?.[0] || '' }));
+    const all = streamers.length;
+    streamers.splice(0, streamers.length, ...streamers.filter(x => x.hours >= 0.5));
     const games = Object.entries(wk.c).map(([name, c]) => ({ name, watch: Math.round(c.v / 60), hours: Math.round(c.m / 6) / 10, channels: Object.keys(c.ch).length })).sort((a, b) => b.watch - a.watch).slice(0, 15);
     return {
       week: key, end: new Date(Date.parse(key + 'T00:00:00+03:00') + 7 * 864e5 - 60e3).toISOString(), since: W.since, hasPrev: keys.length > 1 && which !== 'prev',
       byWatch: [...streamers].sort((a, b) => b.watch - a.watch).slice(0, 30),
       byHours: [...streamers].sort((a, b) => b.hours - a.hours).slice(0, 15),
       byPeak: [...streamers].sort((a, b) => b.peak - a.peak).slice(0, 15),
-      games, totalStreamers: streamers.length,
+      games, totalStreamers: all,
     };
   }
   setTimeout(() => { liveBusy ||= scanArabLive().catch(e => log?.('أدوات كيك: ' + e.message)).finally(() => { liveBusy = null; }); }, 90e3);
