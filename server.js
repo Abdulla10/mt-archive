@@ -677,7 +677,7 @@ const SEC = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), interest-cohort=()',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups', 'X-Permitted-Cross-Domain-Policies': 'none', 'X-DNS-Prefetch-Control': 'off',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://cfx-server-metadata.cfx-services.net https://servers-live.fivem.net https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
 };
 const zlib = require('node:zlib');
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -744,6 +744,7 @@ setInterval(async () => {
 }, 60e3);
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const sec = require('./sectors.js')({ db, save });
+const toolsM = require('./tools.js')({ db, log });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
 const soc = require('./social.js')({ db, save });
@@ -936,6 +937,15 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/news/ingest') return ingM.handle(req, res, ip, { send, readBody });
     if (p === '/api/places/ingest') return wM.ingestPlace(req, res, ip, { send, readBody });
     if (p.startsWith('/api/world/') && req.method === 'GET') { const r = wM.api(p, u.searchParams, send, res); if (r !== false) return; }
+    // قسم الأدوات (FiveM، كيك، كاشف التسريب)
+    if (p.startsWith('/api/tools/') && req.method === 'GET') {
+      const r = await toolsM.api(p, u.searchParams && Object.fromEntries(u.searchParams), ip, send, res, slug => {
+        const row = sec.list().sectors.flatMap(s => s.members.map(m => ({ ...m, sector: s.name }))).find(m => m.slug === slug);
+        const arch = (db.settings.kick || []).some(n => n.toLowerCase() === slug);
+        return row || arch ? { name: row?.name || '', rank: row?.rank || '', sector: row?.sector || '', page: row ? '/p/' + slug : '/kick' } : null;
+      });
+      if (r !== false) return;
+    }
     if (p === '/api/now' && req.method === 'GET') return send(res, 200, { items: ingM.now() }, undefined, { 'Cache-Control': 'no-cache' });
     if (p === '/api/sectors' && req.method === 'GET') return send(res, 200, sec.list(), undefined, { 'Cache-Control': 'public, max-age=30' });
     if (/^\/news\/[\w-]{3,20}$/.test(p)) {
@@ -1325,7 +1335,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|influence|me|studio|privacy|terms|history|streams|observatory|now|world)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|influence|me|studio|privacy|terms|history|streams|observatory|now|world|tools)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');

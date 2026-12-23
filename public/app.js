@@ -93,6 +93,13 @@ const SECTIONS = [
     ['/detective', '🕵️', 'لعبة المحققين', 'حل القضايا واجمع رتب'],
     ['/blackfiles', '🗄️', 'الملفات السوداء', 'فك الشفرات وافتح الملفات'],
   ]],
+  ['tools', 'أدوات', 'أدوات مجانية لكل لاعب وستريمر', '/tools', [
+    ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وأكبر السيرفرات العربية'],
+    ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'أرقام أي قناة في كيك'],
+    ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك'],
+    ['/tools/rp', '🎭', 'مولّد شخصية RP', 'شخصية كاملة بضغطة'],
+    ['/tools/leak', '🛡️', 'كاشف التسريب', 'هل إيميلك أو كلمة مرورك تسربت؟'],
+  ]],
   ['you', 'أنت', 'هويتك ومحفوظاتك وتصاميمك', '/me', [
     ['/me', '🏠', 'بلدتي', 'متابعاتك ومحفوظاتك وسجلك'],
     ['/studio', '🎨', 'استوديو التصاميم', 'صمّم بطاقة للسناب والإكس'],
@@ -104,7 +111,7 @@ const SECTIONS = [
   ]],
 ];
 // أي قسم تابع له الرابط الحالي (عشان نلوّن القسم في القوائم)
-const NAVX = { '/wiki': 'discover', '/p': 'discover', '/history': 'discover', '/influence': 'discover', '/news': 'news', '/e': 'news', '/facts': 'news', '/docs': 'news', '/cases': 'news', '/m': 'watch', '/c': 'watch', '/r': 'watch', '/k': 'watch', '/v': 'watch', '/blackfiles': 'play', '/detective': 'play', '/team': 'play', '/teams': 'play', '/watch': 'you' };
+const NAVX = { '/wiki': 'discover', '/p': 'discover', '/history': 'discover', '/influence': 'discover', '/news': 'news', '/e': 'news', '/facts': 'news', '/docs': 'news', '/cases': 'news', '/m': 'watch', '/c': 'watch', '/r': 'watch', '/k': 'watch', '/v': 'watch', '/blackfiles': 'play', '/detective': 'play', '/team': 'play', '/teams': 'play', '/watch': 'you', '/tools': 'tools' };
 function navGroup(p) {
   if (p === '/') return 'home';
   for (const [k, , , , items] of SECTIONS) if (items.some(([h]) => h === p)) return k;
@@ -1769,6 +1776,12 @@ const routes = [
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
   [/^\/versus$/, 'more', pageVersus, 'مواجهات ميستري تاون'],
   [/^\/timeline$/, 'more', pageTimeline, 'الخط الزمني لميستري تاون'],
+  [/^\/tools$/, 'more', pageTools, 'أدوات البلدة — FiveM وكيك وكاشف التسريب'],
+  [/^\/tools\/fivem$/, 'more', pageToolFivem, 'فحص سيرفر FiveM وأكبر السيرفرات العربية — البلدة الغامضة'],
+  [/^\/tools\/kick$/, 'more', pageToolKick, 'إحصائيات ستريمر كيك — البلدة الغامضة'],
+  [/^\/tools\/kick-live$/, 'live', pageToolKickLive, 'العرب اللي يبثون الحين في كيك — البلدة الغامضة'],
+  [/^\/tools\/rp$/, 'more', pageToolRp, 'مولّد شخصية RP — البلدة الغامضة'],
+  [/^\/tools\/leak$/, 'more', pageToolLeak, 'كاشف التسريب: هل إيميلك مسرّب؟ — البلدة الغامضة'],
 ];
 async function render() {
   try { window.mtCleanup?.(); } catch {} window.mtCleanup = null;
@@ -3647,6 +3660,221 @@ async function pageWorld() {
   get('world/impact').then(I => { st.imp = I; paintTime(); if (st.tab === 'impact' || st.sel?.t === 'e') paintTab(); if (st.sel?.t === 'e') select(st.sel); }).catch(() => { if (st.tab === 'impact') $b.innerHTML = '<div class="wd-warn">ما قدرنا نحسب مؤشر التأثير الحين.</div>'; });
   loadAt();
 }
+// ---------- الأدوات (FiveM، كيك، مولّد RP، كاشف التسريب) ----------
+const TOOLS = [
+  ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وكم لاعب داخله، وأكبر السيرفرات العربية'],
+  ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'المتابعين والبث الحين وآخر البثوث لأي قناة'],
+  ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك مرتبة حسب اللعبة'],
+  ['/tools/rp', '🎭', 'مولّد شخصية RP', 'اسم وقصة ودور لشخصيتك الجاية'],
+  ['/tools/leak', '🛡️', 'كاشف التسريب', 'هل إيميلك أو كلمة مرورك تسربت؟'],
+];
+const tbar = cur => `<nav class="tl-bar" aria-label="الأدوات">${TOOLS.map(([u, e, n]) => `<a href="${u}" data-go${u === cur ? ' aria-current="page"' : ''}><span>${e}</span>${n}</a>`).join('')}</nav>`;
+const tsrc = t => `<p class="tl-src">${t}</p>`;
+const tIn = (id, ph, btn, val = '', type = 'text') => `<form class="tl-f" id="${id}F"><input id="${id}" type="${type}" placeholder="${ph}" value="${esc(val)}" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" required><button class="btn" type="submit">${btn}</button></form>`;
+const tQ = () => new URLSearchParams(location.search).get('q') || '';
+const tSetQ = q => { const u = new URL(location.href); u.searchParams.set('q', q); history.replaceState(null, '', u); };
+const tBusy = el => { el.innerHTML = '<div class="tl-load"><i></i>نفحص…</div>'; };
+const tErr = (el, e) => { el.innerHTML = `<div class="tl-err">⚠️ ${esc(e.message || 'صار خطأ')}</div>`; };
+const tAgo = s => { if (!s) return ''; const d = new Date(String(s).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')); const m = Math.max(0, Math.round((Date.now() - d) / 60e3)); return m < 60 ? `${nf.format(m)} دقيقة` : m < 1440 ? `${nf.format(Math.floor(m / 60))} ساعة و${nf.format(m % 60)} دقيقة` : `${nf.format(Math.floor(m / 1440))} يوم`; };
+
+async function pageTools() {
+  view.innerHTML = `<div class="wrap"><section class="sec">
+    <span class="kicker">🧰 أدوات</span>
+    ${head('أدوات البلدة', 'أدوات مجانية لكل لاعب وستريمر، وكل الأرقام حقيقية من مصدرها')}
+    <div class="tl-hub">${TOOLS.map(([u, e, n, d]) => `<a class="tl-card" href="${u}" data-go><span class="tl-e">${e}</span><b>${n}</b><small>${d}</small><i>افتح ‹</i></a>`).join('')}</div>
+    ${tsrc('المصادر: قائمة سيرفرات Cfx.re الرسمية، كيك، XposedOrNot، وPwned Passwords. ما نحفظ أي شي تكتبه في هالأدوات.')}
+  </section></div>`;
+}
+
+// ===== 1) FiveM =====
+async function pageToolFivem() {
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/fivem')}
+    <span class="kicker">🖥️ FiveM</span>
+    ${head('فحص سيرفر FiveM', 'اكتب كود السيرفر أو رابط الدخول، ونعطيك حالته الحين')}
+    ${tIn('fmQ', 'cfx.re/join/xxxxxx أو الكود', 'افحص', tQ())}
+    <p class="hint">الكود هو آخر ٦ حروف في رابط الدخول. تلقاه في F8 أو في ديسكورد السيرفر.</p>
+    <div id="fmOut"></div>
+  </section>
+  <section class="sec">${head('أكبر السيرفرات العربية الحين', 'من قائمة Cfx.re الرسمية · تتحدث كل ربع ساعة')}<div id="fmTop"><div class="tl-load"><i></i>نجيب القائمة…</div></div></section></div>`;
+  const out = $('fmOut');
+  const show = async q => {
+    tSetQ(q); tBusy(out);
+    try {
+      const { server: s, at } = await get('tools/fivem?q=' + encodeURIComponent(q));
+      const pct = s.max ? Math.min(100, Math.round(s.clients / s.max * 100)) : 0;
+      out.innerHTML = `<article class="tl-res fade">
+        <div class="tl-hd">${s.icon ? `<img src="${esc(s.icon)}" alt="" referrerpolicy="no-referrer">` : '<span class="tl-ph">🖥️</span>'}
+          <div><h3>${esc(s.name || s.host)}</h3><span class="tl-st ${s.online ? 'on' : 'off'}"><i></i>${s.online ? 'شغّال الحين' : 'ما ظهر في القائمة من فترة'}</span> <span class="chip">${esc(s.game)}</span>${s.locale ? ` <span class="chip" dir="ltr">${esc(s.locale)}</span>` : ''}</div></div>
+        ${s.desc ? `<p class="tl-d">${esc(s.desc)}</p>` : ''}
+        <div class="tl-num"><div><b>${nf.format(s.clients)}</b><span>لاعب الحين</span></div><div><b>${nf.format(s.max)}</b><span>أقصى عدد</span></div>${s.peak ? `<div><b>${nf.format(s.peak)}</b><span>أعلى عدد (من السيرفر)</span></div>` : ''}<div><b>${nf.format(s.upvotes)}</b><span>نقاط الترقية</span></div></div>
+        <div class="tl-meter" role="img" aria-label="امتلاء السيرفر ${pct}%"><i style="width:${pct}%"></i></div><p class="hint">امتلاء السيرفر: ${pct}%</p>
+        ${s.tags.length ? `<div class="tl-tags">${s.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
+        <div class="tl-act"><a class="btn" href="${esc(s.join)}" target="_blank" rel="noopener">ادخل السيرفر</a>${s.discord ? `<a class="btn ghost" href="${esc(s.discord)}" target="_blank" rel="noopener nofollow">ديسكورد السيرفر</a>` : ''}<button class="btn ghost" type="button" id="fmCopy">انسخ رابط الفحص</button></div>
+        ${tsrc(`المصدر: قائمة Cfx.re الرسمية · وقت الفحص ${esc(new Date(at).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' }))}${s.resources ? ` · ${nf.format(s.resources)} مود شغّال` : ''}`)}
+      </article>`;
+      $('fmCopy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('انسخ الرابط ✔'); } catch {} };
+    } catch (e) { tErr(out, e); }
+  };
+  $('fmQF').onsubmit = e => { e.preventDefault(); show($('fmQ').value.trim()); };
+  if (tQ()) show(tQ());
+  try {
+    const d = await get('tools/fivem-arab'), el = $('fmTop');
+    if (!el) return;
+    el.innerHTML = d.servers.length ? `<div class="sc-sum"><div><b>${nf.format(d.totalServers)}</b><span>سيرفر عربي شغّال</span></div><div><b>${nf.format(d.totalPlayers)}</b><span>لاعب عربي الحين</span></div></div>
+      <ol class="tl-list">${d.servers.map((s, i) => `<li><button type="button" data-fm="${esc(s.code)}"><em>${nf.format(i + 1)}</em>${s.icon ? `<img src="${esc(s.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="tl-ph">🖥️</span>'}<span><b>${esc(s.name)}</b><small>${esc(s.game)} · <span dir="ltr">${esc(s.code)}</span></small></span><strong>${nf.format(s.clients)}<small>/${nf.format(s.max)}</small></strong></button></li>`).join('')}</ol>
+      ${tsrc('السيرفر يعتبر عربي إذا لغته عربية أو اسمه بالعربي · آخر تحديث: ' + esc(tAgo(d.at)) + ' مضت')}`
+      : `<div class="empty">القائمة للحين ما تجهّزت، ارجع بعد دقايق.</div>`;
+    el.querySelectorAll('[data-fm]').forEach(b => b.onclick = () => { $('fmQ').value = b.dataset.fm; show(b.dataset.fm); scrollTo({ top: 0, behavior: 'smooth' }); });
+  } catch (e) { const el = $('fmTop'); if (el) tErr(el, e); }
+}
+
+// ===== 2) إحصائيات ستريمر كيك =====
+async function pageToolKick() {
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/kick')}
+    <span class="kicker">📊 كيك</span>
+    ${head('إحصائيات ستريمر كيك', 'اكتب اسم أي قناة في كيك، ونجيب أرقامها من كيك مباشرة')}
+    ${tIn('ksQ', 'اسم القناة أو kick.com/...', 'اعرض', tQ())}
+    <div id="ksOut"></div>
+  </section></div>`;
+  const out = $('ksOut');
+  const show = async q => {
+    tSetQ(q); tBusy(out);
+    try {
+      const d = await get('tools/kick?q=' + encodeURIComponent(q)), c = d.channel, s = d.streams;
+      const soc = { instagram: ['إنستقرام', 'https://instagram.com/'], twitter: ['إكس', 'https://x.com/'], youtube: ['يوتيوب', 'https://youtube.com/'], tiktok: ['تيك توك', 'https://tiktok.com/@'] };
+      out.innerHTML = `<article class="tl-res fade">
+        <div class="tl-hd">${c.pic ? `<img class="rnd" src="${esc(c.pic)}" alt="" referrerpolicy="no-referrer">` : '<span class="tl-ph">👤</span>'}
+          <div><h3>${esc(c.name)}${c.verified ? ' <span title="موثّق" class="tl-v">✔</span>' : ''}</h3><span class="tl-st ${c.live ? 'on' : 'off'}"><i></i>${c.live ? 'يبث الحين' : 'مو متصل الحين'}</span>${d.mystery ? ` <a class="chip gold" href="${esc(d.mystery.page)}" data-go>من ستريمرز ميستري${d.mystery.rank ? ' · ' + esc(d.mystery.rank) : ''}</a>` : ''}</div></div>
+        ${c.bio ? `<p class="tl-d">${esc(c.bio)}</p>` : ''}
+        ${c.live ? `<div class="tl-live"><b>${esc(c.live.title)}</b><span>👁 ${nf.format(c.live.viewers)} يشاهدون · ${esc(c.live.category)} · صار له ${esc(tAgo(c.live.since))}</span><button class="btn" type="button" data-kick="${esc(c.slug)}" data-kname="${esc(c.name)}">▶ شاهد البث هنا</button></div>` : ''}
+        <div class="tl-num"><div><b>${nf.format(c.followers)}</b><span>متابع</span></div><div><b>${nf.format(s.count)}</b><span>بث محفوظ في كيك</span></div><div><b>${nf.format(s.hours)}</b><span>ساعة بث (المحفوظة)</span></div><div><b>${nf.format(s.avgHours)}</b><span>معدل البث بالساعات</span></div>${s.mt ? `<div><b>${nf.format(s.mt)}</b><span>بث ميستري منها</span></div>` : ''}</div>
+        ${s.topCategories.length ? `<h4 class="tl-h4">أكثر شي يبثه</h4><div class="tl-tags">${s.topCategories.map(x => `<span class="chip">${esc(x.name)} · ${nf.format(x.count)}</span>`).join('')}</div>` : ''}
+        ${s.list.length ? `<h4 class="tl-h4">آخر البثوث</h4><ul class="tl-vods">${s.list.map(v => `<li><b>${esc(v.title || 'بدون عنوان')}</b><small>${v.date ? esc(date(v.date.replace(' ', 'T') + 'Z')) : ''}${v.duration ? ' · ' + dur(v.duration) : ''}${v.views ? ' · ' + nf.format(v.views) + ' مشاهدة' : ''}${v.category ? ' · ' + esc(v.category) : ''}</small></li>`).join('')}</ul>` : '<p class="hint">ما عنده بثوث محفوظة في كيك.</p>'}
+        ${Object.keys(c.social).length ? `<div class="tl-act">${Object.entries(c.social).filter(([k]) => soc[k]).map(([k, v]) => `<a class="btn ghost" href="${soc[k][1]}${encodeURIComponent(v.replace(/^.*\//, ''))}" target="_blank" rel="noopener nofollow">${soc[k][0]}</a>`).join('')}<a class="btn ghost" href="https://kick.com/${esc(c.slug)}" target="_blank" rel="noopener">قناته في كيك</a></div>` : `<div class="tl-act"><a class="btn ghost" href="https://kick.com/${esc(c.slug)}" target="_blank" rel="noopener">قناته في كيك</a></div>`}
+        ${tsrc('المصدر: كيك مباشرة · الأرقام تتحدث كل ٣ دقايق · ساعات البث محسوبة من البثوث المحفوظة في قناته بس')}
+      </article>`;
+    } catch (e) { tErr(out, e); }
+  };
+  $('ksQF').onsubmit = e => { e.preventDefault(); show($('ksQ').value.trim()); };
+  if (tQ()) show(tQ());
+}
+
+// ===== 3) العرب اللي يبثون الحين =====
+async function pageToolKickLive() {
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/kick-live')}
+    <span class="kicker"><i class="ldot"></i> مباشر</span>
+    ${head('العرب اللي يبثون الحين في كيك', 'كل البثوث اللي لغتها عربية، مرتبة حسب اللعبة · تتحدث كل ٥ دقايق')}
+    <div id="klOut"><div class="tl-load"><i></i>نجيب البثوث من كيك…</div></div>
+  </section></div>`;
+  const out = $('klOut');
+  let d; try { d = await get('tools/kick-arab'); } catch (e) { return tErr(out, e); }
+  if (!d.items.length) { out.innerHTML = `<div class="empty">${esc(d.error || 'ما في بثوث عربية الحين')}</div>`; return; }
+  const cats = {}; for (const x of d.items) (cats[x.category] ||= []).push(x);
+  const order = Object.entries(cats).sort((a, b) => b[1].reduce((n, x) => n + x.viewers, 0) - a[1].reduce((n, x) => n + x.viewers, 0));
+  let cur = '';
+  const draw = () => {
+    const list = cur ? cats[cur] : d.items;
+    out.innerHTML = `<div class="sc-sum"><div><b>${nf.format(d.total)}</b><span>بث عربي الحين</span></div><div><b>${nf.format(d.viewers)}</b><span>مشاهد</span></div><div><b>${nf.format(order.length)}</b><span>لعبة وتصنيف</span></div></div>
+      <div class="tl-cats"><button type="button" data-c=""${cur ? '' : ' aria-pressed="true"'}>الكل</button>${order.slice(0, 20).map(([k, v]) => `<button type="button" data-c="${esc(k)}"${cur === k ? ' aria-pressed="true"' : ''}>${esc(k)} <small>${nf.format(v.length)}</small></button>`).join('')}</div>
+      <ol class="tl-list">${list.slice(0, 100).map((x, i) => `<li><button type="button" data-kick="${esc(x.slug)}" data-kname="${esc(x.name)}"><em>${nf.format(i + 1)}</em>${x.pic ? `<img class="rnd" src="${esc(x.pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="tl-ph">👤</span>'}<span><b>${esc(x.name)}</b><small>${esc(x.title)}</small><small>${esc(x.category)} · صار له ${esc(tAgo(x.since))}</small></span><strong><i class="ldot"></i>${nf.format(x.viewers)}</strong></button></li>`).join('')}</ol>
+      ${tsrc('المصدر: كيك مباشرة (البثوث اللي لغتها عربية) · آخر تحديث: ' + esc(tAgo(d.at)) + ' مضت')}`;
+    out.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cur = b.dataset.c; draw(); });
+  };
+  draw();
+}
+
+// ===== 4) مولّد شخصية RP =====
+const RPD = {
+  m: ['فهد', 'سلطان', 'خالد', 'ناصر', 'بدر', 'تركي', 'راشد', 'منصور', 'سعود', 'ماجد', 'فيصل', 'نايف', 'عبدالعزيز', 'مشعل', 'زياد', 'هزاع', 'حمدان', 'عيسى', 'يوسف', 'مازن', 'جاسم', 'حمد', 'سيف', 'غانم', 'وليد', 'عمر', 'طلال', 'نواف', 'راكان', 'مبارك'],
+  f: ['نورة', 'سارة', 'ريم', 'هند', 'لطيفة', 'مها', 'العنود', 'شوق', 'دانة', 'جواهر', 'منيرة', 'حصة', 'روان', 'غلا', 'ليان', 'مريم', 'عائشة', 'شهد', 'لمى', 'أسيل'],
+  fam: ['الشمري', 'العتيبي', 'الحربي', 'المطيري', 'القحطاني', 'الدوسري', 'الزهراني', 'الكعبي', 'المنصوري', 'الظاهري', 'النعيمي', 'الهاجري', 'العجمي', 'الرشيدي', 'السبيعي', 'البلوشي', 'الكندي', 'المري', 'الشحي', 'العنزي'],
+  nick: ['الذيب', 'أبو قلب', 'الصقر', 'الهادي', 'الثعلب', 'أبو نظارة', 'المهندس', 'الشبح', 'الأستاذ', 'الكابتن', 'أبو ضحكة', 'الجوكر', 'السكران من النوم', 'العم', 'ولد الحارة'],
+  job: [['شرطي', 'law'], ['محقق جنائي', 'law'], ['مسعف', 'ems'], ['دكتور طوارئ', 'ems'], ['ميكانيكي', 'civ'], ['سواق تاكسي', 'civ'], ['صاحب مطعم', 'civ'], ['محامي', 'civ'], ['صحفي', 'civ'], ['تاجر سيارات', 'civ'], ['عضو عصابة', 'crime'], ['مهرّب', 'crime'], ['هاكر', 'crime'], ['زعيم عصابة صغيرة', 'crime'], ['حارس شخصي', 'civ'], ['مذيع راديو', 'civ'], ['مزارع', 'civ'], ['رجل أعمال', 'civ']],
+  from: ['من حي شعبي في جنوب المدينة', 'من عائلة غنية ضاعت فلوسها', 'جاي من مدينة ثانية يدوّر بداية جديدة', 'تربّى عند جدته بعد ما فقد أهله', 'كان رياضي مشهور وتعوّر', 'طلع من الجيش بعد سنين', 'هارب من ديون قديمة', 'ولد صاحب أشهر ورشة في المدينة', 'كان يشتغل في الميناء من صغره', 'درس برّا ورجع بأفكار جديدة'],
+  trait: ['هادي ويسمع أكثر ما يتكلم', 'عصبي بس قلبه طيب', 'يضحّك أي أحد', 'دقيق ويلاحظ كل شي', 'كريم زيادة عن اللزوم', 'ما يثق بأحد بسهولة', 'يحب المخاطرة', 'وفي لربعه للآخر', 'يحب السوالف والهياط', 'مرتب ويكره الفوضى', 'يعرف الكل في المدينة', 'عنيد وما يتراجع'],
+  goal: ['يفتح بزنس خاص فيه', 'يوصل لأعلى رتبة في قطاعه', 'ينتقم من اللي خانه', 'يجمع فلوس ويرجع لأهله', 'يصير أشهر اسم في المدينة', 'يكشف سر قديم عن عائلته', 'يحمي حارته من العصابات', 'يبني عائلة ويستقر', 'يسدد ديونه قبل لا يلحقونه', 'يثبت إنه يستاهل فرصة ثانية'],
+  weak: ['يخاف من المرتفعات', 'ما يقدر يقول لا لربعه', 'يحب القمار', 'ينسى كل شي', 'يتكلم زيادة لما يتوتر', 'يثق بالناس بسرعة', 'ما يعرف يسوق زين', 'يغار بسرعة', 'ما ينام الليل', 'يكره الشرطة من قلب'],
+  quirk: ['دايم لابس نفس الجاكيت', 'يشرب قهوة بكل وقت', 'عنده قطو اسمه سلطان', 'يجمع ساعات قديمة', 'يغني وهو يسوق', 'ما يطلع إلا بنظارة شمسية', 'يكتب مذكراته كل ليلة', 'يعطي كل أحد لقب', 'يحب السيارات الكلاسيكية', 'يحفظ أرقام لوحات السيارات'],
+};
+const RPC = { law: '🚓 أمن', ems: '🚑 صحة', civ: '🏙️ مدني', crime: '🕶️ عالم الجريمة' };
+function pageToolRp() {
+  const pick = a => a[Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * a.length)];
+  let g = 'm', lock = {}, ch = {};
+  const roll = () => {
+    const next = {
+      name: `${pick(RPD[g])} ${pick(RPD.fam)}`, nick: pick(RPD.nick), age: 19 + Math.floor(Math.random() * 30), job: pick(RPD.job),
+      from: pick(RPD.from), trait: pick(RPD.trait), goal: pick(RPD.goal), weak: pick(RPD.weak), quirk: pick(RPD.quirk),
+    };
+    for (const k in next) if (!lock[k] || ch[k] === undefined) ch[k] = next[k];
+  };
+  const row = (k, label, v) => `<div class="rp-r"><span>${label}</span><b>${esc(v)}</b><button type="button" data-lock="${k}" aria-pressed="${!!lock[k]}" title="ثبّت">${lock[k] ? '🔒' : '🔓'}</button></div>`;
+  const text = () => `${ch.name} «${ch.nick}» · ${ch.age} سنة\nالدور: ${ch.job[0]}\nالخلفية: ${ch.from}\nشخصيته: ${ch.trait}\nهدفه: ${ch.goal}\nنقطة ضعفه: ${ch.weak}\nشي يميّزه: ${ch.quirk}`;
+  const draw = () => {
+    $('rpOut').innerHTML = `<article class="tl-res rp fade"><div class="rp-top"><span class="chip">${RPC[ch.job[1]]}</span><h3>${esc(ch.name)}</h3><p>«${esc(ch.nick)}» · ${nf.format(ch.age)} سنة</p></div>
+      ${row('job', 'الدور', ch.job[0])}${row('from', 'الخلفية', ch.from)}${row('trait', 'شخصيته', ch.trait)}${row('goal', 'هدفه', ch.goal)}${row('weak', 'نقطة ضعفه', ch.weak)}${row('quirk', 'شي يميّزه', ch.quirk)}
+      <p class="rp-story">${esc(ch.name.split(' ')[0])} ${esc(ch.from)}. ${esc(ch.trait)}، وكل أحد يناديه «${esc(ch.nick)}». يشتغل ${esc(ch.job[0])}، وحلمه ${esc(ch.goal)}. بس عنده مشكلة: ${esc(ch.weak)}. وأكثر شي يعرفونه فيه إنه ${esc(ch.quirk)}.</p></article>`;
+    $('rpOut').querySelectorAll('[data-lock]').forEach(b => b.onclick = () => { lock[b.dataset.lock] = !lock[b.dataset.lock]; draw(); });
+  };
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/rp')}
+    <span class="kicker">🎭 RP</span>
+    ${head('مولّد شخصية RP', 'محتار وش تلعب في السيرفر؟ ولّد شخصية كاملة بضغطة، وثبّت اللي يعجبك وغيّر الباقي')}
+    <div class="tl-cats"><button type="button" data-g="m" aria-pressed="true">شخصية رجّال</button><button type="button" data-g="f">شخصية بنت</button></div>
+    <div id="rpOut"></div>
+    <div class="tl-act"><button class="btn" type="button" id="rpGo">🎲 ولّد غيرها</button><button class="btn ghost" type="button" id="rpCopy">انسخ الشخصية</button></div>
+    ${tsrc('هالأداة تولّد شخصيات خيالية عشوائية للعب الأدوار. أي تشابه مع شخصيات حقيقية في أي سيرفر صدفة.')}
+  </section></div>`;
+  roll(); draw();
+  $('rpGo').onclick = () => { roll(); draw(); };
+  $('rpCopy').onclick = async () => { try { await navigator.clipboard.writeText(text() + '\n\nمن مولّد الشخصيات في ' + location.origin + '/tools/rp'); toast('انسخت الشخصية ✔'); } catch { toast('ما قدرت أنسخ'); } };
+  view.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { g = b.dataset.g; view.querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); lock = {}; roll(); draw(); });
+}
+
+// ===== 5) كاشف التسريب =====
+const LEAK_AR = { 'Email addresses': 'الإيميل', Passwords: 'كلمات المرور', Names: 'الأسماء', Usernames: 'أسماء المستخدمين', 'Phone numbers': 'أرقام الجوال', 'Physical addresses': 'العناوين', 'IP addresses': 'عناوين IP', 'Dates of birth': 'تواريخ الميلاد', Genders: 'الجنس', 'Geographic locations': 'المواقع', 'Government issued IDs': 'أرقام الهويات', 'Credit card details': 'بيانات البطاقات', 'Partial credit card data': 'جزء من بيانات البطاقات', 'Social media profiles': 'حسابات التواصل', 'Job titles': 'المسميات الوظيفية', Employers: 'جهات العمل', 'Device information': 'معلومات الجهاز', Purchases: 'المشتريات', 'Auth tokens': 'رموز الدخول', 'Private messages': 'الرسائل الخاصة', 'Security questions and answers': 'أسئلة الأمان' };
+const LEAK_PW = { plaintext: 'كلمات المرور مكشوفة بدون تشفير', easytocrack: 'كلمات المرور مشفرة بطريقة ضعيفة', hardtocrack: 'كلمات المرور مشفرة بطريقة قوية', unknown: '' };
+function pageToolLeak() {
+  view.innerHTML = `<div class="wrap"><section class="sec">${tbar('/tools/leak')}
+    <span class="kicker">🛡️ حماية</span>
+    ${head('كاشف التسريب', 'تأكد إذا إيميلك أو كلمة مرورك ظهرت في تسريبات معروفة')}
+    <div class="tl-two">
+      <div class="tl-box"><h3>📧 افحص إيميلك</h3>${tIn('lkE', 'name@example.com', 'افحص', '', 'email')}<div id="lkEOut"></div>
+        ${tsrc('الفحص من قاعدة XposedOrNot المجانية. ما نحفظ إيميلك ولا نسجله.')}</div>
+      <div class="tl-box"><h3>🔑 افحص كلمة مرور</h3><form class="tl-f" id="lkPF"><input id="lkP" type="password" placeholder="اكتب كلمة المرور" autocomplete="off" required><button class="btn" type="submit">افحص</button></form><div id="lkPOut"></div>
+        ${tsrc('كلمة المرور ما تطلع من جوالك أبد: جوالك يحوّلها لرمز مشفر، ويرسل أول ٥ حروف منه بس (طريقة Pwned Passwords)، والمقارنة تصير عندك.')}</div>
+    </div>
+    <div class="tl-tips"><h3>إذا طلع إيميلك مسرّب</h3><ol>
+      <li>غيّر كلمة المرور في المواقع اللي ذكرناها، وفي أي موقع ثاني تستخدم فيه نفس الكلمة.</li>
+      <li>فعّل التحقق بخطوتين (رمز يجيك على الجوال أو تطبيق المصادقة) في الإيميل وحساباتك المهمة.</li>
+      <li>استخدم كلمة مرور مختلفة لكل موقع، وخلّ مدير كلمات المرور يحفظها لك.</li>
+      <li>انتبه للرسائل اللي تطلب منك تدخل بياناتك أو ترسل رمز، حتى لو شكلها رسمي.</li>
+    </ol></div>
+  </section></div>`;
+  $('lkEF').onsubmit = async e => {
+    e.preventDefault(); const out = $('lkEOut'); tBusy(out);
+    try {
+      const d = await get('tools/breach?email=' + encodeURIComponent($('lkE').value.trim()));
+      if (!d.found) { out.innerHTML = `<div class="tl-ok">✅ ما لقينا إيميلك في أي تسريب معروف عندهم. هذا ما يعني إنه مستحيل يكون تسرب، بس ما ظهر في التسريبات المسجلة.</div>`; return; }
+      const types = {}; for (const b of d.breaches) for (const t of b.data) types[t] = (types[t] || 0) + 1;
+      out.innerHTML = `<div class="tl-bad">⚠️ إيميلك ظهر في <b>${nf.format(d.breaches.length)}</b> تسريب</div>
+        <div class="tl-tags">${Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([t, n]) => `<span class="chip">${esc(LEAK_AR[t] || t)} · ${nf.format(n)}</span>`).join('')}</div>
+        <ul class="tl-vods">${d.breaches.slice(0, 50).map(b => `<li><b>${esc(b.name)}${b.domain ? ` <small dir="ltr">${esc(b.domain)}</small>` : ''}</b><small>${b.year ? 'سنة ' + esc(b.year) + ' · ' : ''}${b.records ? nf.format(b.records) + ' حساب · ' : ''}${b.data.slice(0, 6).map(t => esc(LEAK_AR[t] || t)).join('، ')}${LEAK_PW[b.password] ? ' · ' + LEAK_PW[b.password] : ''}</small></li>`).join('')}</ul>
+        ${d.breaches.length > 50 ? `<p class="hint">وفي ${nf.format(d.breaches.length - 50)} تسريب ثاني.</p>` : ''}`;
+    } catch (er) { tErr(out, er); }
+  };
+  $('lkPF').onsubmit = async e => {
+    e.preventDefault(); const out = $('lkPOut'), pw = $('lkP').value; tBusy(out);
+    try {
+      const h = [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(pw)))].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      $('lkP').value = '';
+      const { text } = await get('tools/pwned/' + h.slice(0, 5));
+      const line = text.split('\n').find(l => l.split(':')[0].trim() === h.slice(5));
+      const n = line ? +line.split(':')[1] : 0;
+      out.innerHTML = n ? `<div class="tl-bad">⚠️ هالكلمة ظهرت <b>${nf.format(n)}</b> مرة في تسريبات. لا تستخدمها أبد، وغيّرها في أي حساب هي فيه.</div>`
+        : `<div class="tl-ok">✅ هالكلمة ما ظهرت في التسريبات المعروفة. بس تأكد إنها طويلة ومو مستخدمة في أكثر من موقع.</div>`;
+    } catch (er) { tErr(out, er); }
+  };
+}
+
 // تشغيل الصفحة (آخر شي، بعد ما تتعرّف كل الدوال)
 navBuild();
 render();
