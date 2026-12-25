@@ -328,7 +328,7 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
       if (p === '/api/cutter/resolve' && req.method === 'POST') { const b = await readBody(req); return J(200, await resolve(b.url, ip)); }
       if (p === '/api/cutter/resolve' && req.method === 'GET') { const q = new URL(req.url, 'http://x').searchParams.get('url'); return J(200, await resolve(q, ip)); }
       if (p === '/api/cutter/cut' && req.method === 'POST') { const b = await readBody(req); return J(200, startCut(b, ip)); }
-      if (p === '/api/cutter/diag') { let crash = ''; try { crash = fs.readFileSync(CRASH, 'utf8').slice(-2000); } catch {} return J(200, { up: Math.round(process.uptime()), mem: Math.round(process.memoryUsage().rss / 1e6), jobs: jobs.size, queue: queue.length, log: diag, crash }); }
+      if (p === '/api/cutter/diag') { let crash = ''; try { crash = fs.readFileSync(CRASH, 'utf8').slice(-2000); } catch {} return J(200, { up: Math.round(process.uptime()), mem: Math.round(process.memoryUsage().rss / 1e6), jobs: jobs.size, queue: queue.length, errors: diag.filter(x => / (err|cut fail|yt-dlp:) /.test(x)).map(x => x.replace(/https?:\/\/\S+/g, '[رابط]')).slice(-10), crash: crash.replace(/https?:\/\/\S+/g, '[رابط]') }); }
       let m;
       if ((m = p.match(/^\/api\/cutter\/job\/([\w-]{10,20})$/))) { const j = jobs.get(m[1]); if (!j || j.ip !== ip) return J(404, { error: 'ما لقينا هالطلب' }); return J(200, jobView(j)); }
       if ((m = p.match(/^\/api\/cutter\/dl\/([\w-]{10,20})$/))) { const j = jobs.get(m[1]); if (!j || j.status !== 'done') return J(404, { error: 'الملف مو موجود أو انحذف' }); return download(j, req, res); }

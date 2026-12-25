@@ -2473,4 +2473,7 @@ h1,h2{font-family:var(--fd);font-weight:400;letter-spacing:0;line-height:1.35}
   .cx-t b{font-size:20px}
   .cx-opts{grid-template-columns:1fr}
   .cx-bar{height:68px;margin:0 12px}
+  .cx-nud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+  .cx-nud button{min-width:0;padding:0;font-size:12px}
+  .cx-here{width:100%}
 }
