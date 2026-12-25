@@ -10,6 +10,11 @@ module.exports = function kickArchive({ db, save, log, DATA_DIR, onLive = () => 
   db.kickVods ??= {};
   db.settings.kickQuality ??= 480;      // أعلى دقة نحفظها (توفير مساحة)
   if ((db.state.kickCfgVer || 0) < 1) { db.settings.kickQuality = 480; db.state.kickCfgVer = 1; } // طلب صاحب الموقع: 480
+  if ((db.state.kickCfgVer || 0) < 2) { // طلب صاحب الموقع: إضافة قناة 3bdulla لقسم البثوث (مرة وحدة، وبعدها التحكم من اللوحة)
+    db.settings.kick ??= [];
+    if (!db.settings.kick.some(n => String(n).toLowerCase() === '3bdulla')) db.settings.kick.push('3bdulla');
+    db.state.kickCfgVer = 2;
+  }
   db.settings.kickMaxGB ??= 30;         // حد أرشيف البثوث: إذا زاد ينحذف أقدم بث
   db.settings.kickMinFreeGB ??= 8;      // نوقف الحفظ إذا المساحة الفاضية أقل من كذا
   const MT = /(^|[^a-z])(mt|mtrp|mtrd)([^a-z]|$)|ميستري|مستري|mystery\s*town/i;
