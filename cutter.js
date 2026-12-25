@@ -143,7 +143,7 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
       info.live = true;
     } else if (c.kind === 'vod') {
       let slug = c.slug;
-      if (!slug) { try { const v = await kickJSON(`https://kick.com/api/v1/video/${c.id}`); slug = v.livestream?.channel?.slug || v.livestream?.channel?.user?.username || ''; } catch (e) { if (e.status === 404) throw new E('ما لقينا إعادة البث هذي في كيك. يمكن انحذفت', 404); } }
+      if (!slug) { try { const v = await kickJSON(`https://kick.com/api/v1/video/${c.id}`); slug = v.livestream?.channel?.slug || v.livestream?.channel?.user?.username || ''; } catch {} }
       info.slug = slug;
       target = slug ? `https://kick.com/${slug}/videos/${c.id}` : `https://kick.com/video/${c.id}`;
     }
