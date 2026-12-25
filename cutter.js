@@ -139,13 +139,15 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
         const cur = (Array.isArray(list) ? list : []).find(v => v.is_live && v.video?.uuid);
         vid = cur?.video?.uuid;
       } catch {}
-      target = vid ? `https://kick.com/video/${vid}` : `https://kick.com/${c.slug}`;
+      target = vid ? `https://kick.com/${c.slug}/videos/${vid}` : `https://kick.com/${c.slug}`;
+      info.fallback = `https://kick.com/${c.slug}`;
       info.live = true;
     } else if (c.kind === 'vod') {
       let slug = c.slug;
       if (!slug) { try { const v = await kickJSON(`https://kick.com/api/v1/video/${c.id}`); slug = v.livestream?.channel?.slug || v.livestream?.channel?.user?.username || ''; } catch {} }
       info.slug = slug;
-      target = slug ? `https://kick.com/${slug}/videos/${c.id}` : `https://kick.com/video/${c.id}`;
+      if (!slug) throw new E('الصق رابط إعادة البث كامل من قسم Videos في القناة (لازم يكون فيه اسم القناة، مثل kick.com/اسم-القناة/videos/…)');
+      target = `https://kick.com/${slug}/videos/${c.id}`;
     }
     else target = c.slug ? `https://kick.com/${c.slug}/clips/${c.id}` : `https://kick.com/${c.id}`;
     if (c.kind === 'clip' && !c.slug) {
@@ -153,7 +155,10 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
       const slug = j.clip?.channel?.slug; if (!slug) throw new E('ما لقينا هالكلب', 404);
       target = `https://kick.com/${slug}/clips/${c.id}`; info.slug = slug;
     }
-    const j = await ytJSON(target);
+    let j;
+    try { j = await ytJSON(target); }
+    catch (e) { if (!info.fallback || target === info.fallback) throw e; j = await ytJSON(info.fallback); }
+    delete info.fallback;
     const headers = { 'User-Agent': UA, Referer: 'https://kick.com/', Origin: 'https://kick.com', ...(j.http_headers || {}) };
     delete headers['Accept-Encoding'];
     const fmts = (j.formats || []).filter(f => f.url && (f.vcodec !== 'none' || !f.vcodec) && (process.env.CUTTER_ALLOW_HTTP ? /^https?:\/\// : /^https:\/\//).test(f.url));
