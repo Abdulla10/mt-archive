@@ -677,7 +677,7 @@ const SEC = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=(), interest-cohort=()',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups', 'X-Permitted-Cross-Domain-Policies': 'none', 'X-DNS-Prefetch-Control': 'off',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://cfx-server-metadata.cfx-services.net https://servers-live.fivem.net https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://cfx-server-metadata.cfx-services.net https://servers-live.fivem.net https://files.kick.com https://images.kick.com https://web.kick.com https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com data:; media-src 'self' blob:; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.kick.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'",
 };
 const zlib = require('node:zlib');
 function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
@@ -745,6 +745,7 @@ setInterval(async () => {
 const kclips = require('./kclips.js')({ db, save, log, DATA_DIR });
 const sec = require('./sectors.js')({ db, save });
 const toolsM = require('./tools.js')({ db, log, DATA_DIR, push });
+const cutM = require('./cutter.js')({ log, DATA_DIR, MEDIA_DIR: path.join(__dirname, 'media') });
 const hl = require('./highlights.js')({ db, save, log, DATA_DIR });
 const pz = require('./puzzle.js')({ db, save, sec, buildQuiz: (...a) => portal.buildQuiz(...a), PUB });
 const soc = require('./social.js')({ db, save });
@@ -893,7 +894,7 @@ const server = http.createServer(async (req, res) => {
     let ip = (req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress || '').trim();
     // إذا الطلب جاي من Cloudflare، الزائر الحقيقي في CF-Connecting-IP (ما نصدقه إلا إذا الطلب فعلاً من Cloudflare)
     if (req.headers['cf-connecting-ip'] && isCF(ip)) ip = String(req.headers['cf-connecting-ip']).trim().slice(0, 45);
-    if (p.startsWith('/api/') && !p.startsWith('/api/admin/news-upload') && flooded(ip)) return send(res, 429, { error: 'طلبات كثيرة، استنى دقيقة وجرّب' });
+    if (p.startsWith('/api/') && !p.startsWith('/api/admin/news-upload') && !/^\/api\/cutter\/(s|f)\//.test(p) && flooded(ip)) return send(res, 429, { error: 'طلبات كثيرة، استنى دقيقة وجرّب' });
 
     if (p === '/api/hit' && req.method === 'POST') {
       if (req.headers['x-mt'] === '1') { try { stats.hit(req, ip, await readBody(req)); } catch {} }
@@ -938,6 +939,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/news/ingest') return ingM.handle(req, res, ip, { send, readBody });
     if (p === '/api/places/ingest') return wM.ingestPlace(req, res, ip, { send, readBody });
     if (p.startsWith('/api/world/') && req.method === 'GET') { const r = wM.api(p, u.searchParams, send, res); if (r !== false) return; }
+    // أداة قص مقاطع البثوث
+    if (p.startsWith('/api/cutter/')) return cutM.handle(req, res, p, ip, { send, readBody });
     // قسم الأدوات (FiveM، كيك، كاشف التسريب)
     if (p.startsWith('/api/tools/') && req.method === 'GET') {
       const r = await toolsM.api(p, u.searchParams && Object.fromEntries(u.searchParams), ip, send, res, slug => {

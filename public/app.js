@@ -95,6 +95,7 @@ const SECTIONS = [
     ['/blackfiles', '🗄️', 'الملفات السوداء', 'فك الشفرات وافتح الملفات'],
   ]],
   ['tools', 'أدوات', 'أدوات مجانية لكل لاعب وستريمر', '/tools', [
+    ['/tools/cut', '✂️', 'قص مقاطع البثوث', 'قص أي جزء من بث كيك ونزّله'],
     ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وأكبر السيرفرات العربية'],
     ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'أرقام أي قناة في كيك'],
     ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك'],
@@ -1790,6 +1791,7 @@ const routes = [
   [/^\/tools\/kick$/, 'more', pageToolKick, 'إحصائيات ستريمر كيك — البلدة الغامضة'],
   [/^\/tools\/kick-live$/, 'live', pageToolKickLive, 'العرب اللي يبثون الحين في كيك — البلدة الغامضة'],
   [/^\/tools\/top$/, 'more', pageToolTop, 'ترتيب الستريمرز العرب في كيك هالأسبوع — البلدة الغامضة'],
+  [/^\/tools\/cut$/, 'more', pageToolCut, 'قص مقاطع البثوث من كيك — البلدة الغامضة'],
   [/^\/tools\/link$/, 'more', pageToolLink, 'فحص الروابط المشبوهة — البلدة الغامضة'],
   [/^\/today$/, 'wiki', pageToday, 'هذا اليوم في ميستري — البلدة الغامضة'],
   [/^\/tools\/vs$/, 'more', pageToolVs, 'قارن بين ستريمرين في كيك — البلدة الغامضة'],
@@ -3675,6 +3677,7 @@ async function pageWorld() {
 }
 // ---------- الأدوات (FiveM، كيك، مولّد RP، كاشف التسريب) ----------
 const TOOLS = [
+  ['/tools/cut', '✂️', 'قص مقاطع البثوث', 'الصق رابط بث أو كلب من كيك، قص اللي تبيه لين ٣ دقايق ونزّله MP4'],
   ['/tools/fivem', '🖥️', 'فحص سيرفر FiveM', 'حالة أي سيرفر وكم لاعب داخله، وأكبر السيرفرات العربية'],
   ['/tools/kick', '📊', 'إحصائيات ستريمر كيك', 'المتابعين والبث الحين وآخر البثوث لأي قناة'],
   ['/tools/kick-live', '🔴', 'العرب اللي يبثون الحين', 'كل البثوث العربية في كيك مرتبة حسب اللعبة'],
@@ -4060,6 +4063,180 @@ function pageToolLink() {
   };
   $('lnQF').onsubmit = e => { e.preventDefault(); run($('lnQ').value.trim()); };
   const q0 = new URLSearchParams(location.search).get('url'); if (q0) run(q0);
+}
+
+// ===== قص مقاطع البثوث =====
+function pageToolCut() {
+  const MAX = 180, MIN = 2;
+  view.innerHTML = `<div class="wrap"><section class="sec cx">${tbar('/tools/cut')}
+    <span class="kicker">✂️ أداة مجانية</span>
+    ${head('قص مقاطع البثوث', 'الصق رابط من كيك، حدد الجزء اللي تبيه، ونزّله MP4 بجودة عالية. مجاني بالكامل')}
+    <form class="tl-f" id="cxF"><input id="cxQ" type="url" inputmode="url" placeholder="الصق رابط بث أو إعادة بث أو كلب من كيك" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" required><button class="btn" type="submit">جيب الفيديو</button></form>
+    <p class="cx-ex">يشتغل مع: رابط قناة باثة الحين مثل <code dir="ltr">kick.com/majah92</code>، ورابط إعادة بث من قسم Videos، ورابط كلب من قسم Clips</p>
+    <div id="cxOut"></div>
+    <div class="tl-tips"><h3>حدود الأداة</h3><ol>
+      <li>أطول مقطع ٣ دقايق، وأقصر مقطع ثانيتين.</li>
+      <li>تقدر تقص لين ٨ مقاطع بالساعة، ومقطع واحد في نفس الوقت.</li>
+      <li>الملف ينحذف من السيرفر بعد ما تنزّله، وما نحفظ المقاطع عندنا.</li>
+      <li>البث ملك صاحبه: لما تنشر المقطع اذكر اسم الستريمر.</li>
+    </ol></div>
+  </section></div>`;
+  const out = $('cxOut');
+  let D = null, hls = null, st = { s: 0, e: 30, win: [0, 360] }, stopAt = null, poll = null;
+  const tf = x => { x = Math.max(0, x); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sec = (x % 60); const ss = sec.toFixed(1).padStart(4, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; };
+  const tShort = x => { const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), s = Math.floor(x % 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
+  const alive = () => document.body.contains(out);
+  const kill = () => { try { hls && hls.destroy(); } catch {} hls = null; clearInterval(poll); };
+
+  async function load(url) {
+    kill();
+    out.innerHTML = '<div class="tl-load"><i></i>نجيب الفيديو من كيك… (ممكن ياخذ لين ٢٠ ثانية)</div>';
+    try { D = await post('cutter/resolve', { url }); }
+    catch (e) { return tErr(out, e); }
+    const dur = D.duration;
+    st.s = Math.max(0, D.live ? dur - 60 : 0); st.e = Math.min(dur, st.s + Math.min(30, dur)); if (st.e - st.s < MIN) st.s = Math.max(0, st.e - MIN);
+    setWin(true);
+    const kindL = D.kind === 'clip' ? 'كلب' : D.live ? 'بث مباشر الحين' : 'إعادة بث';
+    out.innerHTML = `<article class="cx-box fade">
+      <header class="cx-h"><span class="cx-k ${D.live ? 'live' : ''}">${D.live ? '● ' : ''}${kindL}</span><b>${esc(D.title || 'بدون عنوان')}</b><small>${esc(D.channel || D.slug || '')} · المدة ${tShort(dur)}${D.maxHeight ? ` · لين ${D.maxHeight}p` : ''}</small></header>
+      <div class="cx-v"><video id="cxV" playsinline controls preload="metadata"${D.thumb ? ` poster="${esc(D.thumb)}"` : ''}></video></div>
+      <div class="cx-tl" dir="ltr">
+        <div class="cx-lbl" dir="rtl"><span>الفيديو كامل: اضغط عشان تروح لأي مكان</span><span id="cxNow">0:00</span></div>
+        <div class="cx-full" id="cxFull"><i class="cx-fw" id="cxFw"></i><i class="cx-fs" id="cxFs"></i><i class="cx-ph" id="cxPh1"></i></div>
+        <div class="cx-lbl" dir="rtl"><span>شريط القص: اسحب المقابض الذهبية</span><span id="cxWinL" dir="ltr"></span></div>
+        <div class="cx-bar" id="cxBar"><div class="cx-ticks" id="cxTicks"></div><i class="cx-sel" id="cxSel"></i><i class="cx-ph" id="cxPh2"></i>
+          <button type="button" class="cx-hd" id="cxHs" aria-label="بداية القص" role="slider"><span></span></button>
+          <button type="button" class="cx-hd" id="cxHe" aria-label="نهاية القص" role="slider"><span></span></button></div>
+      </div>
+      <div class="cx-times">
+        <div class="cx-t"><small>البداية</small><b id="cxS" dir="ltr"></b><div class="cx-nud" dir="ltr"><button type="button" data-n="s,-1" aria-label="رجّع ثانية">−1s</button><button type="button" data-n="s,-0.1" aria-label="رجّع عُشر ثانية">−0.1</button><button type="button" data-n="s,0.1" aria-label="قدّم عُشر ثانية">+0.1</button><button type="button" data-n="s,1" aria-label="قدّم ثانية">+1s</button></div><button type="button" class="cx-here" data-here="s">من مكان التشغيل</button></div>
+        <div class="cx-t cx-len"><small>مدة المقطع</small><b id="cxL" dir="ltr"></b><em id="cxLm">الحد <span dir="ltr">3:00</span></em></div>
+        <div class="cx-t"><small>النهاية</small><b id="cxE" dir="ltr"></b><div class="cx-nud" dir="ltr"><button type="button" data-n="e,-1" aria-label="رجّع ثانية">−1s</button><button type="button" data-n="e,-0.1" aria-label="رجّع عُشر ثانية">−0.1</button><button type="button" data-n="e,0.1" aria-label="قدّم عُشر ثانية">+0.1</button><button type="button" data-n="e,1" aria-label="قدّم ثانية">+1s</button></div><button type="button" class="cx-here" data-here="e">من مكان التشغيل</button></div>
+      </div>
+      <div class="cx-acts"><button type="button" class="btn ghost" id="cxPrev">▶ معاينة الجزء المحدد</button></div>
+      <div class="cx-opts">
+        <fieldset><legend>الجودة</legend><div class="cx-seg" id="cxQual">${(D.qualities.length ? D.qualities : [0]).map((q, i) => `<label><input type="radio" name="cxq" value="${q || 1080}"${i === 0 ? ' checked' : ''}><span>${q ? q + 'p' : 'الأصلية'}${i === 0 ? ' · أعلى' : ''}</span></label>`).join('')}</div></fieldset>
+        <fieldset><legend>الصوت</legend><div class="cx-seg cx-aud">
+          <label><input type="radio" name="cxa" value="orig" checked><span>الصوت الأصلي</span></label>
+          <label><input type="radio" name="cxa" value="mute"><span>بدون صوت</span></label>
+          <label><input type="radio" name="cxa" value="music"><span>موسيقى حرة بدل الصوت</span></label></div>
+          <p class="cx-note" id="cxAN">إزالة الحقوق من الصوت: اختر «بدون صوت» أو «موسيقى حرة» إذا البث فيه أغاني أو موسيقى عليها حقوق، عشان ما ينحظر حسابك في تيك توك أو يوتيوب. الموسيقى الحرة من صنعنا، وتقدر تستخدمها بدون أي حقوق.</p></fieldset>
+      </div>
+      <button type="button" class="btn gold cx-go" id="cxGo">⬇ تحميل المقطع</button>
+      <div id="cxJob"></div>
+    </article>`;
+    initPlayer(); bindTimeline(); render();
+  }
+
+  function initPlayer() {
+    const v = $('cxV');
+    const start = () => { try { v.currentTime = st.s; } catch {} };
+    if (D.previewKind === 'file' || v.canPlayType('application/vnd.apple.mpegurl')) { v.src = D.preview; v.addEventListener('loadedmetadata', start, { once: true }); }
+    else {
+      const go = () => { hls = new window.Hls({ enableWorker: false, maxBufferLength: 20, backBufferLength: 30, startPosition: st.s });
+        hls.on(window.Hls.Events.ERROR, (_, d) => { if (d.fatal) { if (d.type === 'networkError') hls.startLoad(); else toast('المعاينة تعثرت، تقدر تقص عادي'); } });
+        hls.loadSource(D.preview); hls.attachMedia(v); };
+      if (window.Hls) go(); else { const sc = document.createElement('script'); sc.src = '/vendor/hls.min.js?v=1'; sc.onload = go; sc.onerror = () => toast('ما قدرنا نشغّل المعاينة'); document.head.appendChild(sc); }
+    }
+    v.addEventListener('timeupdate', () => { if (stopAt != null && v.currentTime >= stopAt) { v.pause(); stopAt = null; } drawPh(); });
+    v.addEventListener('seeking', drawPh);
+    poll = setInterval(() => { if (!alive()) kill(); }, 2000);
+  }
+
+  // نافذة شريط القص: ٦ دقايق حول الجزء المحدد (أو الفيديو كامل لو أقصر)
+  function setWin(force) {
+    const dur = D.duration, W = Math.min(dur, 360);
+    let [a, b] = st.win;
+    if (force || st.s < a || st.e > b || b - a !== W) { const mid = (st.s + st.e) / 2; a = Math.max(0, Math.min(dur - W, mid - W / 2)); b = a + W; }
+    st.win = [a, b];
+  }
+  const clamp = () => {
+    const dur = D.duration;
+    st.s = Math.max(0, Math.min(st.s, dur - MIN)); st.e = Math.max(st.s + MIN, Math.min(st.e, dur));
+    if (st.e - st.s > MAX) st.e = st.s + MAX;
+  };
+  function render(keep) {
+    clamp();
+    if (!keep) setWin(false); else { if (st.s < st.win[0]) st.win[0] = st.s; if (st.e > st.win[1]) st.win[1] = st.e; }
+    const [a, b] = st.win, W = b - a, P = x => ((x - a) / W * 100) + '%';
+    $('cxHs').style.left = P(st.s); $('cxHe').style.left = P(st.e);
+    $('cxSel').style.left = P(st.s); $('cxSel').style.width = ((st.e - st.s) / W * 100) + '%';
+    $('cxS').textContent = tf(st.s); $('cxE').textContent = tf(st.e);
+    const L = st.e - st.s; $('cxL').textContent = tf(L); $('cxLm').className = L > MAX - 0.05 ? 'max' : '';
+    $('cxHs').setAttribute('aria-valuetext', tf(st.s)); $('cxHe').setAttribute('aria-valuetext', tf(st.e));
+    $('cxWinL').textContent = `${tShort(a)} – ${tShort(b)}`;
+    const dur = D.duration; $('cxFw').style.left = (a / dur * 100) + '%'; $('cxFw').style.width = (W / dur * 100) + '%';
+    $('cxFs').style.left = (st.s / dur * 100) + '%'; $('cxFs').style.width = Math.max(0.4, L / dur * 100) + '%';
+    // علامات الوقت على شريط القص
+    const step = W > 240 ? 60 : W > 90 ? 30 : W > 40 ? 10 : 5; let h = '';
+    for (let t = Math.ceil(a / step) * step; t <= b; t += step) h += `<i style="left:${P(t)}"><span>${tShort(t)}</span></i>`;
+    $('cxTicks').innerHTML = h;
+    drawPh();
+  }
+  function drawPh() {
+    const v = $('cxV'); if (!v || !D) return; const t = v.currentTime || 0, [a, b] = st.win;
+    $('cxNow').textContent = tShort(t);
+    $('cxPh1').style.left = (t / D.duration * 100) + '%';
+    const p2 = $('cxPh2'); p2.hidden = t < a || t > b; p2.style.left = ((t - a) / (b - a) * 100) + '%';
+  }
+  function bindTimeline() {
+    const v = $('cxV'), bar = $('cxBar'), full = $('cxFull');
+    const tAt = (el, x) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)); };
+    full.addEventListener('click', e => {
+      const t = tAt(full, e.clientX) * D.duration; const L = st.e - st.s;
+      st.s = Math.max(0, Math.min(t, D.duration - L)); st.e = st.s + L; setWin(true); render(); try { v.currentTime = st.s; } catch {}
+    });
+    for (const [id, k] of [['cxHs', 's'], ['cxHe', 'e']]) {
+      const hd = $(id);
+      hd.addEventListener('pointerdown', e => {
+        e.preventDefault(); hd.setPointerCapture(e.pointerId); hd.classList.add('on');
+        const mv = ev => { const [a, b] = st.win; const t = a + tAt(bar, ev.clientX) * (b - a);
+          if (k === 's') { st.s = Math.min(t, st.e - MIN); if (st.e - st.s > MAX) st.e = st.s + MAX; } else { st.e = Math.max(t, st.s + MIN); if (st.e - st.s > MAX) st.s = st.e - MAX; }
+          render(true); try { v.currentTime = k === 's' ? st.s : st.e; } catch {} };
+        const up = () => { hd.classList.remove('on'); hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); render(); };
+        hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+      });
+      hd.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -0.1, ArrowUp: 0.1 }[e.key]; if (d == null) return; e.preventDefault(); st[k] += d * (e.shiftKey ? 10 : 1); render(); });
+    }
+    bar.addEventListener('click', e => { if (e.target.closest('.cx-hd')) return; const [a, b] = st.win; try { v.currentTime = a + tAt(bar, e.clientX) * (b - a); } catch {} });
+    view.querySelector('.cx-times').addEventListener('click', e => {
+      const n = e.target.closest('[data-n]'), h = e.target.closest('[data-here]');
+      if (n) { const [k, d] = n.dataset.n.split(','); st[k] += +d; if (k === 'e' && st.e - st.s > MAX) st.s = st.e - MAX; render(); try { v.currentTime = st[k]; } catch {} }
+      if (h) { const t = v.currentTime || 0; if (h.dataset.here === 's') { const L = st.e - st.s; st.s = t; if (st.e <= st.s + MIN || st.e - st.s > MAX) st.e = st.s + Math.min(Math.max(L, MIN), MAX); } else { st.e = t; if (st.e <= st.s + MIN) st.s = Math.max(0, st.e - 30); if (st.e - st.s > MAX) st.s = st.e - MAX; } render(); }
+    });
+    $('cxPrev').onclick = () => { try { v.currentTime = st.s; } catch {} stopAt = st.e; v.play().catch(() => {}); };
+    $('cxGo').onclick = cut;
+  }
+
+  async function cut() {
+    const go = $('cxGo'), box = $('cxJob');
+    const q = +(view.querySelector('input[name=cxq]:checked')?.value || 1080), a = view.querySelector('input[name=cxa]:checked')?.value || 'orig';
+    go.disabled = true;
+    box.innerHTML = '<div class="cx-prog"><div class="cx-pb"><i id="cxPb" style="width:2%"></i></div><p id="cxPt">نرسل الطلب…</p></div>';
+    let j;
+    try { j = await post('cutter/cut', { tok: D.tok, start: +st.s.toFixed(2), end: +st.e.toFixed(2), quality: q, audio: a }); }
+    catch (e) { go.disabled = false; box.innerHTML = `<div class="tl-err">⚠️ ${esc(e.message)}</div>`; if (e.status === 410 || /صلاحية/.test(e.message)) box.innerHTML += '<p class="cx-note">الصق الرابط مرة ثانية واضغط «جيب الفيديو».</p>'; return; }
+    const t0 = Date.now();
+    for (;;) {
+      await new Promise(ok => setTimeout(ok, 1500));
+      if (!alive()) return;
+      let s; try { s = await get('cutter/job/' + j.id); } catch (e) { if (Date.now() - t0 > 20 * 60e3) { box.innerHTML = `<div class="tl-err">⚠️ ${esc(e.message)}</div>`; go.disabled = false; return; } continue; }
+      if (s.status === 'queued') { $('cxPt').textContent = s.position > 1 ? `دورك في الطابور: ${s.position}` : 'نجهز القص…'; continue; }
+      if (s.status === 'working') { $('cxPb').style.width = Math.max(3, s.pct) + '%'; $('cxPt').textContent = `نقص المقطع ونرتبه… ${s.pct}%`; continue; }
+      if (s.status === 'error') { go.disabled = false; box.innerHTML = `<div class="tl-err">⚠️ ${esc(s.error || 'صار خطأ')}</div>`; return; }
+      if (s.status === 'done') {
+        go.disabled = false;
+        const mb = (s.size / 1048576).toFixed(1);
+        box.innerHTML = `<div class="cx-done fade"><b>✅ مقطعك جاهز</b><p>المدة <span dir="ltr">${tf(s.duration)}</span> · ${s.height}p · ${mb} ميجا</p>
+          <a class="btn gold" href="${s.url}" download>⬇ نزّل المقطع</a><p class="cx-note">لو ما بدأ التحميل اضغط الزر. الملف ينحذف من السيرفر بعد ما تنزّله.</p></div>`;
+        const aEl = box.querySelector('a'); setTimeout(() => aEl.click(), 300);
+        return;
+      }
+    }
+  }
+
+  $('cxF').onsubmit = e => { e.preventDefault(); const u = $('cxQ').value.trim(); const x = new URL(location.href); x.searchParams.set('url', u); history.replaceState(null, '', x); load(u); };
+  const q0 = new URLSearchParams(location.search).get('url'); if (q0) { $('cxQ').value = q0; load(q0); }
 }
 
 // ===== هذا اليوم في ميستري =====
