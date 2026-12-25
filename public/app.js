@@ -20,7 +20,7 @@ const view = $('view');
 
 async function get(path) {
   const r = await fetch('/api/' + path);
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'صار خطأ');
+  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || (r.status >= 500 ? `السيرفر ما رد (${r.status})، جرب بعد شوي` : r.status === 403 ? 'الطلب انرفض (403)' : 'صار خطأ')), { status: r.status });
   return r.json();
 }
 async function post(path, body) {
@@ -4091,7 +4091,7 @@ function pageToolCut() {
   async function load(url) {
     kill();
     out.innerHTML = '<div class="tl-load"><i></i>نجيب الفيديو من كيك… (ممكن ياخذ لين ٢٠ ثانية)</div>';
-    try { D = await post('cutter/resolve', { url }); }
+    try { D = await get('cutter/resolve?url=' + encodeURIComponent(url)); }
     catch (e) { return tErr(out, e); }
     const dur = D.duration;
     st.s = Math.max(0, D.live ? dur - 60 : 0); st.e = Math.min(dur, st.s + Math.min(30, dur)); if (st.e - st.s < MIN) st.s = Math.max(0, st.e - MIN);
