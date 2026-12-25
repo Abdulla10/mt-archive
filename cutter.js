@@ -16,6 +16,8 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
   const CUTS_PER_HOUR = 8, RESOLVES_PER_HOUR = 40, SEGS_PER_HOUR = 6000;
   const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+  const diag = []; const note = t => { diag.push(new Date().toISOString().slice(11, 19) + ' ' + String(t).slice(0, 300)); if (diag.length > 30) diag.shift(); };
+  const CRASH = path.join(DATA_DIR, 'cutter-crash.txt');
   // ---------- أدوات صغيرة ----------
   class E extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
   function run(cmd, args, { timeout = 60e3, onOut } = {}) {
@@ -104,15 +106,20 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
 
   async function ytJSON(url) {
     let out;
-    try { out = await run('yt-dlp', ['--impersonate', 'chrome', '-J', '--no-warnings', '--no-playlist', url], { timeout: 75e3 }); }
+    note('yt-dlp ' + url);
+    try { out = await run('yt-dlp', ['--impersonate', 'chrome', '--no-warnings', '--no-playlist', '--skip-download', '-O', '%(.{title,duration,uploader,channel,uploader_id,thumbnail,http_headers,is_live})j', '-O', '%(formats.:.{url,height,protocol,fps,vcodec})j', url], { timeout: 75e3 }); }
     catch (e) {
       const m = e.message || '';
-      log?.(`قص المقاطع: yt-dlp فشل مع ${url}: ${m.slice(0, 200)}`);
+      log?.(`قص المقاطع: yt-dlp فشل مع ${url}: ${m.slice(0, 200)}`); note('yt-dlp: ' + m);
       if (/404|not found|does not exist|Unable to find/i.test(m)) throw new E('ما لقينا هالمقطع في كيك. يمكن انحذف أو الرابط غلط', 404);
       if (/private|subscriber/i.test(m)) throw new E('هالمقطع خاص أو للمشتركين بس', 403);
       throw new E('ما قدرنا نجيب الفيديو من كيك الحين، جرب بعد شوي', 502);
     }
-    return JSON.parse(out);
+    const lines = out.trim().split('\n').filter(Boolean);
+    if (lines.length < 2) throw new E('ما قدرنا نجيب الفيديو من كيك الحين، جرب بعد شوي', 502);
+    const j = JSON.parse(lines[lines.length - 2]); j.formats = JSON.parse(lines[lines.length - 1]) || [];
+    note('yt-dlp ok: ' + (j.formats || []).length + ' formats, dur ' + j.duration);
+    return j;
   }
 
   async function resolve(raw, ip) {
@@ -134,7 +141,12 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
       } catch {}
       target = vid ? `https://kick.com/video/${vid}` : `https://kick.com/${c.slug}`;
       info.live = true;
-    } else if (c.kind === 'vod') target = `https://kick.com/${c.slug ? c.slug + '/' : ''}videos/${c.id}`;
+    } else if (c.kind === 'vod') {
+      let slug = c.slug;
+      if (!slug) { try { const v = await kickJSON(`https://kick.com/api/v1/video/${c.id}`); slug = v.livestream?.channel?.slug || v.livestream?.channel?.user?.username || ''; } catch (e) { if (e.status === 404) throw new E('ما لقينا إعادة البث هذي في كيك. يمكن انحذفت', 404); } }
+      info.slug = slug;
+      target = slug ? `https://kick.com/${slug}/videos/${c.id}` : `https://kick.com/video/${c.id}`;
+    }
     else target = c.slug ? `https://kick.com/${c.slug}/clips/${c.id}` : `https://kick.com/${c.id}`;
     if (c.kind === 'clip' && !c.slug) {
       const j = await kickJSON(`https://kick.com/api/v2/clips/${c.id}`);
@@ -242,7 +254,7 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
     busy = true; job.status = 'working';
     try { await doCut(job); job.status = 'done'; }
     catch (e) {
-      job.status = 'error'; if (job.file) fs.rmSync(job.file, { force: true }); job.file = null;
+      note('cut fail: ' + e.message); job.status = 'error'; if (job.file) fs.rmSync(job.file, { force: true }); job.file = null;
       job.err = e instanceof E ? e.message : 'ما قدرنا نقص المقطع. يمكن كيك ما سمح بالتحميل الحين، جرب مرة ثانية';
       log?.(`قص المقاطع: فشل (${job.T.info.slug}): ${String(e.message).slice(0, 300)}`);
     } finally { busy = false; job.T = { info: job.T.info, duration: job.T.duration }; pump(); }
@@ -311,6 +323,7 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
       if (p === '/api/cutter/resolve' && req.method === 'POST') { const b = await readBody(req); return J(200, await resolve(b.url, ip)); }
       if (p === '/api/cutter/resolve' && req.method === 'GET') { const q = new URL(req.url, 'http://x').searchParams.get('url'); return J(200, await resolve(q, ip)); }
       if (p === '/api/cutter/cut' && req.method === 'POST') { const b = await readBody(req); return J(200, startCut(b, ip)); }
+      if (p === '/api/cutter/diag') { let crash = ''; try { crash = fs.readFileSync(CRASH, 'utf8').slice(-2000); } catch {} return J(200, { up: Math.round(process.uptime()), mem: Math.round(process.memoryUsage().rss / 1e6), jobs: jobs.size, queue: queue.length, log: diag, crash }); }
       let m;
       if ((m = p.match(/^\/api\/cutter\/job\/([\w-]{10,20})$/))) { const j = jobs.get(m[1]); if (!j || j.ip !== ip) return J(404, { error: 'ما لقينا هالطلب' }); return J(200, jobView(j)); }
       if ((m = p.match(/^\/api\/cutter\/dl\/([\w-]{10,20})$/))) { const j = jobs.get(m[1]); if (!j || j.status !== 'done') return J(404, { error: 'الملف مو موجود أو انحذف' }); return download(j, req, res); }
@@ -335,10 +348,11 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
       }
       return J(404, { error: 'مو موجود' });
     } catch (e) {
-      if (!(e instanceof E)) log?.(`قص المقاطع: خطأ: ${e.message}`);
+      note('err ' + (e.status || '') + ' ' + e.message); if (!(e instanceof E)) log?.(`قص المقاطع: خطأ: ${e.message}`);
       if (res.headersSent) return res.end();
       return J(e instanceof E ? e.status : 500, { error: e instanceof E ? e.message : 'صار خطأ، جرب مرة ثانية' });
     }
   }
+  process.on('uncaughtException', e => { try { fs.writeFileSync(CRASH, new Date().toISOString() + ' ' + (e && e.stack || e)); } catch {} console.error(e); process.exit(1); });
   return { handle, _classify: classify, _parse: parseMedia };
 };
