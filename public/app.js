@@ -26,7 +26,7 @@ async function get(path) {
 async function post(path, body) {
   const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT': '1' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'صار خطأ'), j);
+  if (!r.ok) throw Object.assign(new Error(j.error || (r.status >= 500 ? `السيرفر ما رد (${r.status})، جرب بعد شوي` : 'صار خطأ')), j, { status: r.status });
   return j;
 }
 

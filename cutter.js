@@ -309,6 +309,7 @@ module.exports = function cutter({ log, DATA_DIR, MEDIA_DIR }) {
     const J = (code, body) => send(res, code, body, undefined, { 'Cache-Control': 'no-store' });
     try {
       if (p === '/api/cutter/resolve' && req.method === 'POST') { const b = await readBody(req); return J(200, await resolve(b.url, ip)); }
+      if (p === '/api/cutter/resolve' && req.method === 'GET') { const q = new URL(req.url, 'http://x').searchParams.get('url'); return J(200, await resolve(q, ip)); }
       if (p === '/api/cutter/cut' && req.method === 'POST') { const b = await readBody(req); return J(200, startCut(b, ip)); }
       let m;
       if ((m = p.match(/^\/api\/cutter\/job\/([\w-]{10,20})$/))) { const j = jobs.get(m[1]); if (!j || j.ip !== ip) return J(404, { error: 'ما لقينا هالطلب' }); return J(200, jobView(j)); }
