@@ -19,7 +19,7 @@ module.exports = function ingest({ db, save, log, DATA_DIR, portal, audit }) {
   }
   let cur = readKey();
   // حذف نهائي لأخبار طلب صاحب الموقع حذفها (مرة وحدة). معرّفاتها الخارجية تبقى محفوظة عشان ما ترجع تنشر لو ليلى أرسلتها مرة ثانية
-  const PURGE = ['858d746a8d', '092045dd50', 'cdc926e47d'];
+  const PURGE = ['858d746a8d', '092045dd50', 'cdc926e47d', '09207ac6cb'];
   db.ingest.purged ||= [];
   const todo = PURGE.filter(id => !db.ingest.purged.includes(id));
   if (todo.length) {
