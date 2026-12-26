@@ -1,7 +1,7 @@
 // «عالم البلدة»: تجربة دخول مثل اللعبة — شاشة تحميل، مشهد البلدة، وتتجول بين أماكنها وكل مكان يوديك لقسمه
 (() => {
   'use strict';
-  const V = 3;
+  const V = 2;
   const IMG = n => `/img/tour/${n}.webp?v=${V}`;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const nf = new Intl.NumberFormat('ar-EG');
@@ -115,19 +115,13 @@
 
     // الصور: نحمّلها، وإذا وحدة ما وصلت يطلع رسم بديل بالكود (ما يطلع مربع فاضي)
     const names = ['hero', ...PLACES.map(p => p.id)];
-    let done = 0; const skip = new Set();
+    let done = 0;
     const setP = () => { const v = Math.round(done / names.length * 100); $('.tw-pc').firstChild.nodeValue = v; el.style.setProperty('--p', v + '%'); };
     const t0 = Date.now();
     names.forEach(n => {
       const im = new Image(); im.decoding = 'async';
       im.onload = () => { $$(`[data-img="${n}"]`).forEach(x => { x.style.backgroundImage = `url('${IMG(n)}')`; x.classList.add('ok'); }); step(); };
-      im.onerror = () => {
-        $$(`[data-img="${n}"]`).forEach(x => x.classList.add('alt', 'alt-' + n));
-        // مكان صورته مو جاهزة: نشيله من الجولة (ما نعرض مشهد ناقص)
-        const k = PLACES.findIndex(p => p.id === n);
-        if (k >= 0) { skip.add(k); const b = el.querySelector(`.tw-map [data-to="${k}"]`); if (b) b.hidden = true; }
-        step();
-      };
+      im.onerror = () => { $$(`[data-img="${n}"]`).forEach(x => x.classList.add('alt', 'alt-' + n)); step(); };
       im.src = IMG(n);
     });
     function step() {
@@ -155,7 +149,6 @@
     const scs = $$('.tw-sc'), dots = $$('.tw-map button');
     function goTo(i, dir) {
       i = (i + PLACES.length) % PLACES.length;
-      for (let g = 0; skip.has(i) && g < PLACES.length; g++) i = (i + (dir < 0 ? -1 : 1) + PLACES.length) % PLACES.length;
       if (busy || i === cur) return; busy = true;
       Snd.whoosh();
       const old = scs[cur];
