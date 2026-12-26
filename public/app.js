@@ -208,7 +208,6 @@ async function pageHome() {
     : `<div class="hm-lead hm-lead-e"><span class="hm-lead-t"><span class="hm-tag">البلدة الغامضة</span><h1>كل شي عن ميستري تاون في مكان واحد</h1><p>أخبار البلدة، البثوث، الموسوعة والألعاب.</p></span></div>`}
     <section class="hm-live" id="hmLive" aria-label="مباشر الحين">${homeLiveHtml(live, d.liveNow || [])}</section>
   </div>
-  <div class="wrap"><button type="button" class="hm-tour" id="hmTour" hidden><span>🌃</span><b>تجوّل في عالم البلدة</b><small>مقر IAA، المستشفى، محطة المترو، ساندي شورز… كل مكان يوديك لقسمه</small><i>‹</i></button></div>
   <div id="since" class="wrap"></div>
   <div class="wrap hm-body">
     ${more.length ? `<section class="hm-sec">${hs('آخر الأخبار', 'وش صار في البلدة', ['/news', 'كل الأخبار'])}
@@ -238,10 +237,7 @@ async function pageHome() {
     </section>
   </div></div>`;
   homeLiveRun();
-  sinceCard(); puzzleBox($('pzHome'), true); tourAuto(d, live, sec); hotHome();
-  $('hmTour')?.addEventListener('click', () => openTour({ d, live, sec }));
-  // زر الجولة يطلع بس لما تكون صور الأماكن مركّبة
-  fetch('/img/tour/hero.webp?v=2', { method: 'HEAD' }).then(r => { if (r.ok && $('hmTour')) $('hmTour').hidden = false; }).catch(() => {});
+  sinceCard(); puzzleBox($('pzHome'), true); intro(d, live); hotHome();
   // الأقسام اللي تحت تتحمّل بعد ما تطلع الصفحة، عشان ما تأخر أول شي يشوفه الزائر
   get('influence').then(r => {
     const box = $('hmInf'); if (!box || !r.items?.length) return;
@@ -1742,7 +1738,6 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('player').hidden
 
 // ---------- التنقل ----------
 const routes = [
-  [/^\/enter$/, 'home', async () => { await pageHome(); openTour(); }, 'عالم البلدة الغامضة'],
   [/^\/$/, 'home', pageHome, 'البلدة الغامضة — أرشيف معجبين لسيرفر ميستري تاون'],
   [/^\/wiki$/, 'wiki', pageWiki, 'موسوعة ميستري تاون'],
   [/^\/wiki\/year\/(\d{4})$/, 'wiki', pageYear],
@@ -1931,26 +1926,6 @@ async function sinceCard() {
   box.querySelector('[data-sx]').onclick = () => { try { sessionStorage.setItem('mt_seen_x', '1'); } catch {} box.innerHTML = ''; };
 }
 
-// ---------- عالم البلدة: تجربة الدخول (ملف tour.js يتحمّل بس لما نحتاجه) ----------
-function loadTour() {
-  if (window.MTTour) return Promise.resolve(window.MTTour);
-  return new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = '/tour.js?v=2'; sc.onload = () => ok(window.MTTour); sc.onerror = bad; document.head.appendChild(sc); });
-}
-window.MTGo = p => { history.pushState(null, '', p); window.scrollTo({ top: 0 }); render(); };
-async function openTour(ctx) {
-  try {
-    const T = await loadTour();
-    if (!ctx) { const [d, sec] = await Promise.all([get('home').catch(() => ({})), get('sectors').catch(() => ({ sectors: [] }))]); ctx = { d, sec, live: d.news ? homeLive(d, sec) : [] }; }
-    T.start(ctx);
-  } catch { toast('ما قدرنا نفتح عالم البلدة الحين'); }
-}
-async function tourAuto(d, live, sec) {
-  // تطلع تلقائياً مرة وحدة بس، في أول زيارة للرئيسية، وبعد ما تكون صورها جاهزة
-  try { if (localStorage.getItem('mt_tour')) return; } catch { return; }
-  if (location.pathname !== '/' || navigator.connection?.saveData || window.scrollY > 200) return;
-  try { localStorage.setItem('mt_intro', '1'); } catch {}
-  try { const T = await loadTour(); if (!(await T.ready()) || location.pathname !== '/' || window.scrollY > 200) return; T.start({ d, live, sec, auto: true }); } catch {}
-}
 // ---------- مقدمة البلدة (أول زيارة، ومرة كل أسبوع) ----------
 function intro(d, live) {
   // المقدمة تطلع مرة وحدة بس في أول زيارة، وما تطلع أبداً قبل ما تكون صورها جاهزة (عشان ما تطلع شاشة سوداء)
