@@ -241,7 +241,7 @@ async function pageHome() {
   sinceCard(); puzzleBox($('pzHome'), true); tourAuto(d, live, sec); hotHome();
   $('hmTour')?.addEventListener('click', () => openTour({ d, live, sec }));
   // زر الجولة يطلع بس لما تكون صور الأماكن مركّبة
-  fetch('/img/tour/hero.webp?v=3', { method: 'HEAD' }).then(r => { if (r.ok && $('hmTour')) $('hmTour').hidden = false; }).catch(() => {});
+  fetch('/img/tour/hero.webp?v=4', { method: 'HEAD' }).then(r => { if (r.ok && $('hmTour')) $('hmTour').hidden = false; }).catch(() => {});
   // الأقسام اللي تحت تتحمّل بعد ما تطلع الصفحة، عشان ما تأخر أول شي يشوفه الزائر
   get('influence').then(r => {
     const box = $('hmInf'); if (!box || !r.items?.length) return;
@@ -1934,7 +1934,7 @@ async function sinceCard() {
 // ---------- عالم البلدة: تجربة الدخول (ملف tour.js يتحمّل بس لما نحتاجه) ----------
 function loadTour() {
   if (window.MTTour) return Promise.resolve(window.MTTour);
-  return new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = '/tour.js?v=3'; sc.onload = () => ok(window.MTTour); sc.onerror = bad; document.head.appendChild(sc); });
+  return new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = '/tour.js?v=4'; sc.onload = () => ok(window.MTTour); sc.onerror = bad; document.head.appendChild(sc); });
 }
 window.MTGo = p => { history.pushState(null, '', p); window.scrollTo({ top: 0 }); render(); };
 async function openTour(ctx) {

@@ -1,7 +1,7 @@
 // «عالم البلدة»: تجربة دخول مثل اللعبة — شاشة تحميل، مشهد البلدة، وتتجول بين أماكنها وكل مكان يوديك لقسمه
 (() => {
   'use strict';
-  const V = 3;
+  const V = 4;
   const IMG = n => `/img/tour/${n}.webp?v=${V}`;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const nf = new Intl.NumberFormat('ar-EG');
@@ -13,7 +13,6 @@
     { id: 'hospital', icon: '🚑', name: 'المستشفى', kicker: 'قطاع الصحة', go: '/sectors', cta: 'شوف القطاعات' },
     { id: 'metro', icon: '🚇', name: 'محطة المترو', kicker: 'أخبار البلدة', go: '/news', cta: 'اقرأ الأخبار' },
     { id: 'sandy', icon: '❄️', name: 'ساندي شورز الثلجية', kicker: 'الشخصيات والعصابات', go: '/wiki', cta: 'افتح الموسوعة' },
-    { id: 'club', icon: '🧊', name: 'Ice Planet', kicker: 'مباشر الحين', go: '/live', cta: 'شاهد البثوث' },
     { id: 'bridge', icon: '🌉', name: 'الجسر وسكة القطار', kicker: 'ملفات القضايا', go: '/cases', cta: 'افتح الملفات' },
   ];
 
@@ -224,7 +223,6 @@
     if (metro) f.metro = `${metro === news[0] ? 'آخر خبر' : 'من الأخبار'}: ${esc(metro.title)}`;
     const snow = news.find(n => /ساندي|ثلج/.test(n.title));
     f.sandy = snow ? `من الأخبار: ${esc(snow.title)}` : 'كل شخصية وعصابة، ومين معهم ومين ضدهم';
-    f.club = live.length ? `${nf.format(live.length)} يبثون ميستري الحين` : 'محد يبث الحين، شوف آخر البثوث';
     const br = news.find(n => /جسر|قطار/.test(n.title));
     f.bridge = br ? `من الأخبار: ${esc(br.title)}` : (d.stats ? `${nf.format(d.stats.clips)} مقطع في الأرشيف` : '');
     return f;
