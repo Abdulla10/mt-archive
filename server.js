@@ -1340,7 +1340,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- ملفات الموقع ----
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'مرفوض' });
-    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|influence|me|studio|privacy|terms|history|streams|observatory|now|world|tools|today)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
+    if (/^\/(wiki|quiz|live|news|versus|timeline|streamers|streamer|kick|reels|k|multi|cases|radar|watch|search|memory|detective|blackfiles|sections|play|sectors|dostour|p|puzzle|id|match|badges|invite|theme|influence|me|studio|privacy|terms|history|streams|observatory|now|world|tools|today|enter)(\/[\w-]{1,30}(\/\d{4})?)?$/.test(p)) return seoPage(req, res, p);
     if (p === '/') return seoPage(req, res, p);
     if (/^\/e\/[a-f0-9]{10}$/.test(p)) return seoPage(req, res, p);
     if (/^\/v\/[\w-]{11}$/.test(p) || /^\/s\/UC[\w-]{22}$/.test(p)) return serveFile(res, PUB, 'index.html');

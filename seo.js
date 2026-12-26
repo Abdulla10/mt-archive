@@ -31,6 +31,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
     '/tools/top': ['ترتيب الستريمرز العرب في كيك هالأسبوع', 'مين أكثر ستريمر عربي جاب مشاهدين وبث ساعات هالأسبوع في كيك، وأكثر الألعاب اللي يبثها العرب. يتحدث كل ١٠ دقايق.'],
     '/tools/cut': ['قص مقاطع البثوث من كيك — مجاناً', 'الصق رابط بث أو إعادة بث أو كلب من كيك، حدد الجزء اللي تبيه (لين ٣ دقايق) ونزّله MP4 بجودة عالية، مع خيار إزالة الصوت أو استبداله بموسيقى حرة. مجاني بالكامل.'],
     '/tools/link': ['فحص الروابط المشبوهة — هل الرابط آمن؟', 'افحص أي رابط وصلك في الديسكورد أو الواتساب قبل لا تفتحه: قائمة قوقل للمواقع الخطيرة وعلامات روابط النصب وسرقة الحسابات.'],
+    '/enter': ['عالم البلدة الغامضة — تجوّل في ميستري تاون', 'تجربة تفاعلية: تجوّل بين أماكن ميستري تاون، من مركز الشرطة والمستشفى للشوارع وجريدة البلدة، وكل مكان يوديك لقسمه في الموقع.'],
     '/today': ['هذا اليوم في ميستري تاون', 'وش صار في ميستري تاون بنفس اليوم في السنين اللي فاتت، من مقاطع أرشيف البلدة الغامضة.'],
     '/tools/rp': ['مولّد شخصية RP بالعربي', 'ولّد شخصية رول بلاي كاملة لسيرفرات FiveM: الاسم، اللقب، الدور، الخلفية، الهدف، ونقطة الضعف. ثبّت اللي يعجبك وغيّر الباقي.'],
     '/tools/leak': ['كاشف التسريب — هل إيميلك مسرّب؟', 'افحص إذا إيميلك ظهر في تسريبات بيانات معروفة، وإذا كلمة مرورك مكشوفة، بطريقة آمنة ما ترسل كلمة المرور نفسها. مع خطوات تحمي حسابك.'],
@@ -79,7 +80,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
       o.ld = [crumbs([['مؤشر النفوذ', '/influence'], [h.name, p]])];
-    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|teams|museum|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour|tools|tools\/(fivem|kick|kick-live|vs|rp|leak|top|link|cut)|today)$/.test(p)) { /* STATIC */ }
+    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|teams|museum|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour|tools|tools\/(fivem|kick|kick-live|vs|rp|leak|top|link|cut)|today|enter)$/.test(p)) { /* STATIC */ }
     if (!o.title) { o.title = SITE; o.desc = STATIC['/'][1]; o.generic = true; }
     return o;
   }
