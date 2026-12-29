@@ -1,4 +1,4 @@
-// تجربة البلدة الغامضة السينمائية: مشاهد كاملة الشاشة تتغير مع السحب (أعلى الصفحة الرئيسية)
+// تجربة «الملف السري» السينمائية للبلدة الغامضة: ملف تحقيق يتفتح صفحة صفحة مع السحب
 (function () {
   'use strict';
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -7,11 +7,12 @@
   const ncp = new Intl.NumberFormat('ar-u-nu-latn', { notation: 'compact', maximumFractionDigits: 1 });
   const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const ease = t => 1 - Math.pow(1 - clamp(t), 3);
+  const back = t => { t = clamp(t); const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   const seg = (t, a, b) => clamp((t - a) / (b - a));
   const strip = s => String(s || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/gu, '').replace(/\s+/g, ' ').trim();
   const okPic = u => typeof u === 'string' && /^https:\/\/(files|images)\.kick\.com\//.test(u);
-  const okYt = u => typeof u === 'string' && /^https:\/\/i\.ytimg\.com\//.test(u);
-  const sq = (c, d) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" pathLength="1"/>`;
+  const rnd = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+  const dstr = d => { try { return new Date(d).toLocaleDateString('ar-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } };
 
   window.mtStory = async function (view) {
     const top = view.querySelector('.hm-top');
@@ -19,218 +20,213 @@
     const mark = document.createElement('div'); mark.className = 'cn cn-wait'; mark.innerHTML = '<div class="cn-load"><img src="/logo.svg" alt=""></div>'; view.prepend(mark); document.body.classList.add('cn-on'); document.documentElement.classList.remove('cn-pre');
     let home, secs;
     try { [home, secs] = await Promise.all([fetch('/api/home').then(r => r.json()), fetch('/api/sectors').then(r => r.json()).catch(() => ({ sectors: [] }))]); }
-    catch { mark.remove(); document.body.classList.remove('cn-on'); document.documentElement.classList.remove('cn-pre'); return; }
+    catch { mark.remove(); document.body.classList.remove('cn-on'); return; }
     if (!mark.isConnected) return;
 
     // ---------- البيانات الحقيقية ----------
     const st = home.stats || {};
     const facts = home.facts || [];
     const fv = k => (facts.find(f => f.k === k) || {}).v;
-    const members = (secs.sectors || []).flatMap(s => s.members.map(m => ({ ...m, sector: s.name })));
-    const pics = members.filter(m => okPic(m.pic));
-    const ranked = members.filter(m => m.rank).slice(0, 8);
-    const chars = (home.characters || []).filter(c => c.name);
-    const news = (home.news || []).map(n => strip(n.title)).filter(Boolean).slice(0, 4);
-    const secMap = { LSPD: 'الشرطة', SWAT: 'السوات', IAA: 'IAA' };
-    const secWords = [...new Set([...(secs.sectors || []).map(s => s.name), ...(home.news || []).map(n => secMap[n.ing?.sector]).filter(Boolean), 'الشرطة', 'السوات', 'IAA'])];
+    const sectors = (secs.sectors || []).filter(s => s.members?.length);
+    const members = sectors.flatMap(s => s.members.map(m => ({ ...m, sector: s.name })));
+    const board = [...members.filter(m => okPic(m.pic) && m.rank), ...members.filter(m => okPic(m.pic) && !m.rank), ...members.filter(m => !okPic(m.pic))].slice(0, 6);
+    const chars = (home.characters || []).filter(c => c.name).slice(0, 4);
+    const news = (home.news || []).filter(n => n.title).slice(0, 3);
     const live = (home.kickLive || []).length;
+    const typed = [
+      ['القضية:', 'البلدة الغامضة'],
+      ['الموقع:', `ميستري تاون${fv('السيرفرات') ? ' · ' + fv('السيرفرات') : ''}`],
+      ['أول ظهور:', fv('الديسكورد الرسمي') || ''],
+      ['الحالة:', live ? `مفتوحة · ${nf.format(live)} يبثون الحين` : 'مفتوحة']
+    ].filter(r => r[1]);
+    const av = (m, cls = '') => okPic(m.pic) ? `<img class="${cls}" src="${esc(m.pic)}" alt="" decoding="async">` : `<span class="${cls} sf-ini">${esc((m.name || '؟')[0])}</span>`;
 
-    // ---------- المشاهد ----------
-    const W = { intro: 1.5, city: 1.6, secs: 1.4, faces: 1.7, news: 2.0, chars: 1.8, orbit: 2.0, stats: 1.3, end: 1.2 };
+    // مواقع الصور على اللوحة (عمودين بالجوال، ثلاثة بالكمبيوتر)
+    const wide = innerWidth > 760;
+    const cols = wide ? 3 : 2;
+    const rowsN = Math.max(1, Math.ceil(board.length / cols));
+    const pos = board.map((m, i) => {
+      const r = Math.floor(i / cols), c = i % cols;
+      const x = (c + .5) / cols * 100 + (rnd(i, 1) - .5) * (wide ? 8 : 6);
+      const y = 30 + (r + .5) / rowsN * 58 + (rnd(i, 2) - .5) * 4;
+      return { x, y, rot: (rnd(i, 3) - .5) * 14 };
+    });
+    const strings = pos.slice(1).map((b, k) => { const a = pos[k]; const my = Math.max(a.y, b.y) + 6; return `M${a.x.toFixed(1)} ${(a.y - 10).toFixed(1)} Q${((a.x + b.x) / 2).toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${(b.y - 10).toFixed(1)}`; });
+
+    const W = { file: 1.9, board: 2.3, clips: 2.1, suspects: 2.2, proof: 1.6, end: 1.3 };
     const IDS = Object.keys(W);
     const total = IDS.reduce((a, k) => a + W[k], 0);
-    const av = (m, cls = '') => okPic(m.pic) ? `<img class="${cls}" src="${esc(m.pic)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} cn-ini">${esc((m.name || '؟')[0])}</span>`;
-    const facesRow = (pics.length ? pics : members).slice(0, 24);
-    const scatter = facesRow.map((m, i) => { const a = i * 2.39996, r = 18 + (i % 6) * 7; return { x: Math.cos(a) * r * 1.25, y: Math.sin(a) * r, s: .6 + (i % 4) * .18, rot: (i * 37) % 40 - 20 }; });
-    const rings = [pics.slice(0, 6), pics.slice(6, 16), pics.slice(16, 30)];
-
     const html = `
-    <div class="cn-stage" role="region" aria-label="تجربة البلدة الغامضة">
-      <section class="cn-sc" data-s="intro">
-        <div class="cn-streaks"></div>
-        <div class="cn-in-logo"><img src="/logo.svg" alt=""></div>
-        <h1 class="cn-in-t"><b>البلدة</b> <b>الغامضة</b></h1>
-        <p class="cn-in-sub">أرشيف معجبين لسيرفر ميستري تاون</p><p class="cn-in-hint">اسحب تحت</p>
-        <svg class="cn-in-arrow" viewBox="0 0 400 120" aria-hidden="true"><path pathLength="1" d="M380 30 C320 10 300 90 240 70 S160 10 120 60 S60 100 30 70"/><path pathLength="1" d="M30 70 l26 -6 M30 70 l12 22"/></svg>
-      </section>
-      <section class="cn-sc" data-s="city">
-        <div class="cn-slices">${Array.from({ length: 14 }, (_, i) => `<i style="--i:${i};top:${(i * 100 / 14).toFixed(3)}%;height:${(100 / 14 + .3).toFixed(3)}%"><b></b></i>`).join('')}</div>
-        <div class="cn-scan"></div>
-        <div class="cn-city-t"><small>${esc(fv('اللعبة') || 'GTA V')} · FiveM</small><h2>ميستري تاون</h2><p>${esc(fv('السيرفرات') || '')}${fv('الديسكورد الرسمي') ? ` · الديسكورد من ${esc(fv('الديسكورد الرسمي'))}` : ''}</p></div>
-      </section>
-      <section class="cn-sc cn-dark" data-s="secs">
-        <h2 class="cn-neon">مدينة فيها كل شي</h2>
-        <div class="cn-chips">${secWords.slice(0, 6).map((w, i) => `<span class="cn-chip" style="--c:${['#FF2E88','#22E3FF','#FFD23F','#3DFF8B','#9B6BFF','#FF8A3D'][i % 6]}"><i></i>${esc(w)}</span>`).join('')}</div>
-      </section>
-      <section class="cn-sc" data-s="faces">
-
-        <div class="cn-faces">${facesRow.map((m, i) => `<div class="cn-face">${av(m)}</div>`).join('')}</div>
-        <div class="cn-faces-t"><small>أرشيف البلدة</small><b>${nf.format(st.channels || 0)}</b><span>قناة توثّق كل لحظة في البلدة</span></div>
-      </section>
-      <section class="cn-sc" data-s="news">
-        <h2 class="cn-big">وش يصير فيها؟</h2>
-        <canvas class="cn-noise" width="120" height="200"></canvas>
-        <div class="cn-vig"></div>
-        <div class="cn-glitch">${news.map((n, i) => `<p data-i="${i}" data-t="${esc(n)}">${esc(n)}</p>`).join('')}</div>
-        <span class="cn-rec"><i></i> عاجل من البلدة</span>
-      </section>
-      <section class="cn-sc cn-dark" data-s="chars">
-        <h2 class="cn-chars-t">شخصيات صارت أساطير</h2>
-        <div class="cn-3d"><div class="cn-crawl">${chars.map((c, i) => `<div class="cn-cr"><b>${esc(c.name)}</b><small>${nf.format(c.count || 0)} مقطع · ${ncp.format(c.views || 0)} مشاهدة</small></div>`).join('')}</div></div>
-      </section>
-      <section class="cn-sc cn-dark" data-s="orbit">
-        <div class="cn-orbit">
-          ${rings.map((r, k) => r.length ? `<div class="cn-ring" style="--k:${k};--n:${r.length}">${r.map((m, i) => `<span style="--a:${(i * 360 / r.length).toFixed(1)}deg">${av(m)}</span>`).join('')}</div>` : '').join('')}
-          <div class="cn-core"><img src="/logo.svg" alt=""></div>
-        </div>
-        <div class="cn-cards">${ranked.map((m, i) => `<div class="cn-card" data-i="${i}">${av(m, 'cn-card-i')}<b>${esc(m.name)}</b><small>${esc(m.rank)} · ${esc(m.sector)}</small></div>`).join('')}</div>
-        <p class="cn-orbit-t">${nf.format(members.length)} عضو في القطاعات${live ? ` · ${nf.format(live)} يبثون الحين` : ''}</p>
-      </section>
-      <section class="cn-sc cn-dark" data-s="stats">
-        <div class="cn-nums">
-          <div><b data-n="${st.clips || 0}">0</b><span>مقطع في الأرشيف</span></div>
-          <div><b data-n="${st.channels || 0}">0</b><span>قناة</span></div>
-          <div><b data-n="${st.views || 0}" data-c="1">0</b><span>مشاهدة</span></div>
+    <div class="cn-stage sf" role="region" aria-label="ملف البلدة الغامضة">
+      <div class="sf-desk"></div><div class="sf-lamp"></div><canvas class="sf-dust" aria-hidden="true"></canvas><div class="sf-grain"></div>
+      <section class="cn-sc" data-s="file">
+        <div class="sf-paper sf-main">
+          <div class="sf-clip"></div><i class="sf-cof" aria-hidden="true"></i><i class="sf-fp" aria-hidden="true"></i>
+          <div class="sf-hd"><img src="/logo.svg" alt=""><div><small>أرشيف المعجبين · سرّي للغاية</small><h1>ملف البلدة الغامضة</h1></div></div>
+          <div class="sf-type">${typed.map((r, i) => `<p data-i="${i}" data-a="${esc(r[0])}" data-b="${esc(r[1])}"></p>`).join('')}</div>
+          <div class="sf-stamp sf-st1">سرّي</div>
+          <div class="sf-sign">المحقق: <b>فريق البلدة الغامضة</b></div>
         </div>
       </section>
-      <section class="cn-sc cn-dark" data-s="end">
-        <div class="cn-mq">${[0, 1, 2].map(k => `<div style="--k:${k}"><span>${'أخبار · بثوث · موسوعة · ألعاب · أدوات · شخصيات · قطاعات · '.repeat(4)}</span></div>`).join('')}</div>
-        <h2 class="cn-logo"><span>البلدة</span><span>الغامضة</span></h2>
-        <button class="cn-go" type="button">ادخل البلدة ↓</button>
+      <section class="cn-sc" data-s="board">
+        <div class="sf-cork"></div>
+        <div class="sf-note"><b>رجال القطاعات</b><small>${nf.format(members.length)} عضو · ${nf.format(sectors.length)} قطاعات</small></div>
+        <svg class="sf-str" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${strings.map((d, i) => `<path pathLength="1" d="${d}"/>`).join('')}${pos[0] ? `<ellipse class="sf-mark" pathLength="1" cx="${pos[0].x.toFixed(1)}" cy="${pos[0].y.toFixed(1)}" rx="${wide ? 11 : 21}" ry="12"/>` : ''}</svg>
+        <div class="sf-lens" aria-hidden="true"><i></i></div>
+        ${board.map((m, i) => `<div class="sf-pol" style="left:${pos[i].x.toFixed(1)}%;top:${pos[i].y.toFixed(1)}%;--r:${pos[i].rot.toFixed(1)}deg"><i class="sf-pin"></i>${av(m)}<b>${esc(m.name)}</b><small>${esc([m.rank, m.sector].filter(Boolean).join(' · '))}</small></div>`).join('')}
       </section>
-      <div class="cn-grain"></div>
-      <div class="cn-brand"><img src="/logo.svg" alt="">البلدة الغامضة</div>
-      <div class="cn-hud"><b>01</b><i></i><span>البداية</span><em>/ ${String(IDS.length).padStart(2, '0')}</em></div>
-      <nav class="cn-dots" aria-hidden="true">${IDS.map(() => '<i></i>').join('')}</nav>
-      <button class="cn-skip" type="button">تخطّي ↓</button>
-      <div class="cn-prog"><i></i></div>
+      <section class="cn-sc" data-s="clips">
+        <h2 class="sf-tag">آخر الأدلة</h2>
+        <div class="sf-clips">${news.map((n, i) => `<article class="sf-cut" style="--r:${((rnd(i, 5) - .5) * 7).toFixed(1)}deg"><small>${esc(dstr(n.date))}</small><h3>${esc(strip(n.title))}</h3></article>`).join('')}</div>
+      </section>
+      <section class="cn-sc" data-s="suspects">
+        <h2 class="sf-tag">ملفات الشخصيات</h2>
+        <div class="sf-folders">${chars.map((c, i) => `<div class="sf-fold"><span class="sf-tab">ملف ${nf.format(i + 1)}</span><div class="sf-fold-in"><i class="sf-fp" aria-hidden="true"></i><h3>${esc(c.name)}</h3><dl><div><dt>المقاطع</dt><dd>${nf.format(c.count || 0)}</dd></div><div><dt>المشاهدات</dt><dd>${ncp.format(c.views || 0)}</dd></div>${c.topYear ? `<div><dt>أقوى سنة</dt><dd>${esc(c.topYear)}</dd></div>` : ''}</dl><div class="sf-stamp sf-st2">موثّق</div></div></div>`).join('')}</div>
+      </section>
+      <section class="cn-sc" data-s="proof">
+        <h2 class="sf-tag">حرز الأدلة</h2>
+        <div class="sf-bags">
+          <div class="sf-bag"><small>دليل رقم 1</small><b data-n="${st.clips || 0}">0</b><span>مقطع في الأرشيف</span></div>
+          <div class="sf-bag"><small>دليل رقم 2</small><b data-n="${st.channels || 0}">0</b><span>قناة توثّق البلدة</span></div>
+          <div class="sf-bag"><small>دليل رقم 3</small><b data-n="${st.views || 0}" data-c="1">0</b><span>مشاهدة</span></div>
+        </div>
+      </section>
+      <section class="cn-sc" data-s="end">
+        <div class="sf-flash"></div>
+        <div class="sf-end">
+          <div class="sf-stamp sf-big">البلدة الغامضة</div>
+          <p>الملف مفتوح… ادخل وشوف بنفسك</p>
+          <button class="sf-go" type="button">افتح الملف</button>
+        </div>
+      </section>
+      <button class="sf-skip" type="button">تخطّي</button>
+      <div class="sf-prog"><i></i></div>
     </div>`;
     const root = document.createElement('div'); root.className = 'cn'; root.innerHTML = html;
     mark.replaceWith(root);
     const stage = root.querySelector('.cn-stage');
     const scenes = IDS.map(id => root.querySelector(`[data-s="${id}"]`));
     const starts = []; IDS.reduce((a, k, i) => (starts[i] = a, a + W[k]), 0);
-    // صورة المدينة للمقاطع
-    
     const FADE = .5;
     const size = () => { root.style.height = (innerHeight * (total + FADE)) + 'px'; };
     size();
     const goEnd = () => scrollTo({ top: root.offsetTop + root.offsetHeight, behavior: 'smooth' });
-    root.querySelector('.cn-skip').onclick = goEnd; root.querySelector('.cn-go').onclick = goEnd;
+    root.querySelector('.sf-skip').onclick = goEnd; root.querySelector('.sf-go').onclick = goEnd;
     requestAnimationFrame(() => root.classList.add('go'));
 
-    // ---------- تشويش التلفزيون ----------
-    const cv = root.querySelector('.cn-noise'), cx = cv.getContext('2d');
-    const img = cx.createImageData(cv.width, cv.height);
-    let noiseOn = false;
-    function noise() {
-      if (!noiseOn) return;
-      const d = img.data; for (let i = 0; i < d.length; i += 4) { const v = (Math.random() * 255) | 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
-      cx.putImageData(img, 0, 0); setTimeout(() => requestAnimationFrame(noise), 50);
-    }
-
-    // ---------- المحرك ----------
-    const prog = root.querySelector('.cn-prog i');
-    const dots = [...root.querySelectorAll('.cn-dots i')];
-    const hud = root.querySelector('.cn-hud'), hudN = root.querySelector('.cn-hud b'), hudT = root.querySelector('.cn-hud span');
-    let lastNews = -1, lastCard = -1, tick = false, t0 = performance.now();
-    let uS = -1, lastCur = -1;
-    const NAMES = ['البداية', 'المدينة', 'القطاعات', 'أهل البلدة', 'الأخبار', 'الشخصيات', 'المجرة', 'بالأرقام', 'ادخل'];
-    function frame(now) {
-      tick = false;
-      if (!root.isConnected) return cleanup();
-      if (location.pathname !== '/') return cleanup();
+    const q = (sc, s) => sc._q?.[s] || ((sc._q = sc._q || {})[s] = sc.querySelector(s));
+    const qa = (sc, s) => sc._qa?.[s] || ((sc._qa = sc._qa || {})[s] = [...sc.querySelectorAll(s)]);
+    const prog = root.querySelector('.sf-prog i');
+    let uS = -1, alive = true;
+    function frame() {
+      if (!alive) return;
+      if (!root.isConnected || location.pathname !== '/') return cleanup();
+      requestAnimationFrame(frame);
       const r = root.getBoundingClientRect();
       const uu = Math.max(0, -r.top) / innerHeight;
-      // تنعيم الحركة: القيمة تلحق التمرير بنعومة بدل ما تقفز
-      if (uS < 0 || Math.abs(uu - uS) > 3) uS = uu; else uS += (uu - uS) * 0.16;
-      const moving = Math.abs(uu - uS) > 0.0008;
+      if (uS < 0 || Math.abs(uu - uS) > 3) uS = uu; else uS += (uu - uS) * 0.14;
       const u = Math.min(uS, total);
-      const p = u / total;
-      prog.style.transform = `scaleX(${p})`;
-      const fade = clamp((uS - total) / FADE);
-      const on = fade < 1;
+      prog.style.transform = `scaleX(${(u / total).toFixed(4)})`;
+      const fade = clamp((uS - total) / FADE), on = fade < 1;
       stage.style.opacity = (1 - fade).toFixed(3);
       stage.style.visibility = on ? 'visible' : 'hidden';
       document.body.classList.toggle('cn-on', on);
-      if (!on) { if (moving) onScroll(); return; }
-      const cur = Math.min(IDS.length - 1, starts.filter(a => a <= u + .001).length - 1);
-      if (cur !== lastCur) {
-        lastCur = cur; dots.forEach((d, i) => d.classList.toggle('on', i === cur));
-        hudN.textContent = String(cur + 1).padStart(2, '0'); hudT.textContent = NAMES[cur] || '';
-        hud.classList.remove('sw'); void hud.offsetWidth; hud.classList.add('sw');
-      }
-      let wantNoise = false;
+      if (!on) return;
       scenes.forEach((sc, i) => {
         const t = (u - starts[i]) / W[IDS[i]];
-        const vis = t > -.14 && t < 1.14;
-        let a = clamp((t + .14) / .14), b = clamp((1.14 - t) / .14);
-        if (i === 0) a = 1;
-        if (i === scenes.length - 1) b = 1;
+        const X = .12;
+        let a = clamp((t + X) / X), b = clamp((1 + X - t) / X);
+        if (i === 0) a = 1; if (i === scenes.length - 1) b = 1;
         const op = a * b;
         sc.style.opacity = op.toFixed(3);
-        sc.style.visibility = op > 0.01 ? 'visible' : 'hidden';
-        // انتقال سينمائي: المشهد الجاي يدخل من قريب، والرايح يبتعد
-        const sc_ = a < 1 ? 1.06 - .06 * ease(a) : (b < 1 ? .94 + .06 * ease(b) : 1);
-        sc.style.transform = sc_ === 1 ? '' : `scale(${sc_.toFixed(4)})`;
-        if (!vis && !(i === scenes.length - 1 && t >= 1)) return;
-        const k = clamp(t);
-        sc.style.setProperty('--t', k.toFixed(4));
-        UP[IDS[i]]?.(sc, k);
-        if (IDS[i] === 'news' && t > .2 && t < 1.05) wantNoise = true;
+        sc.style.visibility = op > .005 ? 'visible' : 'hidden';
+        if (op <= .005) return;
+        const inn = 1 - ease(a), out = 1 - ease(b), cam = 1.035 - clamp(t) * .035;
+        sc.style.transform = `translateY(${(inn * 18 - out * 22).toFixed(2)}%) rotate(${(inn * 4 - out * 5).toFixed(2)}deg) scale(${cam.toFixed(4)})`;
+        UP[IDS[i]](sc, clamp(t));
       });
-      if (wantNoise && !noiseOn) { noiseOn = true; noise(); } else if (!wantNoise) noiseOn = false;
-      if (moving) onScroll();
     }
     const UP = {
-      intro(sc, t) { sc.style.setProperty('--ex', ease(seg(t, .55, 1)).toFixed(3)); sc.style.setProperty('--dr', ease(seg(t, .05, .5)).toFixed(3)); },
-      city(sc, t) { sc.style.setProperty('--g', (1 - ease(seg(t, .05, .55))).toFixed(3)); sc.style.setProperty('--tx', ease(seg(t, .35, .7)).toFixed(3)); sc.style.setProperty('--out', ease(seg(t, .85, 1)).toFixed(3)); },
-      secs(sc, t) {
-        sc.style.setProperty('--hd', ease(seg(t, 0, .25)).toFixed(3));
-        const cs = sc.querySelectorAll('.cn-chip');
-        cs.forEach((c, i) => { const k = ease(seg(t, .18 + i * .09, .38 + i * .09)); c.style.opacity = k.toFixed(3); c.style.transform = `translateX(${((1 - k) * (i % 2 ? -60 : 60)).toFixed(1)}px) scale(${(.9 + k * .1).toFixed(3)})`; });
+      file(sc, t) {
+        const k = seg(t, .78, 1);
+        q(sc, '.sf-main').style.setProperty('--out', k.toFixed(4));
+        const ps = qa(sc, '.sf-type p'), n = ps.length;
+        ps.forEach((el, i) => {
+          const k2 = seg(t, .03 + i * (.5 / n), .03 + (i + 1) * (.5 / n));
+          const A = el.dataset.a, B = el.dataset.b, full = A.length + 1 + B.length, c = Math.round(k2 * full);
+          if (el._c === c) return; el._c = c;
+          el.innerHTML = c === 0 ? '' : c <= A.length ? `<b>${esc(A.slice(0, c))}</b><i class="sf-cur"></i>` : `<b>${esc(A)}</b> ${esc(B.slice(0, c - A.length - 1))}${c < full ? '<i class="sf-cur"></i>' : ''}`;
+        });
+        sc.classList.toggle('hit', t > .58);
       },
-      faces(sc, t) {
-        const fs = sc.querySelectorAll('.cn-face'); const n = fs.length; if (!n) return;
-        const cols = innerWidth < 700 ? 5 : 8, rows = Math.ceil(n / cols);
-        const sz = Math.min(innerWidth * .82 / cols, 92), gap = sz * .18, cell = sz + gap;
-        const done = ease(seg(t, .55, .8));
-        sc.style.setProperty('--boom', done.toFixed(3)); sc.style.setProperty('--fsz', sz.toFixed(1) + 'px');
-        fs.forEach((f, i) => {
-          const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols);
-          const gx = (c - (inRow - 1) / 2) * cell, gy = (r - (rows - 1) / 2) * cell;
-          const a = i * 2.39996, R = Math.max(innerWidth, innerHeight) * .75;
-          const k = ease(seg(t, .02 + (i / n) * .3, .3 + (i / n) * .3));
-          const x = Math.cos(a) * R * (1 - k) + gx * k, y = Math.sin(a) * R * (1 - k) + gy * k;
-          f.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${((.4 + .6 * k) * (1 - done * .12)).toFixed(3)})`;
-          f.style.opacity = (k * (1 - done * .6)).toFixed(3);
+      board(sc, t) {
+        q(sc, '.sf-note').style.transform = `translateY(${((1 - back(seg(t, 0, .16))) * -140).toFixed(1)}px) rotate(-4deg)`;
+        const ps = qa(sc, '.sf-pol'), n = Math.max(1, ps.length);
+        ps.forEach((el, i) => {
+          const k = seg(t, .08 + i * (.4 / n), .2 + i * (.4 / n));
+          el.style.opacity = k > 0 ? 1 : 0;
+          el.style.transform = `translate(-50%,-50%) translateY(${((1 - back(k)) * -60).toFixed(1)}px) rotate(calc(var(--r) + ${((1 - k) * 20).toFixed(1)}deg)) scale(${(1.4 - .4 * ease(k)).toFixed(3)})`;
+        });
+        const ss = qa(sc, '.sf-str path'), m = Math.max(1, ss.length);
+        ss.forEach((p, i) => { p.style.strokeDashoffset = (1 - seg(t, .46 + i * (.3 / m), .46 + (i + 1) * (.3 / m))).toFixed(4); });
+        const mk = q(sc, '.sf-mark'); if (mk) mk.style.strokeDashoffset = (1 - ease(seg(t, .78, .92))).toFixed(4);
+        const ln = q(sc, '.sf-lens'), lk = seg(t, .3, 1);
+        ln.style.opacity = (Math.sin(Math.PI * lk) * 1.4).toFixed(3);
+        ln.style.transform = `translate(${(80 - lk * 160).toFixed(1)}vw,${(Math.sin(lk * 6) * 12 + lk * 24 - 8).toFixed(1)}vh) rotate(${(-20 + lk * 30).toFixed(1)}deg)`;
+      },
+      clips(sc, t) {
+        q(sc, '.sf-tag').classList.toggle('on', t > .02);
+        const cs = qa(sc, '.sf-cut'), n = Math.max(1, cs.length);
+        cs.forEach((el, i) => {
+          const k = seg(t, .08 + i * (.55 / n), .26 + i * (.55 / n));
+          el.style.opacity = ease(k * 1.5).toFixed(3);
+          el.style.transform = `translateX(${((1 - ease(k)) * (i % 2 ? -120 : 120)).toFixed(1)}%) rotate(calc(var(--r) + ${((1 - k) * (i % 2 ? -14 : 14)).toFixed(1)}deg))`;
+          el.classList.toggle('hl', k > .9);
         });
       },
-      news(sc, t) {
-        sc.style.setProperty('--hd', ease(seg(t, 0, .2)).toFixed(3)); sc.style.setProperty('--tv', ease(seg(t, .15, .3)).toFixed(3));
-        const ps = sc.querySelectorAll('.cn-glitch p'); if (!ps.length) return;
-        const idx = Math.min(ps.length - 1, Math.floor(seg(t, .3, 1) * ps.length));
-        if (idx !== lastNews) { lastNews = idx; ps.forEach((p, i) => p.classList.toggle('on', i === idx && t > .3)); }
-        else ps[idx].classList.toggle('on', t > .3);
+      suspects(sc, t) {
+        q(sc, '.sf-tag').classList.toggle('on', t > .02);
+        const fs = qa(sc, '.sf-fold'), n = fs.length; if (!n) return;
+        const p = seg(t, .06, .96) * n;
+        fs.forEach((el, i) => {
+          const o = p - i;
+          const kin = ease(clamp(o * 2.2)), out = i === n - 1 ? 0 : ease(clamp((o - 1) * 2.2));
+          el.style.opacity = (kin * (1 - out)).toFixed(3);
+          el.style.transform = `translate(-50%,-50%) translateY(${((1 - kin) * 80 - out * 50).toFixed(1)}px) rotate(${((1 - kin) * 8 - out * 12 + (i % 2 ? 1.5 : -1.5)).toFixed(2)}deg) scale(${(1 - out * .12).toFixed(3)})`;
+          el.classList.toggle('hit', o > .55);
+        });
       },
-      chars(sc, t) { sc.style.setProperty('--fw', t.toFixed(4)); sc.style.setProperty('--ct', ease(seg(t, .25, .55)).toFixed(3)); },
-      orbit(sc, t) {
-        sc.style.setProperty('--sp', (t * 360).toFixed(1) + 'deg'); sc.style.setProperty('--zo', ease(seg(t, 0, .3)).toFixed(3)); sc.style.setProperty('--cd', ease(seg(t, .55, .7)).toFixed(3));
-        const cs = sc.querySelectorAll('.cn-card'); if (!cs.length) return;
-        const idx = Math.min(cs.length - 1, Math.floor(seg(t, .55, 1) * cs.length));
-        if (idx !== lastCard) { lastCard = idx; cs.forEach((c, i) => { c.classList.toggle('on', i === idx); c.classList.toggle('prev', i < idx); }); }
+      proof(sc, t) {
+        q(sc, '.sf-tag').classList.toggle('on', t > .02);
+        qa(sc, '.sf-bag').forEach((d, i) => {
+          const k = seg(t, .06 + i * .15, .42 + i * .15), b = d.querySelector('b');
+          const n = +b.dataset.n * ease(k);
+          b.textContent = b.dataset.c ? ncp.format(n) : nf.format(Math.round(n));
+          d.style.opacity = clamp(k * 3).toFixed(3);
+          d.style.transform = `translateY(${((1 - back(clamp(k * 1.6))) * -90).toFixed(1)}px) rotate(${((i - 1) * 4 + (1 - k) * 10).toFixed(1)}deg)`;
+        });
       },
-      stats(sc, t) { sc.querySelectorAll('.cn-nums b').forEach((b, i) => { const k = ease(seg(t, .05 + i * .12, .55 + i * .12)); const n = +b.dataset.n * k; b.textContent = b.dataset.c ? ncp.format(n) : nf.format(Math.round(n)); b.parentElement.style.setProperty('--k', k.toFixed(3)); }); },
-      end(sc, t) { sc.style.setProperty('--lg', ease(seg(t, 0, .6)).toFixed(3)); }
+      end(sc, t) { sc.classList.toggle('hit', t > .08); }
     };
-    const onScroll = () => { if (!tick) { tick = true; requestAnimationFrame(frame); } };
-    const onResize = () => { size(); onScroll(); };
-    // حركة دايمة خفيفة (المجرة تدور حتى بدون سحب)
-    let spin = true;
-    (function idle(now) { if (!spin || !root.isConnected) return; root.style.setProperty('--clock', ((now - t0) / 1000).toFixed(2)); requestAnimationFrame(idle); })(t0);
-    addEventListener('scroll', onScroll, { passive: true });
+    const dc = root.querySelector('.sf-dust'), dx = dc.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+    const D = Array.from({ length: innerWidth < 700 ? 45 : 90 }, () => ({ x: Math.random(), y: Math.random(), r: .5 + Math.random() * 1.6, vx: (Math.random() - .5) * .0004, vy: -.0001 - Math.random() * .0004, p: Math.random() * 6 }));
+    const dsz = () => { dc.width = innerWidth * dpr; dc.height = innerHeight * dpr; }; dsz();
+    (function dust(now) {
+      if (!alive) return; requestAnimationFrame(dust);
+      if (stage.style.visibility === 'hidden') return;
+      const Wd = dc.width, Hd = dc.height; dx.clearRect(0, 0, Wd, Hd);
+      for (const d of D) {
+        d.x += d.vx + Math.sin(now / 2000 + d.p) * .0002; d.y += d.vy;
+        if (d.y < -.02) { d.y = 1.02; d.x = Math.random(); } if (d.x < 0) d.x = 1; if (d.x > 1) d.x = 0;
+        const lx = (d.x - .5) / .45, ly = (d.y - .36) / .4, light = clamp(1 - Math.sqrt(lx * lx + ly * ly));
+        if (light <= 0) continue;
+        dx.fillStyle = `rgba(255,225,170,${(light * (.35 + .35 * Math.sin(now / 700 + d.p))).toFixed(3)})`;
+        dx.beginPath(); dx.arc(d.x * Wd, d.y * Hd, d.r * dpr, 0, 7); dx.fill();
+      }
+    })(performance.now());
+    const onResize = () => { size(); dsz(); };
     addEventListener('resize', onResize, { passive: true });
-    function cleanup() { spin = false; noiseOn = false; document.body.classList.remove('cn-on'); removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); }
-    frame();
+    function cleanup() { alive = false; document.body.classList.remove('cn-on'); removeEventListener('resize', onResize); }
+    requestAnimationFrame(frame);
   };
 })();
