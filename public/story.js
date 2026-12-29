@@ -16,10 +16,10 @@
   window.mtStory = async function (view) {
     const top = view.querySelector('.hm-top');
     if (!top || view.querySelector('.cn')) return;
-    const mark = document.createElement('div'); mark.className = 'cn cn-wait'; view.prepend(mark);
+    const mark = document.createElement('div'); mark.className = 'cn cn-wait'; mark.innerHTML = '<div class="cn-load"><img src="/logo.svg" alt=""></div>'; view.prepend(mark); document.body.classList.add('cn-on');
     let home, secs;
     try { [home, secs] = await Promise.all([fetch('/api/home').then(r => r.json()), fetch('/api/sectors').then(r => r.json()).catch(() => ({ sectors: [] }))]); }
-    catch { mark.remove(); return; }
+    catch { mark.remove(); document.body.classList.remove('cn-on'); return; }
     if (!mark.isConnected) return;
 
     // ---------- البيانات الحقيقية ----------
@@ -42,8 +42,6 @@
     const av = (m, cls = '') => okPic(m.pic) ? `<img class="${cls}" src="${esc(m.pic)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} cn-ini">${esc((m.name || '؟')[0])}</span>`;
     const facesRow = (pics.length ? pics : members).slice(0, 24);
     const scatter = facesRow.map((m, i) => { const a = i * 2.39996, r = 18 + (i % 6) * 7; return { x: Math.cos(a) * r * 1.25, y: Math.sin(a) * r, s: .6 + (i % 4) * .18, rot: (i * 37) % 40 - 20 }; });
-    const charWords = [];
-    for (let i = 0; i < 36; i++) { const c = chars[i % Math.max(1, chars.length)]; if (!c) break; charWords.push({ c, x: ((i * 53) % 100) - 50, y: ((i * 29) % 100) - 50, z: -((i * 97) % 900), s: .7 + (i % 5) * .25 }); }
     const rings = [pics.slice(0, 6), pics.slice(6, 16), pics.slice(16, 30)];
 
     const html = `
@@ -52,7 +50,7 @@
         <div class="cn-streaks"></div>
         <div class="cn-in-logo"><img src="/logo.svg" alt=""></div>
         <h1 class="cn-in-t"><b>البلدة</b> <b>الغامضة</b></h1>
-        <p class="cn-in-hint">اسحب تحت</p>
+        <p class="cn-in-sub">أرشيف معجبين لسيرفر ميستري تاون</p><p class="cn-in-hint">اسحب تحت</p>
         <svg class="cn-in-arrow" viewBox="0 0 400 120" aria-hidden="true"><path pathLength="1" d="M380 30 C320 10 300 90 240 70 S160 10 120 60 S60 100 30 70"/><path pathLength="1" d="M30 70 l26 -6 M30 70 l12 22"/></svg>
       </section>
       <section class="cn-sc" data-s="city">
@@ -80,8 +78,8 @@
         <span class="cn-rec"><i></i> عاجل من البلدة</span>
       </section>
       <section class="cn-sc cn-dark" data-s="chars">
-        <div class="cn-3d">${charWords.map(w => `<span style="--x:${w.x};--y:${w.y};--z:${w.z};--s:${w.s}">${esc(w.c.name)}<small>${nf.format(w.c.count || 0)} مقطع</small></span>`).join('')}</div>
-        <h2 class="cn-chars-t">شخصيات<br>صارت أساطير</h2>
+        <h2 class="cn-chars-t">شخصيات صارت أساطير</h2>
+        <div class="cn-3d"><div class="cn-crawl">${chars.map((c, i) => `<div class="cn-cr"><b>${esc(c.name)}</b><small>${nf.format(c.count || 0)} مقطع · ${ncp.format(c.views || 0)} مشاهدة</small></div>`).join('')}</div></div>
       </section>
       <section class="cn-sc cn-dark" data-s="orbit">
         <div class="cn-orbit">
@@ -103,6 +101,8 @@
         <h2 class="cn-logo"><span>البلدة</span><span>الغامضة</span></h2>
         <button class="cn-go" type="button">ادخل البلدة ↓</button>
       </section>
+      <div class="cn-grain"></div>
+      <nav class="cn-dots" aria-hidden="true">${IDS.map(() => '<i></i>').join('')}</nav>
       <button class="cn-skip" type="button">تخطّي ↓</button>
       <div class="cn-prog"><i></i></div>
     </div>`;
@@ -113,9 +113,10 @@
     const starts = []; IDS.reduce((a, k, i) => (starts[i] = a, a + W[k]), 0);
     // صورة المدينة للمقاطع
     
-    const size = () => { root.style.height = (innerHeight * (total + 1)) + 'px'; };
+    const FADE = .5;
+    const size = () => { root.style.height = (innerHeight * (total + FADE)) + 'px'; };
     size();
-    const goEnd = () => scrollTo({ top: root.offsetTop + root.offsetHeight - innerHeight * .2, behavior: 'smooth' });
+    const goEnd = () => scrollTo({ top: root.offsetTop + root.offsetHeight, behavior: 'smooth' });
     root.querySelector('.cn-skip').onclick = goEnd; root.querySelector('.cn-go').onclick = goEnd;
     requestAnimationFrame(() => root.classList.add('go'));
 
@@ -131,16 +132,25 @@
 
     // ---------- المحرك ----------
     const prog = root.querySelector('.cn-prog i');
+    const dots = [...root.querySelectorAll('.cn-dots i')];
     let lastNews = -1, lastCard = -1, tick = false, t0 = performance.now();
     function frame(now) {
       tick = false;
       if (!root.isConnected) return cleanup();
+      if (location.pathname !== '/') return cleanup();
       const r = root.getBoundingClientRect();
-      const span = root.offsetHeight - innerHeight;
-      const p = clamp(-r.top / span);
-      const u = p * total;
+      const uu = Math.max(0, -r.top) / innerHeight;
+      const u = Math.min(uu, total);
+      const p = u / total;
       prog.style.transform = `scaleX(${p})`;
-      stage.classList.toggle('cn-done', p >= .999 || r.bottom < innerHeight * .5);
+      const fade = clamp((uu - total) / FADE);
+      const on = fade < 1;
+      stage.style.opacity = (1 - fade).toFixed(3);
+      stage.style.visibility = on ? 'visible' : 'hidden';
+      document.body.classList.toggle('cn-on', on);
+      if (!on) return;
+      const cur = Math.min(IDS.length - 1, starts.filter(a => a <= u + .001).length - 1);
+      dots.forEach((d, i) => d.classList.toggle('on', i === cur));
       let wantNoise = false;
       scenes.forEach((sc, i) => {
         const t = (u - starts[i]) / W[IDS[i]];
@@ -187,7 +197,7 @@
     (function idle(now) { if (!spin || !root.isConnected) return; root.style.setProperty('--clock', ((now - t0) / 1000).toFixed(2)); requestAnimationFrame(idle); })(t0);
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', onResize, { passive: true });
-    function cleanup() { spin = false; noiseOn = false; removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); }
+    function cleanup() { spin = false; noiseOn = false; document.body.classList.remove('cn-on'); removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); }
     frame();
   };
 })();

@@ -106,7 +106,7 @@
   function cine() {
     if (view.querySelector('.cn')) return;
     if (window.mtStory) return window.mtStory(view);
-    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=1'; s.onload = r; s.onerror = r; document.head.append(s); });
+    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=2'; s.onload = r; s.onerror = r; document.head.append(s); });
     cineP.then(() => window.mtStory && window.mtStory(view));
   }
 
@@ -195,6 +195,7 @@
     clearTimeout(pend);
     pend = setTimeout(() => {
       scrubList.splice(0, scrubList.length, ...scrubList.filter(s => s.isConnected));
+      if (!view.querySelector('.cn')) document.body.classList.remove('cn-on');
       if (location.pathname === '/' && view.querySelector('.hm-top')) { cine(); marquee(); }
       tag(view); onScroll();
     }, 60);
