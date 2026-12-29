@@ -2574,25 +2574,21 @@ body.cn-on .top,body.cn-on .tabs,body.cn-on .mo-bar,body.cn-on .mo-glow,body.cn-
 .cn-city-t h2{margin:6px 0;font:400 clamp(56px,15vw,160px)/1 var(--fd);color:#fff;text-shadow:5px 5px 0 var(--pink),0 0 40px rgba(255,46,136,.5)}
 .cn-city-t p{margin:0;color:#ddd;font-size:15px}
 /* 3. القطاعات */
-.cn-neon{position:relative;z-index:2;margin:0;font:400 clamp(40px,10vw,110px)/1.15 var(--fd);color:#c9a3ff;text-shadow:0 0 12px #9B6BFF,0 0 40px #9B6BFF;padding:0 16px}
-.cn-flow{position:absolute;top:66%;left:0;display:flex;gap:28px;white-space:nowrap;direction:ltr;transform:translateX(calc(30% - var(--fl,0)*160%));filter:blur(var(--bl,0))}
-.cn-flow span{direction:rtl;font:400 clamp(34px,8vw,80px) var(--fd);color:rgba(255,255,255,.85);-webkit-text-stroke:1px rgba(255,255,255,.3)}
-.cn-flow span:nth-child(3n){color:transparent;-webkit-text-stroke:1.5px var(--cyan)}
-.cn-flow span:nth-child(3n+1){color:var(--yel)}
-[data-s=secs]::before{content:"";position:absolute;inset:0;background:radial-gradient(50% 40% at 50% 45%,rgba(155,107,255,.25),transparent 70%)}
+[data-s=secs]::before{content:"";position:absolute;inset:0;background:radial-gradient(50% 40% at 50% 40%,rgba(155,107,255,.22),transparent 70%)}
+.cn-neon{position:relative;z-index:2;margin:0 0 6px;font:400 clamp(40px,10vw,100px)/1.15 var(--fd);color:#e2d2ff;text-shadow:0 0 14px rgba(155,107,255,.9),0 0 40px rgba(155,107,255,.6);padding:0 16px;opacity:var(--hd,0);transform:translateY(calc((1 - var(--hd,0))*20px))}
+[data-s=secs]{align-content:center;gap:clamp(20px,4vh,40px);grid-template-rows:auto auto}
+.cn-chips{position:relative;z-index:2;display:grid;gap:12px;justify-items:center;width:min(86vw,460px)}
+.cn-chip{display:flex;align-items:center;gap:12px;width:100%;justify-content:center;padding:14px 22px;border-radius:16px;background:rgba(18,10,30,.72);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 24px color-mix(in srgb,var(--c) 25%,transparent),inset 0 1px 0 rgba(255,255,255,.06);font:400 clamp(26px,6.6vw,40px)/1.1 var(--fd);color:#fff;opacity:0;will-change:transform,opacity}
+.cn-chip i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c);flex:none}
 /* 4. الوجوه */
 [data-s=faces]{background:radial-gradient(60% 45% at 50% 50%,#1a0d2a,#06040B 75%)}
 .cn-faces{position:absolute;inset:0}
-.cn-face{position:absolute;left:50%;top:50%;width:clamp(54px,14vw,110px);aspect-ratio:1;margin:calc(clamp(54px,14vw,110px)/-2) 0 0 calc(clamp(54px,14vw,110px)/-2);
- transform:translate(calc((1 - var(--boom,0))*((var(--i) - 12)*120px + (1 - var(--run,0))*120vw - var(--run,0)*60vw) + var(--boom,0)*var(--x)*1vw),calc(var(--boom,0)*var(--y)*1vh)) scale(calc(.8 + var(--boom,0)*(var(--s) - .8))) rotate(calc(var(--boom,0)*var(--r)));
- filter:blur(calc((1 - var(--boom,0))*var(--run,0)*(1 - var(--run,0))*14px));opacity:calc(.3 + var(--run,0)*.7)}
-.cn-face img,.cn-face .cn-ini{width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 0 24px rgba(155,107,255,.45);border:2px solid rgba(255,255,255,.85);display:grid;place-items:center;background:#1a1028;color:#fff;font:400 28px var(--fd)}
-.cn-squig{position:absolute;inset:0;opacity:var(--sq,0)}
-.cn-squig svg{width:100%;height:100%}
-.cn-squig path{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--sq,0))}
-.cn-faces-t{position:relative;z-index:3;display:grid;gap:4px;padding:20px 30px;background:rgba(14,8,24,.72);border:1px solid rgba(255,255,255,.14);border-radius:22px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.5);opacity:var(--boom,0);transform:scale(calc(.7 + var(--boom,0)*.3))}
-.cn-faces-t b{font:400 clamp(46px,11vw,90px)/1 var(--fd);color:#fff;text-shadow:0 0 30px rgba(255,46,136,.6)}
-.cn-faces-t span{color:#c9b8e6;font:600 15px var(--fb)}
+.cn-face{position:absolute;left:50%;top:50%;width:var(--fsz,64px);height:var(--fsz,64px);margin:calc(var(--fsz,64px)/-2) 0 0 calc(var(--fsz,64px)/-2);opacity:0;will-change:transform,opacity}
+.cn-face img,.cn-face .cn-ini{width:100%;height:100%;border-radius:50%;object-fit:cover;box-shadow:0 0 18px rgba(155,107,255,.45);border:2px solid rgba(255,255,255,.85);display:grid;place-items:center;background:#1a1028;color:#fff;font:400 24px var(--fd)}
+.cn-faces-t{position:relative;z-index:3;display:grid;gap:6px;justify-items:center;padding:26px 38px;background:rgba(10,6,18,.9);border:1px solid rgba(255,46,136,.45);border-radius:24px;box-shadow:0 0 50px rgba(255,46,136,.25),0 30px 70px rgba(0,0,0,.6);opacity:var(--boom,0);transform:scale(calc(.85 + var(--boom,0)*.15))}
+.cn-faces-t small{color:var(--pink);font:700 14px var(--fb)}
+.cn-faces-t b{font:400 clamp(60px,15vw,110px)/1 var(--fd);color:#fff;text-shadow:0 0 30px rgba(255,46,136,.6)}
+.cn-faces-t span{color:#d8c9ef;font:600 16px var(--fb)}
 /* 5. تشويش الأخبار */
 [data-s=news]{background:#06040B}
 .cn-big{position:absolute;margin:0;font:400 clamp(50px,13vw,140px)/1 var(--fd);color:#fff;white-space:nowrap;transform:translateX(calc((1 - var(--hd,0))*80% - var(--tv,0)*20%));filter:blur(calc((1 - var(--hd,0))*10px));opacity:calc(1 - var(--tv,0))}

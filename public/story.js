@@ -60,15 +60,12 @@
       </section>
       <section class="cn-sc cn-dark" data-s="secs">
         <h2 class="cn-neon">مدينة فيها كل شي</h2>
-        <div class="cn-flow">${[...secWords, ...secWords, ...secWords].map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join('')}</div>
+        <div class="cn-chips">${secWords.slice(0, 6).map((w, i) => `<span class="cn-chip" style="--c:${['#FF2E88','#22E3FF','#FFD23F','#3DFF8B','#9B6BFF','#FF8A3D'][i % 6]}"><i></i>${esc(w)}</span>`).join('')}</div>
       </section>
       <section class="cn-sc" data-s="faces">
-        <div class="cn-squig"><svg viewBox="0 0 400 700" preserveAspectRatio="none" aria-hidden="true">
-          ${sq('#FF2E88', 'M-20 120 C80 40 140 220 60 260 S10 380 120 360')}${sq('#22E3FF', 'M420 80 C300 160 380 260 300 300 S260 420 360 470')}
-          ${sq('#3DFF8B', 'M-10 560 C70 480 170 620 100 660 S60 720 160 740')}${sq('#FFD23F', 'M410 600 C320 520 280 650 230 610 S200 520 260 500')}
-          ${sq('#9B6BFF', 'M180 -20 C150 60 260 90 220 160 S140 230 200 260')}</svg></div>
-        <div class="cn-faces">${facesRow.map((m, i) => `<div class="cn-face" style="--i:${i};--x:${scatter[i].x.toFixed(1)};--y:${scatter[i].y.toFixed(1)};--s:${scatter[i].s};--r:${scatter[i].rot}deg">${av(m)}</div>`).join('')}</div>
-        <div class="cn-faces-t"><b>${nf.format(st.channels || 0)}</b><span>قناة توثّق كل لحظة في البلدة</span></div>
+
+        <div class="cn-faces">${facesRow.map((m, i) => `<div class="cn-face">${av(m)}</div>`).join('')}</div>
+        <div class="cn-faces-t"><small>أرشيف البلدة</small><b>${nf.format(st.channels || 0)}</b><span>قناة توثّق كل لحظة في البلدة</span></div>
       </section>
       <section class="cn-sc" data-s="news">
         <h2 class="cn-big">وش يصير فيها؟</h2>
@@ -171,8 +168,27 @@
     const UP = {
       intro(sc, t) { sc.style.setProperty('--ex', ease(seg(t, .55, 1)).toFixed(3)); sc.style.setProperty('--dr', ease(seg(t, .05, .5)).toFixed(3)); },
       city(sc, t) { sc.style.setProperty('--g', (1 - ease(seg(t, .05, .55))).toFixed(3)); sc.style.setProperty('--tx', ease(seg(t, .35, .7)).toFixed(3)); sc.style.setProperty('--out', ease(seg(t, .85, 1)).toFixed(3)); },
-      secs(sc, t) { sc.style.setProperty('--fl', t.toFixed(4)); sc.style.setProperty('--bl', (Math.sin(t * Math.PI) * 6).toFixed(2) + 'px'); },
-      faces(sc, t) { sc.style.setProperty('--run', ease(seg(t, 0, .45)).toFixed(3)); sc.style.setProperty('--boom', ease(seg(t, .45, .75)).toFixed(3)); sc.style.setProperty('--sq', ease(seg(t, .5, .9)).toFixed(3)); },
+      secs(sc, t) {
+        sc.style.setProperty('--hd', ease(seg(t, 0, .25)).toFixed(3));
+        const cs = sc.querySelectorAll('.cn-chip');
+        cs.forEach((c, i) => { const k = ease(seg(t, .18 + i * .09, .38 + i * .09)); c.style.opacity = k.toFixed(3); c.style.transform = `translateX(${((1 - k) * (i % 2 ? -60 : 60)).toFixed(1)}px) scale(${(.9 + k * .1).toFixed(3)})`; });
+      },
+      faces(sc, t) {
+        const fs = sc.querySelectorAll('.cn-face'); const n = fs.length; if (!n) return;
+        const cols = innerWidth < 700 ? 5 : 8, rows = Math.ceil(n / cols);
+        const sz = Math.min(innerWidth * .82 / cols, 92), gap = sz * .18, cell = sz + gap;
+        const done = ease(seg(t, .55, .8));
+        sc.style.setProperty('--boom', done.toFixed(3)); sc.style.setProperty('--fsz', sz.toFixed(1) + 'px');
+        fs.forEach((f, i) => {
+          const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols);
+          const gx = (c - (inRow - 1) / 2) * cell, gy = (r - (rows - 1) / 2) * cell;
+          const a = i * 2.39996, R = Math.max(innerWidth, innerHeight) * .75;
+          const k = ease(seg(t, .02 + (i / n) * .3, .3 + (i / n) * .3));
+          const x = Math.cos(a) * R * (1 - k) + gx * k, y = Math.sin(a) * R * (1 - k) + gy * k;
+          f.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${((.4 + .6 * k) * (1 - done * .12)).toFixed(3)})`;
+          f.style.opacity = (k * (1 - done * .6)).toFixed(3);
+        });
+      },
       news(sc, t) {
         sc.style.setProperty('--hd', ease(seg(t, 0, .2)).toFixed(3)); sc.style.setProperty('--tv', ease(seg(t, .15, .3)).toFixed(3));
         const ps = sc.querySelectorAll('.cn-glitch p'); if (!ps.length) return;
