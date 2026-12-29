@@ -2477,3 +2477,46 @@ h1,h2{font-family:var(--fd);font-weight:400;letter-spacing:0;line-height:1.35}
   .cx-nud button{min-width:0;padding:0;font-size:12px}
   .cx-here{width:100%}
 }
+
+/* =================== الحركات (motion.js) =================== */
+.mo-bar{position:fixed;top:0;inset-inline:0;height:3px;z-index:9999;transform-origin:right;transform:scaleX(0);background:linear-gradient(90deg,var(--yel),var(--pink),var(--cyan));box-shadow:0 0 12px rgba(255,46,136,.7);pointer-events:none}
+html.mo .mo-r{opacity:0;transform:translateY(34px) scale(.98);filter:blur(6px);transition:opacity .8s cubic-bezier(.2,.7,.2,1) var(--mo-d,0ms),transform .9s cubic-bezier(.2,.7,.2,1) var(--mo-d,0ms),filter .8s ease var(--mo-d,0ms)}
+html.mo .mo-r.mo-in{opacity:1;transform:none;filter:none}
+html.mo .mo-img img{clip-path:inset(100% 0 0 0);transform:scale(1.18);transition:clip-path 1.1s cubic-bezier(.7,0,.2,1) calc(var(--mo-d,0ms) + 120ms),transform 1.4s cubic-bezier(.2,.7,.2,1) calc(var(--mo-d,0ms) + 120ms)}
+html.mo .mo-img.mo-in img{clip-path:inset(0 0 0 0);transform:scale(1)}
+html.mo .hm-lead.mo-in .hm-lead-i img{transform:none}
+.hm-lead-i{overflow:hidden}
+.hm-lead-i img{will-change:transform}
+/* كلمات العناوين */
+.mo-sp .mo-w{display:inline-block;opacity:0;transform:translateY(.6em) rotate(4deg);filter:blur(4px);transition:opacity .6s ease calc(var(--wi)*70ms),transform .7s cubic-bezier(.2,.8,.2,1.2) calc(var(--wi)*70ms),filter .6s ease calc(var(--wi)*70ms)}
+.mo-sp.mo-wv .mo-w{opacity:1;transform:none;filter:none}
+/* قصة الكلمات */
+.mo-story{padding:clamp(70px,14vh,150px) 0;position:relative;overflow:hidden}
+.mo-story::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 80% 30%,rgba(255,46,136,.14),transparent 70%),radial-gradient(50% 40% at 15% 80%,rgba(34,227,255,.10),transparent 70%);pointer-events:none}
+.mo-st-in{position:relative;display:grid;gap:clamp(40px,9vh,90px)}
+.mo-line{margin:0;font:400 clamp(30px,5.4vw,68px)/1.35 var(--fd);color:#fff;max-width:18ch}
+.mo-line.big{font-size:clamp(46px,10vw,130px);line-height:1.1;text-shadow:0 0 40px rgba(255,46,136,.45)}
+.mo-line span{display:inline-block;opacity:calc(.14 + var(--k,0)*.86);transform:translateY(calc((1 - var(--k,0))*14px));filter:blur(calc((1 - var(--k,0))*3px));transition:opacity .15s linear}
+.mo-line.acc span{color:var(--yel);text-shadow:0 0 calc(var(--k,0)*26px) rgba(255,210,63,.6)}
+.mo-line.big span:nth-child(2){color:var(--pink)}
+/* شريط الأسماء */
+.mo-mq{display:grid;gap:12px;padding:30px 0 10px;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.mo-mrow{overflow:hidden;direction:ltr}
+.mo-mtrack{display:flex;gap:12px;width:max-content;animation:moMq var(--mq,40s) linear infinite}
+.mo-mrow.rev .mo-mtrack{animation-direction:reverse}
+.mo-mq:hover .mo-mtrack{animation-play-state:paused}
+.mo-mi{direction:rtl;display:inline-flex;align-items:baseline;gap:8px;padding:10px 18px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);white-space:nowrap;transition:background .3s,border-color .3s}
+.mo-mi b{font:400 20px var(--fd);color:#fff}.mo-mi small{font-size:12px;color:var(--mute)}
+.mo-mi.on{border-color:var(--red);background:rgba(255,59,59,.12)}.mo-mi.on b::before{content:"● ";color:var(--red)}
+.mo-mi:hover{background:rgba(255,46,136,.16);border-color:var(--pink)}
+@keyframes moMq{to{transform:translateX(-50%)}}
+/* بارالاكس الألعاب */
+.gtile{background-position:center calc(50% + var(--py,0px))}
+/* ميلان + لمعة */
+.mo-tilt{transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0)) translateZ(0)!important;transition:transform .12s ease-out!important}
+.card,.nc,.gtile,.xsec,.hm-lead{position:relative}
+.mo-tilt::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(260px circle at var(--mx) var(--my),rgba(255,255,255,.14),transparent 60%);z-index:3;border-radius:inherit}
+.btn,.hs-m{transition:translate .25s cubic-bezier(.2,.8,.2,1.4)}
+/* ضوء الماوس */
+.mo-glow{position:fixed;top:-210px;left:-210px;width:420px;height:420px;border-radius:50%;pointer-events:none;z-index:0;background:radial-gradient(circle,rgba(255,46,136,.13),rgba(34,227,255,.05) 45%,transparent 70%);mix-blend-mode:screen}
+@media (prefers-reduced-motion:reduce){.mo-bar,.mo-glow{display:none}}
