@@ -30,7 +30,7 @@
     const els = root.querySelectorAll(SEL);
     const groups = new Map();
     els.forEach(el => {
-      if (el.dataset.mo || el.closest('.player,.menu,.sheet,.intro,.reel,.mo-story,.xrv') || el.classList.contains('xrv')) return;
+      if (el.dataset.mo || el.closest('.player,.menu,.sheet,.intro,.reel,.mo-story,.cn,.xrv') || el.classList.contains('xrv')) return;
       el.dataset.mo = '1';
       el.classList.add('mo-r');
       if (el.querySelector(':scope > img, .thumb img, .nc-i img, .hm-lead-i img')) el.classList.add('mo-img');
@@ -39,7 +39,7 @@
       el.style.setProperty('--mo-d', Math.min(n, 8) * 70 + 'ms');
       io.observe(el);
     });
-    root.querySelectorAll('.hs h2, main h1:not(.mo-sp)').forEach(splitWords);
+    root.querySelectorAll('.hs h2, main h1:not(.mo-sp)').forEach(h => { if (!h.closest('.cn')) splitWords(h); });
   }
 
   // تقسيم العنوان لكلمات تطلع وحدة وحدة
@@ -99,6 +99,15 @@
     sec.innerHTML = `<div class="mo-st-in wrap">${lines.map(([t, c]) => `<p class="mo-line ${c || ''}">${t.split(/\s+/).map(w => `<span>${escH(w)}</span>`).join(' ')}</p>`).join('')}</div>`;
     top.after(sec);
     scrubList.push(sec);
+  }
+
+  // ---------- التجربة السينمائية (ملف منفصل يتحمّل في الرئيسية بس) ----------
+  let cineP = null;
+  function cine() {
+    if (view.querySelector('.cn')) return;
+    if (window.mtStory) return window.mtStory(view);
+    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=1'; s.onload = r; s.onerror = r; document.head.append(s); });
+    cineP.then(() => window.mtStory && window.mtStory(view));
   }
 
   // ---------- شريط أسماء أهل البلدة (حقيقي من القطاعات) ----------
@@ -186,7 +195,7 @@
     clearTimeout(pend);
     pend = setTimeout(() => {
       scrubList.splice(0, scrubList.length, ...scrubList.filter(s => s.isConnected));
-      if (location.pathname === '/' && view.querySelector('.hm-top')) { story(); marquee(); }
+      if (location.pathname === '/' && view.querySelector('.hm-top')) { cine(); marquee(); }
       tag(view); onScroll();
     }, 60);
   });
