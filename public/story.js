@@ -16,10 +16,10 @@
   window.mtStory = async function (view) {
     const top = view.querySelector('.hm-top');
     if (!top || view.querySelector('.cn')) return;
-    const mark = document.createElement('div'); mark.className = 'cn cn-wait'; mark.innerHTML = '<div class="cn-load"><img src="/logo.svg" alt=""></div>'; view.prepend(mark); document.body.classList.add('cn-on');
+    const mark = document.createElement('div'); mark.className = 'cn cn-wait'; mark.innerHTML = '<div class="cn-load"><img src="/logo.svg" alt=""></div>'; view.prepend(mark); document.body.classList.add('cn-on'); document.documentElement.classList.remove('cn-pre');
     let home, secs;
     try { [home, secs] = await Promise.all([fetch('/api/home').then(r => r.json()), fetch('/api/sectors').then(r => r.json()).catch(() => ({ sectors: [] }))]); }
-    catch { mark.remove(); document.body.classList.remove('cn-on'); return; }
+    catch { mark.remove(); document.body.classList.remove('cn-on'); document.documentElement.classList.remove('cn-pre'); return; }
     if (!mark.isConnected) return;
 
     // ---------- البيانات الحقيقية ----------

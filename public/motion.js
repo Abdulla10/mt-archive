@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
-  if (RM.matches) return;
+  if (RM.matches) { document.documentElement.classList.remove('cn-pre'); return; }
   const FINE = matchMedia('(pointer: fine)').matches;
   const view = document.getElementById('view');
   if (!view || !('IntersectionObserver' in window)) return;
@@ -106,7 +106,7 @@
   function cine() {
     if (view.querySelector('.cn')) return;
     if (window.mtStory) return window.mtStory(view);
-    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=2'; s.onload = r; s.onerror = r; document.head.append(s); });
+    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=3'; s.onload = r; s.onerror = r; document.head.append(s); });
     cineP.then(() => window.mtStory && window.mtStory(view));
   }
 
@@ -195,7 +195,7 @@
     clearTimeout(pend);
     pend = setTimeout(() => {
       scrubList.splice(0, scrubList.length, ...scrubList.filter(s => s.isConnected));
-      if (!view.querySelector('.cn')) document.body.classList.remove('cn-on');
+      if (!view.querySelector('.cn')) { document.body.classList.remove('cn-on'); if (location.pathname !== '/') document.documentElement.classList.remove('cn-pre'); }
       if (location.pathname === '/' && view.querySelector('.hm-top')) { cine(); marquee(); }
       tag(view); onScroll();
     }, 60);
