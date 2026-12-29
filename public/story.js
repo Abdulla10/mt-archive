@@ -99,6 +99,8 @@
         <button class="cn-go" type="button">ادخل البلدة ↓</button>
       </section>
       <div class="cn-grain"></div>
+      <div class="cn-brand"><img src="/logo.svg" alt="">البلدة الغامضة</div>
+      <div class="cn-hud"><b>01</b><i></i><span>البداية</span><em>/ ${String(IDS.length).padStart(2, '0')}</em></div>
       <nav class="cn-dots" aria-hidden="true">${IDS.map(() => '<i></i>').join('')}</nav>
       <button class="cn-skip" type="button">تخطّي ↓</button>
       <div class="cn-prog"><i></i></div>
@@ -130,33 +132,47 @@
     // ---------- المحرك ----------
     const prog = root.querySelector('.cn-prog i');
     const dots = [...root.querySelectorAll('.cn-dots i')];
+    const hud = root.querySelector('.cn-hud'), hudN = root.querySelector('.cn-hud b'), hudT = root.querySelector('.cn-hud span');
     let lastNews = -1, lastCard = -1, tick = false, t0 = performance.now();
+    let uS = -1, lastCur = -1;
+    const NAMES = ['البداية', 'المدينة', 'القطاعات', 'أهل البلدة', 'الأخبار', 'الشخصيات', 'المجرة', 'بالأرقام', 'ادخل'];
     function frame(now) {
       tick = false;
       if (!root.isConnected) return cleanup();
       if (location.pathname !== '/') return cleanup();
       const r = root.getBoundingClientRect();
       const uu = Math.max(0, -r.top) / innerHeight;
-      const u = Math.min(uu, total);
+      // تنعيم الحركة: القيمة تلحق التمرير بنعومة بدل ما تقفز
+      if (uS < 0 || Math.abs(uu - uS) > 3) uS = uu; else uS += (uu - uS) * 0.16;
+      const moving = Math.abs(uu - uS) > 0.0008;
+      const u = Math.min(uS, total);
       const p = u / total;
       prog.style.transform = `scaleX(${p})`;
-      const fade = clamp((uu - total) / FADE);
+      const fade = clamp((uS - total) / FADE);
       const on = fade < 1;
       stage.style.opacity = (1 - fade).toFixed(3);
       stage.style.visibility = on ? 'visible' : 'hidden';
       document.body.classList.toggle('cn-on', on);
-      if (!on) return;
+      if (!on) { if (moving) onScroll(); return; }
       const cur = Math.min(IDS.length - 1, starts.filter(a => a <= u + .001).length - 1);
-      dots.forEach((d, i) => d.classList.toggle('on', i === cur));
+      if (cur !== lastCur) {
+        lastCur = cur; dots.forEach((d, i) => d.classList.toggle('on', i === cur));
+        hudN.textContent = String(cur + 1).padStart(2, '0'); hudT.textContent = NAMES[cur] || '';
+        hud.classList.remove('sw'); void hud.offsetWidth; hud.classList.add('sw');
+      }
       let wantNoise = false;
       scenes.forEach((sc, i) => {
         const t = (u - starts[i]) / W[IDS[i]];
-        const vis = t > -.12 && t < 1.12;
-        let op = clamp((t + .12) / .12) * clamp((1.12 - t) / .12);
-        if (i === 0) op = clamp((1.12 - t) / .12);
-        if (i === scenes.length - 1) op = clamp((t + .12) / .12);
+        const vis = t > -.14 && t < 1.14;
+        let a = clamp((t + .14) / .14), b = clamp((1.14 - t) / .14);
+        if (i === 0) a = 1;
+        if (i === scenes.length - 1) b = 1;
+        const op = a * b;
         sc.style.opacity = op.toFixed(3);
         sc.style.visibility = op > 0.01 ? 'visible' : 'hidden';
+        // انتقال سينمائي: المشهد الجاي يدخل من قريب، والرايح يبتعد
+        const sc_ = a < 1 ? 1.06 - .06 * ease(a) : (b < 1 ? .94 + .06 * ease(b) : 1);
+        sc.style.transform = sc_ === 1 ? '' : `scale(${sc_.toFixed(4)})`;
         if (!vis && !(i === scenes.length - 1 && t >= 1)) return;
         const k = clamp(t);
         sc.style.setProperty('--t', k.toFixed(4));
@@ -164,6 +180,7 @@
         if (IDS[i] === 'news' && t > .2 && t < 1.05) wantNoise = true;
       });
       if (wantNoise && !noiseOn) { noiseOn = true; noise(); } else if (!wantNoise) noiseOn = false;
+      if (moving) onScroll();
     }
     const UP = {
       intro(sc, t) { sc.style.setProperty('--ex', ease(seg(t, .55, 1)).toFixed(3)); sc.style.setProperty('--dr', ease(seg(t, .05, .5)).toFixed(3)); },

@@ -106,7 +106,7 @@
   function cine() {
     if (view.querySelector('.cn')) return;
     if (window.mtStory) return window.mtStory(view);
-    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=4'; s.onload = r; s.onerror = r; document.head.append(s); });
+    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=5'; s.onload = r; s.onerror = r; document.head.append(s); });
     cineP.then(() => window.mtStory && window.mtStory(view));
   }
 

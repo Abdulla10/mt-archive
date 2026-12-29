@@ -2645,3 +2645,15 @@ body.cn-on .top,body.cn-on .tabs,body.cn-on .mo-bar,body.cn-on .mo-glow,body.cn-
 html.cn-pre .top,html.cn-pre .tabs,html.cn-pre main,html.cn-pre .foot,html.cn-pre .skip{visibility:hidden!important}
 html.cn-pre body{background:#06040B}
 html.cn-pre body::after{content:"";position:fixed;inset:0;z-index:299;background:#06040B url(/logo.svg) center/84px no-repeat;animation:cnPulse 1.2s ease-in-out infinite}
+
+/* لمسات احترافية للتجربة */
+.cn-sc{will-change:opacity,transform;transform-origin:50% 50%}
+.cn-brand{position:absolute;top:calc(18px + env(safe-area-inset-top));inset-inline-end:18px;z-index:18;display:flex;align-items:center;gap:8px;font:400 17px var(--fd);color:#fff;opacity:.9}
+.cn-brand img{width:26px;height:26px}
+.cn-hud{position:absolute;top:calc(22px + env(safe-area-inset-top));inset-inline-start:18px;z-index:18;display:flex;align-items:center;gap:8px;direction:rtl;font:600 13px var(--fb);color:#cbbfe0}
+.cn-hud b{font:400 20px var(--fd);color:#fff;direction:ltr}
+.cn-hud i{width:22px;height:1px;background:linear-gradient(90deg,var(--pink),#9B6BFF)}
+.cn-hud em{font-style:normal;color:#6f6585;direction:ltr}
+.cn-hud.sw b,.cn-hud.sw span{animation:cnHud .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes cnHud{from{opacity:0;transform:translateY(8px)}}
+[data-s=intro] .cn-in-logo{top:40%}
