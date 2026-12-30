@@ -48,7 +48,7 @@
     const pos = board.map((m, i) => {
       const r = Math.floor(i / cols), c = i % cols;
       const x = (c + .5) / cols * 100 + (rnd(i, 1) - .5) * (wide ? 8 : 6);
-      const y = 30 + (r + .5) / rowsN * 58 + (rnd(i, 2) - .5) * 4;
+      const y = 27 + (r + .5) / rowsN * 64 + (rnd(i, 2) - .5) * 3;
       return { x, y, rot: (rnd(i, 3) - .5) * 14 };
     });
     const strings = pos.slice(1).map((b, k) => { const a = pos[k]; const my = Math.max(a.y, b.y) + 6; return `M${a.x.toFixed(1)} ${(a.y - 10).toFixed(1)} Q${((a.x + b.x) / 2).toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${(b.y - 10).toFixed(1)}`; });

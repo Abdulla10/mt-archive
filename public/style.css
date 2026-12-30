@@ -3060,3 +3060,4 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(255,46,13
 .sf-cut h3{background:linear-gradient(transparent 62%,rgba(224,51,42,.4) 62%,rgba(224,51,42,.4) 92%,transparent 92%) no-repeat right/0% 100%;transition:background-size 1s cubic-bezier(.6,0,.2,1);display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .sf-cut.hl h3{background-size:100% 100%}
 .sf .cn-sc{will-change:transform,opacity;transform-origin:50% 60%}
+@media(max-width:760px){.sf-pol{width:clamp(100px,27vw,130px)!important;padding:6px 6px 8px!important}.sf-pol b{font-size:12px!important}}
