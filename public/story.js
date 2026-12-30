@@ -17,6 +17,8 @@
   window.mtStory = async function (view) {
     const top = view.querySelector('.hm-top');
     if (!top || view.querySelector('.cn')) return;
+    let seen = false; try { seen = sessionStorage.getItem('mt_cine') === '1'; } catch {}
+    if (seen) { document.documentElement.classList.remove('cn-pre'); document.body.classList.remove('cn-on'); return; }
     const mark = document.createElement('div'); mark.className = 'cn cn-wait'; mark.innerHTML = '<div class="cn-load"><img src="/logo.svg" alt=""></div>'; view.prepend(mark); document.body.classList.add('cn-on'); document.documentElement.classList.remove('cn-pre');
     let home, secs;
     try { [home, secs] = await Promise.all([fetch('/api/home').then(r => r.json()), fetch('/api/sectors').then(r => r.json()).catch(() => ({ sectors: [] }))]); }
@@ -108,9 +110,17 @@
     const scenes = IDS.map(id => root.querySelector(`[data-s="${id}"]`));
     const starts = []; IDS.reduce((a, k, i) => (starts[i] = a, a + W[k]), 0);
     const FADE = .5;
-    const size = () => { root.style.height = (innerHeight * (total + FADE)) + 'px'; };
+    const SEC = 2.4; // ثواني لكل وحدة: التجربة تمشي بروحها
+    const size = () => { root.style.height = innerHeight + 'px'; };
     size();
-    const goEnd = () => scrollTo({ top: root.offsetTop + root.offsetHeight, behavior: 'smooth' });
+    let t0 = performance.now() + 1700; // ننتظر اللمبة وطيحة الورقة
+    const goEnd = () => { const want = performance.now() - total * SEC * 1000; if (t0 > want) t0 = want; };
+    // قفل السحب أثناء التجربة
+    const de = document.documentElement; scrollTo(0, 0); de.classList.add('cn-lock');
+    const block = e => { if (!e.target.closest || !e.target.closest('.sf-skip,.sf-go')) e.preventDefault(); };
+    addEventListener('wheel', block, { passive: false }); addEventListener('touchmove', block, { passive: false });
+    const keys = e => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) e.preventDefault(); };
+    addEventListener('keydown', keys);
     root.querySelector('.sf-skip').onclick = goEnd; root.querySelector('.sf-go').onclick = goEnd;
     requestAnimationFrame(() => root.classList.add('go'));
 
@@ -122,9 +132,8 @@
       if (!alive) return;
       if (!root.isConnected || location.pathname !== '/') return cleanup();
       requestAnimationFrame(frame);
-      const r = root.getBoundingClientRect();
-      const uu = Math.max(0, -r.top) / innerHeight;
-      if (uS < 0 || Math.abs(uu - uS) > 3) uS = uu; else uS += (uu - uS) * 0.14;
+      uS = Math.max(0, (performance.now() - t0) / 1000 / SEC);
+      if (uS >= total + FADE) return finish();
       const u = Math.min(uS, total);
       prog.style.transform = `scaleX(${(u / total).toFixed(4)})`;
       const fade = clamp((uS - total) / FADE), on = fade < 1;
@@ -226,7 +235,10 @@
     })(performance.now());
     const onResize = () => { size(); dsz(); };
     addEventListener('resize', onResize, { passive: true });
-    function cleanup() { alive = false; document.body.classList.remove('cn-on'); removeEventListener('resize', onResize); }
+    function unlock() { de.classList.remove('cn-lock'); removeEventListener('wheel', block); removeEventListener('touchmove', block); removeEventListener('keydown', keys); }
+    function cleanup() { alive = false; unlock(); document.body.classList.remove('cn-on'); removeEventListener('resize', onResize); }
+    // نهاية التجربة: تنشال كاملة وما يقدر يرجع لها
+    function finish() { try { sessionStorage.setItem('mt_cine', '1'); } catch {} cleanup(); root.remove(); scrollTo(0, 0); document.body.classList.add('sf-arrive'); setTimeout(() => document.body.classList.remove('sf-arrive'), 1600); }
     requestAnimationFrame(frame);
   };
 })();
