@@ -1,4 +1,4 @@
-// ميستري تاون — الواجهة
+// مستري تاون — الواجهة
 'use strict';
 {
 const $ = id => document.getElementById(id);
@@ -69,21 +69,21 @@ const SECTIONS = [
   ['news', 'الأخبار', 'وش صار في البلدة، موثّق بمصادره', '/news', [
     ['/now', '⚡', 'يحدث الآن', 'أخبار الأحداث أول بأول'],
     ['/news', '📰', 'الأخبار', 'آخر أخبار البلدة'],
-    ['/cases', '🗂️', 'ملفات القضايا', 'أحداث ميستري مع أدلتها'],
+    ['/cases', '🗂️', 'ملفات القضايا', 'أحداث مستري مع أدلتها'],
   ]],
   ['watch', 'شاهد', 'البث المباشر والمقاطع والبثوث المحفوظة', '/live', [
-    ['/live', '🔴', 'مباشر الحين', 'منو يبث في ميستري الحين'],
+    ['/live', '🔴', 'مباشر الحين', 'منو يبث في مستري الحين'],
     ['/multi', '🖥️', 'شاشة متعددة', 'أكثر من بث بنفس الشاشة'],
-    ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث ميستري'],
+    ['/reels', '🎬', 'ريلز', 'كلبات قصيرة من بثوث مستري'],
     ['/streams', '📼', 'أرشيف البثوث', 'البثوث المحفوظة بفصولها ولحظاتها'],
     ['/kick', '🟢', 'ستريمرز كيك', 'بثوث كل ستريمر ولقطاته'],
   ]],
   ['discover', 'الموسوعة', 'الشخصيات والقطاعات وتاريخ البلدة', '/wiki', [
     ['/world', '🌆', 'Mystery World', 'المدينة ثلاثية الأبعاد وآلة الزمن'],
-    ['/wiki', '👤', 'الشخصيات والعصابات', 'موسوعة ميستري تاون'],
+    ['/wiki', '👤', 'الشخصيات والعصابات', 'موسوعة مستري تاون'],
     ['/sectors', '🛡️', 'القطاعات', 'رجال كل قطاع ومين يبث منهم'],
     ['/influence', '📈', 'مؤشر النفوذ', 'أكثر الشخصيات انتشاراً'],
-    ['/today', '📅', 'هذا اليوم في ميستري', 'وش صار بنفس اليوم في السنين اللي فاتت'],
+    ['/today', '📅', 'هذا اليوم في مستري', 'وش صار بنفس اليوم في السنين اللي فاتت'],
     ['/dostour', '⚖️', 'دستور العدل', 'الدستور كامل، تقلّبه مثل الكتاب'],
     ['/observatory', '🛰️', 'المرصد الإعلامي', 'نشاط البلدة بالأرقام والرسوم'],
     ['/search', '🔍', 'البحث', 'دوّر على أي اسم أو حدث'],
@@ -166,7 +166,7 @@ async function pagePlay() {
   const G = [
     ['/blackfiles', 'blackfiles', 'الملفات السوداء', 'فك الشفرات، لاقي الأدلة المخفية في الموقع، وافتح أسرار البلدة ملف ورا ملف', 'سري للغاية', 'ادخل الأرشيف'],
     ['/puzzle', 'quiz', 'لغز اليوم', 'سؤال واحد كل يوم من أحداث البلدة. جاوب كل يوم وكبّر سلسلتك 🔥', 'كل يوم', 'حل لغز اليوم'],
-    ['/quiz', 'quiz', 'التحدّي اليومي', '١٥ سؤال جديد كل يوم عن ميستري تاون، ونافس على الترتيب', 'كل يوم', 'ابدأ التحدي'],
+    ['/quiz', 'quiz', 'التحدّي اليومي', '١٥ سؤال جديد كل يوم عن مستري تاون، ونافس على الترتيب', 'كل يوم', 'ابدأ التحدي'],
     ['/detective', 'detective', 'لعبة المحققين', 'حل القضايا، اجمع النقاط، وترقّى في رتب المحققين', 'تحقيق', 'ابدأ التحقيق'],
   ];
   view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎮 العب</span>${head('العب واجمع نقاط', 'ألعاب من قلب البلدة')}
@@ -205,7 +205,7 @@ async function pageHome() {
       <span class="hm-lead-t"><span class="hm-tag">الخبر الرئيسي<i>·</i><time>${date(lead.date)}</time></span>
         <h1>${esc(lead.title)}</h1>${lead.body ? `<p>${esc(lead.body.slice(0, 180))}</p>` : ''}
         <span class="btn">${lead.file ? `<i class="pl">▶</i> شاهد الخبر <small>${dur(lead.file.duration)}</small>` : 'اقرأ الخبر كامل'}</span></span></a>`
-    : `<div class="hm-lead hm-lead-e"><span class="hm-lead-t"><span class="hm-tag">البلدة الغامضة</span><h1>كل شي عن ميستري تاون في مكان واحد</h1><p>أخبار البلدة، البثوث، الموسوعة والألعاب.</p></span></div>`}
+    : `<div class="hm-lead hm-lead-e"><span class="hm-lead-t"><span class="hm-tag">البلدة الغامضة</span><h1>كل شي عن مستري تاون في مكان واحد</h1><p>أخبار البلدة، البثوث، الموسوعة والألعاب.</p></span></div>`}
     <section class="hm-live" id="hmLive" aria-label="مباشر الحين">${homeLiveHtml(live, d.liveNow || [])}</section>
   </div>
   <div id="since" class="wrap"></div>
@@ -253,7 +253,7 @@ async function pageHome() {
       <h4>${esc(v.title)}</h4><div class="m">${esc(v.person?.name || v.name)}${v.person?.sector ? ' · ' + esc(v.person.sector) : ''} · ${date(v.date)}</div></a>`).join('')}</div>`;
   }).catch(() => {});
 }
-// اللي يبثون الحين: من القطاعات (مع الرتبة والصورة) + باقي ستريمرز ميستري
+// اللي يبثون الحين: من القطاعات (مع الرتبة والصورة) + باقي ستريمرز مستري
 function homeLive(d, sec) {
   const secLive = sec.sectors.flatMap(s => s.members.filter(m => m.live).map(m => ({ ...m, sector: s.name })));
   const seen = new Set(secLive.map(m => m.slug));
@@ -262,14 +262,14 @@ function homeLive(d, sec) {
 function homeLiveHtml(live, yl) {
   const total = live.reduce((n, m) => n + (m.viewers || 0), 0);
   if (!live.length && !yl.length) return `<div class="hl-h"><span class="hl-k off">مباشر</span><h2>ما أحد يبث الحين</h2></div>
-    <p class="hint">أول ما يبدأ أحد من ستريمرز ميستري يبث بيطلع هني.</p><div class="hl-b">${bellHtml()}</div>
+    <p class="hint">أول ما يبدأ أحد من ستريمرز مستري يبث بيطلع هني.</p><div class="hl-b">${bellHtml()}</div>
     <a class="hl-more" href="/streams" data-go>شوف البثوث المحفوظة ‹</a>`;
   const [top, ...rest] = live;
   return `<div class="hl-h"><span class="hl-k"><i class="ldot"></i>مباشر الحين</span><h2>${nf.format(live.length + yl.length)} ${live.length + yl.length === 1 ? 'يبث' : 'يبثون'}${total ? ` · <b data-lvt>${nf.format(total)}</b> مشاهد` : ''}</h2></div>
     ${top ? `<button class="hl-top" data-kick="${esc(top.slug)}" data-kname="${esc(top.name)}">
       <span class="hl-av">${avMk(top)}</span><span class="hl-tx"><b>${esc(top.name)}</b>${top.rank ? `<em>${esc(top.rank)}${top.sector ? ' · ' + esc(top.sector) : ''}</em>` : ''}${top.title ? `<small>${esc(top.title)}</small>` : ''}</span>
       <span class="hl-v"><b>${nf.format(top.viewers || 0)}</b><small>يشاهدون</small></span><span class="hl-go">▶ شاهد</span></button>` : ''}
-    ${rest.length || yl.length ? `<ul class="hl-list">${rest.slice(0, 5).map(m => `<li><button data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">${avMk(m)}<span><b>${esc(m.name)}</b><small>${esc(m.rank || 'ميستري تاون')}</small></span><em><i class="ldot"></i>${nf.format(m.viewers || 0)}</em></button></li>`).join('')}
+    ${rest.length || yl.length ? `<ul class="hl-list">${rest.slice(0, 5).map(m => `<li><button data-kick="${esc(m.slug)}" data-kname="${esc(m.name)}">${avMk(m)}<span><b>${esc(m.name)}</b><small>${esc(m.rank || 'مستري تاون')}</small></span><em><i class="ldot"></i>${nf.format(m.viewers || 0)}</em></button></li>`).join('')}
       ${yl.map(v => { store.set(v.id, v); return `<li><button data-play="${esc(v.id)}"><span class="pav">▶</span><span><b>${esc(v.channelTitle)}</b><small>يوتيوب</small></span><em>مباشر</em></button></li>`; }).join('')}</ul>` : ''}
     <div class="hl-f"><a href="/live" data-go>كل البثوث</a>${live.length > 1 ? '<a href="/multi" data-go>شاشة متعددة</a>' : ''}</div>`;
 }
@@ -629,7 +629,7 @@ async function pageWiki() {
   const d = await get('wiki');
   view.innerHTML = `
   <section class="ehead"><div class="bgimg" style="background-image:url(/bg.jpg)"></div><div class="wrap">
-    <span class="kicker">الموسوعة</span><h1>موسوعة ميستري تاون</h1>
+    <span class="kicker">الموسوعة</span><h1>موسوعة مستري تاون</h1>
     <div class="kv"><div><small>مقطع مؤكد</small><b>${nf.format(d.stats.clips)}</b></div><div><small>قناة</small><b>${nf.format(d.stats.channels)}</b></div><div><small>مشاهدة</small><b>${nc.format(d.stats.views)}</b></div></div>
   </div></section>
   <div class="wrap">
@@ -641,7 +641,7 @@ async function pageWiki() {
 }
 async function pageEntity(id) {
   const e = await get('wiki/' + id);
-  document.title = e.name + ' — موسوعة ميستري تاون';
+  document.title = e.name + ' — موسوعة مستري تاون';
   view.innerHTML = `
   <section class="ehead"><div class="bgimg" style="background-image:url('${esc(thumbOk(e.thumb))}')"></div><div class="wrap">
     <a class="back" href="/wiki" data-go>${I.back} الموسوعة</a><br>
@@ -675,7 +675,7 @@ async function pageYear(y) {
   view.innerHTML = `
   <section class="ehead"><div class="bgimg" style="background-image:url('${esc(thumbOk(d.top[0]?.thumb))}')"></div><div class="wrap">
     <a class="back" href="/wiki" data-go>${I.back} الموسوعة</a><br>
-    <span class="kicker">تاريخ المدينة</span><h1>ميستري تاون في ${y}</h1>
+    <span class="kicker">تاريخ المدينة</span><h1>مستري تاون في ${y}</h1>
     <div class="kv"><div><small>مقاطع هالسنة</small><b>${nf.format(d.count)}</b></div></div>
   </div></section>
   <div class="wrap"><section class="sec">${head('الأكثر مشاهدة في السنة')}<div class="grid">${d.top.map(v => card(v)).join('')}</div></section></div>`;
@@ -691,8 +691,8 @@ async function pageQuiz() {
   view.innerHTML = `<div class="wrap"><div class="quiz">
     <div class="qstart fade">
       <span class="kicker">التحدّي</span>
-      <h1>كم تعرف عن ميستري تاون؟</h1>
-      <p>١٥ سؤال عن ميستري تاون: الشخصيات، السنين، القنوات، المشاهدات، وأي مقطع انرفع أول. تحدّي اليوم مرة وحدة باليوم ويدخلك الترتيب.</p>
+      <h1>كم تعرف عن مستري تاون؟</h1>
+      <p>١٥ سؤال عن مستري تاون: الشخصيات، السنين، القنوات، المشاهدات، وأي مقطع انرفع أول. تحدّي اليوم مرة وحدة باليوم ويدخلك الترتيب.</p>
       <div class="qbtns"><button class="btn" data-mode="daily">ابدأ تحدّي اليوم</button><button class="btn ghost" data-mode="free">تحدّي حر</button></div>
       <p id="qErr" style="color:var(--or2);margin-top:14px"></p>
     </div>
@@ -735,7 +735,7 @@ async function runQuiz(mode) {
   }
   async function end() {
     const p = Math.round(score / s.total * 100);
-    const word = p >= 90 ? 'أسطورة ميستري 🔥' : p >= 70 ? 'تعرف المدينة زين' : p >= 40 ? 'مو بطال' : 'تحتاج تتابع أكثر 😅';
+    const word = p >= 90 ? 'أسطورة مستري 🔥' : p >= 70 ? 'تعرف المدينة زين' : p >= 40 ? 'مو بطال' : 'تحتاج تتابع أكثر 😅';
     box.innerHTML = `<div class="result fade">
       <div class="ring" style="--p:${p}"><div><b>${nf.format(score)}/${nf.format(s.total)}</b></div></div>
       <h2>${word}</h2>
@@ -777,14 +777,14 @@ async function pageLive() {
   view.innerHTML = `<div class="wrap">
     <section class="sec">
       <span class="kicker"><i class="ldot"></i> مباشر</span>
-      ${head('يبثون الحين في ميستري تاون', 'يتحدث كل ٣ دقايق · اضغط على أي بث وتشوفه هنا')}
+      ${head('يبثون الحين في مستري تاون', 'يتحدث كل ٣ دقايق · اضغط على أي بث وتشوفه هنا')}
       <div class="sc-sum"><div><b data-count="${live.length + d.now.length}">0</b><span>يبثون الحين</span></div><div><b data-count="${viewers}">0</b><span>مشاهد</span></div><div><b data-count="${kick.length + Object.keys(sm).length}">0</b><span>ستريمر نتابعهم</span></div></div>
       ${live.length || d.now.length ? `<div class="lgrid">${live.map(lcard).join('')}${d.now.map(v => card(v, { live: true })).join('')}</div>`
-        : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في ميستري الحين</b><br>ارجع بعد شوي، أو فعّل التنبيه ونخبرك.</div></div>`}
+        : `<div class="nolive">${I.live}<div><b style="color:var(--ink)">ما في أحد يبث في مستري الحين</b><br>ارجع بعد شوي، أو فعّل التنبيه ونخبرك.</div></div>`}
       <div class="bellrow">${bellHtml()}</div>
     </section>
-    ${off.length ? `<section class="sec">${head('ستريمرز ميستري', 'غير متصلين الحين · اضغط وشوف قناته')}<div class="st-g">${off.map(k => `<button class="st" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}"><span class="st-av">${avMk(k)}</span><b>${esc(k.name)}</b></button>`).join('')}</div></section>` : ''}
-    <section class="sec">${head('آخر البثوث اللي خلصت', 'بثوث ستريمرز ميستري على كيك، محفوظة كاملة في الموقع', ['/kick', 'كل البثوث المحفوظة'])}<div class="grid">${d.streams.map(vodCard).join('') || '<div class="empty">ما في بثوث محفوظة للحين</div>'}</div></section>
+    ${off.length ? `<section class="sec">${head('ستريمرز مستري', 'غير متصلين الحين · اضغط وشوف قناته')}<div class="st-g">${off.map(k => `<button class="st" data-kick="${esc(k.slug)}" data-kname="${esc(k.name)}"><span class="st-av">${avMk(k)}</span><b>${esc(k.name)}</b></button>`).join('')}</div></section>` : ''}
+    <section class="sec">${head('آخر البثوث اللي خلصت', 'بثوث ستريمرز مستري على كيك، محفوظة كاملة في الموقع', ['/kick', 'كل البثوث المحفوظة'])}<div class="grid">${d.streams.map(vodCard).join('') || '<div class="empty">ما في بثوث محفوظة للحين</div>'}</div></section>
   </div>`;
   countUp();
   const qk = new URLSearchParams(location.search).get('kick'); if (qk) playKick(qk, qk);
@@ -797,7 +797,7 @@ async function pageNews() {
   const pic = n => n.file ? `/nvid/${esc(n.file.id)}.webp` : n.video ? esc(thumbOk(n.video.thumb)) : '/bg.jpg';
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">الأخبار</span>
-    ${head('أخبار ميستري تاون', 'أخبار البلدة بالفيديو، أول بأول')}
+    ${head('أخبار مستري تاون', 'أخبار البلدة بالفيديو، أول بأول')}
     ${f ? `<a class="nfe" href="/news/${esc(f.id)}" data-go>
       <img src="${pic(f)}" alt="">
       <div class="nfe-in"><span class="nfe-tag"><i class="ldot"></i>آخر خبر · ${date(f.date)}</span><h2>${esc(f.title)}</h2>${f.file ? `<span class="nfe-go">▶ شاهد <small>${dur(f.file.duration)}</small></span>` : ''}</div></a>` : '<div class="empty">ما في أخبار للحين</div>'}
@@ -815,7 +815,7 @@ async function pageArticle(id) {
     <a class="back" href="/news" data-go>${I.back} الأخبار</a>
     <h1>${linkPeople(n.title, ppl)}</h1><time>${date(n.date)}</time>
     ${n.ing ? `<div class="nw-m art-m">${n.ing.sector ? `<span class="nw-sec">${esc(n.ing.sector)}</span>` : ''}${n.ing.streamer ? `<span>من بث ${esc(n.ing.streamer)}</span>` : ''}${(n.ing.chars || []).map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
-    ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nالأكثر مشاهدة:' : 'مقاطع ميستري تاون الأكثر مشاهدة في هذا اليوم:'}</p>
+    ${n.auto ? `<p class="body" style="margin-top:10px">${n.body ? esc(n.body) + '\n\nالأكثر مشاهدة:' : 'مقاطع مستري تاون الأكثر مشاهدة في هذا اليوم:'}</p>
       <div class="dlist">${n.items.map((v, i) => `<div class="ditem"><b>${nf.format(i + 1)}</b>${card(v)}</div>`).join('')}</div>`
       : `${n.file ? `<div class="nvid"><video src="/nvid/${esc(n.file.id)}.mp4" poster="/nvid/${esc(n.file.id)}.jpg" controls playsinline preload="metadata"></video></div>` : ''}${n.body ? `<div class="body">${linkPeople(n.body, ppl)}</div>` : ''}${n.file ? `<div class="acts" style="margin-top:14px"><button class="btn" id="nShare">مشاركة الخبر</button></div>` : ''}${n.video ? `<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${esc(n.video.id)}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(n.video.title)}"></iframe></div>` : ''}`}
     ${n.ing && (n.ing.clip && !n.video || n.ing.source) ? `<div class="nw-a" style="margin-top:14px">${n.ing.clip && !n.video ? `<a class="btn ghost" href="${esc(n.ing.clip)}" target="_blank" rel="noopener nofollow">▶ شاهد المقطع</a>` : ''}${n.ing.source ? `<a class="nw-src" href="${esc(n.ing.source)}" target="_blank" rel="noopener nofollow">المصدر ‹</a>` : ''}</div>` : ''}
@@ -864,7 +864,7 @@ async function pageTimeline() {
   const years = await get('timeline');
   const mFmt = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'long' });
   view.innerHTML = `<div class="wrap"><section class="sec">
-    <span class="kicker">الخط الزمني</span>${head('ميستري تاون شهر بشهر', 'أكثر مقطع انشاف في كل شهر')}
+    <span class="kicker">الخط الزمني</span>${head('مستري تاون شهر بشهر', 'أكثر مقطع انشاف في كل شهر')}
     <div class="explore">${years.map(y => `<a href="#y${y.year}">${y.year}</a>`).join('')}</div>
     <div class="tl">${years.map(y => `<h2 class="tly" id="y${y.year}">${y.year}<small>${nf.format(y.count)} مقطع</small></h2>
       ${y.months.map(m => { store.set(m.top.id, m.top); m.more.forEach(v => store.set(v.id, v)); return `<div class="tlm">
@@ -880,7 +880,7 @@ const avatar = c => `<span class="av">${c.avatar ? `<img src="${esc(c.avatar)}" 
 async function pageStreamers() {
   const list = await get('streamers');
   view.innerHTML = `<div class="wrap"><section class="sec">
-    <span class="kicker">القنوات</span>${head('قنوات ميستري تاون', 'القنوات اللي رفعت ٥ مقاطع أو أكثر عناوينها تذكر ميستري')}
+    <span class="kicker">القنوات</span>${head('قنوات مستري تاون', 'القنوات اللي رفعت ٥ مقاطع أو أكثر عناوينها تذكر مستري')}
     <div class="sgrid">${list.map(c => `<a class="scard" href="/streamer/${esc(c.id)}" data-go>${avatar(c)}<div><b>${esc(c.title)}</b><small>${nf.format(c.n)} مقطع · ${nc.format(c.views)} مشاهدة</small><br><small>من ${c.first.slice(0, 4)}</small></div></a>`).join('') || '<div class="empty">ما في للحين</div>'}</div>
   </section></div>`;
 }
@@ -892,7 +892,7 @@ async function pageStreamer(id) {
   <section class="ehead"><div class="bgimg" style="background-image:url('${esc(thumbOk(c.top[0]?.thumb))}')"></div><div class="wrap">
     <a class="back" href="/streamers" data-go>${I.back} القنوات</a><br>
     <div class="scard" style="display:inline-flex;margin:10px 0 14px;background:rgba(17,13,11,.7)">${avatar(c)}<div><span class="kicker">قناة</span><h1 style="margin:4px 0 0;font-size:clamp(22px,4vw,34px)">${esc(c.title)}</h1></div></div>
-    <div class="kv"><div><small>مقاطع عن ميستري</small><b>${nf.format(c.n)}</b></div><div><small>مشاهدات</small><b>${nc.format(c.views)}</b></div><div><small>أول مقطع في الأرشيف</small><b>${date(c.first)}</b></div><div><small>بثوث كاملة</small><b>${nf.format(c.streams)}</b></div></div>
+    <div class="kv"><div><small>مقاطع عن مستري</small><b>${nf.format(c.n)}</b></div><div><small>مشاهدات</small><b>${nc.format(c.views)}</b></div><div><small>أول مقطع في الأرشيف</small><b>${date(c.first)}</b></div><div><small>بثوث كاملة</small><b>${nf.format(c.streams)}</b></div></div>
   </div></section>
   <div class="wrap">
     <div class="home" style="margin-top:6px">
@@ -958,10 +958,10 @@ async function pageKick() {
   for (const v of vods) (by[v.name] ||= []).push(v);
   view.innerHTML = `<div class="wrap">
     <div class="bellrow">${bellHtml()}</div>
-    <section class="sec"><span class="kicker">أرشيف كيك</span>${head('بثوث ميستري المحفوظة من كيك', 'بثوث ستريمرز ميستري محفوظة في الموقع للأبد، حتى لو انحذفت من كيك. كل بث مع اسم صاحبه')}
+    <section class="sec"><span class="kicker">أرشيف كيك</span>${head('بثوث مستري المحفوظة من كيك', 'بثوث ستريمرز مستري محفوظة في الموقع للأبد، حتى لو انحذفت من كيك. كل بث مع اسم صاحبه')}
       ${vods.length ? `<a class="hslink" href="/streams" data-go>🔴 أرشيف البثوث الكامل: فلاتر، فصول، وكمّل من وين وقفت ‹</a><div class="grid">${vods.slice(0, 24).map(vodCard).join('')}</div>` : '<div class="empty">الحفظ شغّال — أول ما يخلص حفظ أول بث بيطلع هني</div>'}</section>
     ${Object.keys(by).map(n => `<section class="sec">${head('بثوث ' + esc(n), nf.format(by[n].length) + ' بث محفوظ')}<div class="row">${by[n].map(vodCard).join('')}</div></section>`).join('')}
-    <section class="sec">${head('ستريمرز ميستري على كيك', 'اضغط وتشوف بثه المباشر داخل الموقع')}<div class="kgrid">${list.map(kickCard).join('')}</div></section>
+    <section class="sec">${head('ستريمرز مستري على كيك', 'اضغط وتشوف بثه المباشر داخل الموقع')}<div class="kgrid">${list.map(kickCard).join('')}</div></section>
   </div>`;
 }
 function playVod(b, t = 0) {
@@ -1169,7 +1169,7 @@ const SER_C = ['#0e9f6e', '#e8c77a', '#3b82f6', '#eab308', '#a855f7'];
 async function pageMemory() {
   const qs = new URLSearchParams(location.search), dd = n => new Date(Date.now() + 4 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
   let a = qs.get('a') || dd(90), b = qs.get('b') || dd(0);
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧠 ذاكرة البلدة</span>${head('ذاكرة البلدة', 'شوف وضع ميستري في أي يوم من الماضي وقارنه بيوم ثاني. الأرقام محسوبة من تواريخ نشر المقاطع الحقيقية في الأرشيف')}
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧠 ذاكرة البلدة</span>${head('ذاكرة البلدة', 'شوف وضع مستري في أي يوم من الماضي وقارنه بيوم ثاني. الأرقام محسوبة من تواريخ نشر المقاطع الحقيقية في الأرشيف')}
     <div class="memf"><label>من<input type="date" id="mA"></label><label>إلى<input type="date" id="mB"></label></div>
     <div class="chips memp"><button class="chip" data-mp="30">قبل شهر</button><button class="chip" data-mp="90">قبل ٣ شهور</button><button class="chip" data-mp="365">قبل سنة</button><button class="chip" data-mp="first">أول يوم في الأرشيف</button></div>
     <div id="mRes"><div class="cbar"><i></i></div></div></section></div>`;
@@ -1219,7 +1219,7 @@ async function detJoin(after) {
 }
 async function pageDetective() {
   const d = await dget('det');
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🕵️ لعبة المحققين</span>${head('لعبة المحققين', 'ألغاز عن قصص ميستري. اقرأ القضية، شوف الأدلة، واختار الجواب. كل قضية لها محاولة وحدة بس')}
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🕵️ لعبة المحققين</span>${head('لعبة المحققين', 'ألغاز عن قصص مستري. اقرأ القضية، شوف الأدلة، واختار الجواب. كل قضية لها محاولة وحدة بس')}
     <p class="dnote">⚠️ هذي لعبة خيالية مبنية على قصص الرول بلاي، مو تحقيق حقيقي، وما لها علاقة بالأشخاص الحقيقيين اللي يلعبون الشخصيات.</p>
     ${d.me ? meCard(d.me) : `<div class="dme dnew"><p>عشان تجمع نقاط وتترقى من «متدرب» لين «شبح البلدة»، سوّ ملف محقق.</p><button class="btn" id="dJoin">🕵️ سوّ ملف محقق</button></div>`}
     <h3 class="sh3">القضايا</h3>
@@ -1483,7 +1483,7 @@ const caseCard = c => `<a class="case" href="/cases/${esc(c.id)}" data-go>
   <div class="cpeople">${c.people.slice(0, 4).map(e => `<span>${esc(e.name)}</span>`).join('')}</div></div></a>`;
 async function pageCases() {
   const list = await get('cases');
-  view.innerHTML = `<div class="wrap"><section class="sec cz"><span class="kicker">🗂️ ملفات القضايا</span>${head('ملفات القضايا الغامضة', 'جرائم وقضايا وأحداث صارت في ميستري تاون، كل قضية مع أدلتها ومقاطعها والشخصيات اللي ظهرت فيها')}
+  view.innerHTML = `<div class="wrap"><section class="sec cz"><span class="kicker">🗂️ ملفات القضايا</span>${head('ملفات القضايا الغامضة', 'جرائم وقضايا وأحداث صارت في مستري تاون، كل قضية مع أدلتها ومقاطعها والشخصيات اللي ظهرت فيها')}
     ${list.length ? `<div class="cz-n"><b data-count="${list.length}">0</b><span>ملف مفتوح في الأرشيف</span></div><div class="cases">${list.map(caseCard).join('')}</div>` : '<div class="empty">للحين ما في قضايا موثّقة. أول ما تنضاف قضية بتطلع هني</div>'}</section></div>`;
   view.querySelectorAll('.case').forEach(e => e.classList.add('xrv')); reveal(); countUp();
 }
@@ -1511,7 +1511,7 @@ async function pageRadar() {
   clearInterval(radarTimer);
   const F = { types: new Set(Object.keys(RT)), ent: '', hours: 168, sel: '' };
   let D = await get('radar');
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">📡 رادار البلدة</span>${head('رادار البلدة', 'كل نقطة شي حقيقي صار في ميستري: بث، مقطع، خبر، قضية. كل ما كانت أقرب للوسط كانت أحدث. اضغط على أي نقطة')}
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">📡 رادار البلدة</span>${head('رادار البلدة', 'كل نقطة شي حقيقي صار في مستري: بث، مقطع، خبر، قضية. كل ما كانت أقرب للوسط كانت أحدث. اضغط على أي نقطة')}
     <div class="rdr-top"><span id="rdUpd"></span><span class="rdr-live" id="rdLive"></span></div>
     <div class="rdr-wrap"><div class="rdr" id="rdr"></div>
       <div class="rdr-side">
@@ -1520,7 +1520,7 @@ async function pageRadar() {
           <div class="rdr-row"><select id="rdEnt"><option value="">كل الشخصيات والعصابات</option></select>
           <select id="rdHrs"><option value="24">آخر ٢٤ ساعة</option><option value="72">آخر ٣ أيام</option><option value="168" selected>آخر ٧ أيام</option><option value="720">آخر ٣٠ يوم</option></select></div></div>
         <div class="rdr-box" id="rdPick" hidden></div>
-        <div class="rdr-box"><h3>مؤشر النشاط <small>(مقاطع ميستري كل يوم، آخر ١٤ يوم)</small></h3><div class="rdr-act" id="rdAct"></div></div>
+        <div class="rdr-box"><h3>مؤشر النشاط <small>(مقاطع مستري كل يوم، آخر ١٤ يوم)</small></h3><div class="rdr-act" id="rdAct"></div></div>
         <div class="rdr-box"><h3>الأكثر ظهوراً هالأسبوع</h3><div id="rdTop"></div></div>
       </div></div>
     <h3 class="rdr-h">كل اللي في الرادار</h3><div class="rdr-list" id="rdList"></div>
@@ -1738,8 +1738,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('player').hidden
 
 // ---------- التنقل ----------
 const routes = [
-  [/^\/$/, 'home', pageHome, 'البلدة الغامضة — أرشيف معجبين لسيرفر ميستري تاون'],
-  [/^\/wiki$/, 'wiki', pageWiki, 'موسوعة ميستري تاون'],
+  [/^\/$/, 'home', pageHome, 'البلدة الغامضة — أرشيف معجبين لسيرفر مستري تاون'],
+  [/^\/wiki$/, 'wiki', pageWiki, 'موسوعة مستري تاون'],
   [/^\/wiki\/year\/(\d{4})$/, 'wiki', pageYear],
   [/^\/wiki\/([cf]\d+)$/, 'wiki', pageEntity],
   [/^\/sections$/, 'more', pageSections, 'كل الأقسام — البلدة الغامضة'],
@@ -1760,14 +1760,14 @@ const routes = [
   [/^\/match$/, 'more', pageMatch, 'وين مكانك في البلدة؟ — البلدة الغامضة'],
   [/^\/badges$/, 'more', pageBadges, 'شاراتي — البلدة الغامضة'],
   [/^\/invite$/, 'more', pageInvite, 'ادعُ ربعك — البلدة الغامضة'],
-  [/^\/quiz$/, 'play', pageQuiz, 'تحدّي ميستري تاون'],
+  [/^\/quiz$/, 'play', pageQuiz, 'تحدّي مستري تاون'],
   [/^\/world$/, 'wiki', pageWorld, 'Mystery World — عالم البلدة الغامضة'],
   [/^\/now$/, 'news', pageNow, 'يحدث الآن — البلدة الغامضة'],
-  [/^\/live$/, 'live', pageLive, 'مباشر ميستري تاون'],
-  [/^\/news$/, 'news', pageNews, 'أخبار ميستري تاون'],
+  [/^\/live$/, 'live', pageLive, 'مباشر مستري تاون'],
+  [/^\/news$/, 'news', pageNews, 'أخبار مستري تاون'],
   [/^\/news\/([\w-]+)$/, 'news', pageArticle],
-  [/^\/reels$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
-  [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز ميستري — البلدة الغامضة'],
+  [/^\/reels$/, 'reels', pageReels, 'ريلز مستري — البلدة الغامضة'],
+  [/^\/r\/([\w-]{6,64})$/, 'reels', pageReels, 'ريلز مستري — البلدة الغامضة'],
   [/^\/v\/([\w-]{11})$/, 'home', async id => { await pageHome(); try { const v = await get('video/' + id); store.set(v.id, v); play(v.id); } catch {} }],
   [/^\/k\/([0-9a-f-]{36})$/, 'live', pageVod, 'بث محفوظ — البلدة الغامضة'],
   [/^\/observatory$/, 'wiki', pageObservatory, 'المرصد الإعلامي — البلدة الغامضة'],
@@ -1784,8 +1784,8 @@ const routes = [
   [/^\/cases\/([a-f0-9]{8})$/, 'more', pageCase, 'ملفات القضايا — البلدة الغامضة'],
   [/^\/multi$/, 'live', pageMulti, 'شاشة متعددة — البلدة الغامضة'],
   [/^\/kick$/, 'live', pageKick, 'أرشيف بثوث كيك — البلدة الغامضة'],
-  [/^\/versus$/, 'more', pageVersus, 'مواجهات ميستري تاون'],
-  [/^\/timeline$/, 'more', pageTimeline, 'الخط الزمني لميستري تاون'],
+  [/^\/versus$/, 'more', pageVersus, 'مواجهات مستري تاون'],
+  [/^\/timeline$/, 'more', pageTimeline, 'الخط الزمني لمستري تاون'],
   [/^\/tools$/, 'more', pageTools, 'أدوات البلدة — FiveM وكيك وكاشف التسريب'],
   [/^\/tools\/fivem$/, 'more', pageToolFivem, 'فحص سيرفر FiveM وأكبر السيرفرات العربية — البلدة الغامضة'],
   [/^\/tools\/kick$/, 'more', pageToolKick, 'إحصائيات ستريمر كيك — البلدة الغامضة'],
@@ -1793,7 +1793,7 @@ const routes = [
   [/^\/tools\/top$/, 'more', pageToolTop, 'ترتيب الستريمرز العرب في كيك هالأسبوع — البلدة الغامضة'],
   [/^\/tools\/cut$/, 'more', pageToolCut, 'قص مقاطع البثوث من كيك — البلدة الغامضة'],
   [/^\/tools\/link$/, 'more', pageToolLink, 'فحص الروابط المشبوهة — البلدة الغامضة'],
-  [/^\/today$/, 'wiki', pageToday, 'هذا اليوم في ميستري — البلدة الغامضة'],
+  [/^\/today$/, 'wiki', pageToday, 'هذا اليوم في مستري — البلدة الغامضة'],
   [/^\/tools\/vs$/, 'more', pageToolVs, 'قارن بين ستريمرين في كيك — البلدة الغامضة'],
   [/^\/tools\/rp$/, 'more', pageToolRp, 'مولّد شخصية RP — البلدة الغامضة'],
   [/^\/tools\/leak$/, 'more', pageToolLeak, 'كاشف التسريب: هل إيميلك مسرّب؟ — البلدة الغامضة'],
@@ -1920,7 +1920,7 @@ async function sinceCard() {
   const rows = [];
   if (r.news) rows.push(`<li><span>📰</span><div><b>${cntAr(r.news, 'خبر جديد', 'خبرين جداد', 'أخبار جديدة', 'خبر جديد')}</b>${r.newsTop.map(n => `<a href="/news/${esc(n.id)}" data-go>${esc(n.title)}</a>`).join('')}</div></li>`);
   if (r.reels) rows.push(`<li><span>🎬</span><div><b>${cntAr(r.reels, 'لقطة جديدة', 'لقطتين جداد', 'لقطات جديدة', 'لقطة جديدة')} في الريلز</b>${r.auto ? `<small>منها ${nf.format(r.auto)} لحظة قوية ✂️</small>` : ''}<a href="/reels" data-go>شوفها ‹</a></div></li>`);
-  if (r.streams.length) rows.push(`<li><span>🔴</span><div><b>${nf.format(r.streamsTotal)} بث ميستري من ${nf.format(r.streamers)} ستريمر</b>${r.streams.map(x => `<a href="/p/${esc(x.slug)}" data-go>${esc(x.name)} بث ${x.n === 1 ? 'مرة' : x.n === 2 ? 'مرتين' : nf.format(x.n) + ' مرات'}</a>`).join('')}</div></li>`);
+  if (r.streams.length) rows.push(`<li><span>🔴</span><div><b>${nf.format(r.streamsTotal)} بث مستري من ${nf.format(r.streamers)} ستريمر</b>${r.streams.map(x => `<a href="/p/${esc(x.slug)}" data-go>${esc(x.name)} بث ${x.n === 1 ? 'مرة' : x.n === 2 ? 'مرتين' : nf.format(x.n) + ' مرات'}</a>`).join('')}</div></li>`);
   if (!rows.length) return;
   box.innerHTML = `<section class="since"><div class="since-h"><b>✨ من آخر زيارة لك</b><small>${ago(prev)}</small><button aria-label="إخفاء" data-sx>✕</button></div><ul>${rows.join('')}</ul></section>`;
   box.querySelector('[data-sx]').onclick = () => { try { sessionStorage.setItem('mt_seen_x', '1'); } catch {} box.innerHTML = ''; };
@@ -1943,7 +1943,7 @@ function intro(d, live) {
     try { localStorage.setItem('mt_intro', '1'); } catch {}
     const el = document.createElement('div'); el.className = 'intro run'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'مقدمة الموقع');
     el.innerHTML = `${imgs.map((u, i) => `<div class="ii" style="background-image:url('${esc(u)}');--i:${i}"></div>`).join('')}
-      <div class="ittl"><img src="/logo.svg" alt=""><h1>البلدة الغامضة</h1><p>كل شي عن ميستري تاون</p>${live && live.length ? `<span><i class="ldot"></i> ${nf.format(live.length)} يبثون الحين</span>` : ''}</div>
+      <div class="ittl"><img src="/logo.svg" alt=""><h1>البلدة الغامضة</h1><p>كل شي عن مستري تاون</p>${live && live.length ? `<span><i class="ldot"></i> ${nf.format(live.length)} يبثون الحين</span>` : ''}</div>
       <button class="iskip" type="button">تخطّي ‹</button>`;
     el.style.setProperty('--n', imgs.length);
     document.body.append(el); document.body.classList.add('intro-on');
@@ -2218,7 +2218,7 @@ async function pageInvite() {
   $('invSave').onclick = async () => { const nm = $('invName').value.trim(); try { await refSync(nm); const m = LS.get('mt_me'); if (nm) { m.name = nm; LS.set('mt_me', m); } toast('انحفظ ✔'); load(); } catch (e) { toast(e.message); } };
   $('invCopy').onclick = async () => { try { await navigator.clipboard.writeText(refLink()); toast('انسخ الرابط ✔'); } catch { toast('ما قدرت أنسخ'); } };
   $('invShare').onclick = async () => {
-    const text = '🕵️ تعال شوف البلدة الغامضة: كل شي عن ميستري تاون، البث المباشر، الأخبار، ولغز كل يوم';
+    const text = '🕵️ تعال شوف البلدة الغامضة: كل شي عن مستري تاون، البث المباشر، الأخبار، ولغز كل يوم';
     if (navigator.share) { try { await navigator.share({ text, url: refLink() }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(text + '\n' + refLink()); toast('انسخ، الصقه وين ما تبي'); } catch {}
   };
@@ -2529,7 +2529,7 @@ const period = d => d.from ? (d.to && d.to !== d.from ? `${date(d.from)} ← ${d
 const docCard = (d, pr) => `<a class="dcc" href="/docs/${esc(d.id)}" data-go><span class="dcv">${d.cover ? `<img src="${esc(thOk(d.cover))}" alt="" loading="lazy">` : '<i>🎞️</i>'}</span><span class="dcb"><small class="stp">${esc(d.catLabel)}</small><b>${esc(d.title)}</b><small>${nf.format(d.chN)} فصل${period(d) ? ' · ' + period(d) : ''}${d.gapN ? ` · ${nf.format(d.gapN)} بدون مصدر` : ''}</small>${pr ? `<small class="dpr">▶ كمل من: ${esc(pr.title)}</small>` : ''}</span></a>`;
 async function pageDocs() {
   const P = new URLSearchParams(location.search); let cat = P.get('cat') || '';
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎞️ وثائقيات البلدة</span>${head('قصص البلدة من مصادرها', 'أحداث ميستري تاون مرتبة فصول، كل فصل بتاريخه ومقاطعه الأصلية. اللي ما له مصدر مكتوب عليه بوضوح')}
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🎞️ وثائقيات البلدة</span>${head('قصص البلدة من مصادرها', 'أحداث مستري تاون مرتبة فصول، كل فصل بتاريخه ومقاطعه الأصلية. اللي ما له مصدر مكتوب عليه بوضوح')}
     <div class="ftypes" id="dcT"></div><div id="dcL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div></section></div>`;
   async function load() {
     history.replaceState(null, '', '/docs' + (cat ? '?cat=' + cat : ''));
@@ -2839,7 +2839,7 @@ async function stDraw(cv, o) {
   const fh = wide ? 92 : 128, fy = H - fh;
   ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(0, fy, W, fh); ctx.fillStyle = ac; ctx.fillRect(0, fy, W, 6);
   ctx.fillStyle = '#fff'; ctx.font = `900 ${wide ? 34 : 42}px ${F}`; ctx.fillText('البلدة الغامضة', R, fy + fh * .5);
-  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `500 ${wide ? 22 : 26}px ${F}`; ctx.fillText('موقع معجبين غير رسمي · مو تابع لإدارة ميستري تاون', R, fy + fh * .82);
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `500 ${wide ? 22 : 26}px ${F}`; ctx.fillText('موقع معجبين غير رسمي · مو تابع لإدارة مستري تاون', R, fy + fh * .82);
   ctx.textAlign = 'left'; ctx.direction = 'ltr'; ctx.fillStyle = ac2; ctx.font = `800 ${wide ? 32 : 40}px ${F}`; ctx.fillText('ghamida.my', P, fy + fh * .62);
   if (o.date) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = `500 ${wide ? 22 : 26}px ${F}`; ctx.direction = 'rtl'; ctx.textAlign = 'left'; ctx.fillText(o.date, P, fy - 24); }
 }
@@ -2946,7 +2946,7 @@ async function pagePrivacy() {
 async function pageTerms() {
   view.innerHTML = `<div class="wrap"><section class="sec legal"><span class="kicker">📜 الشروط</span>${head('شروط الاستخدام وطلبات الإزالة')}
     <h3 class="sh3">عن الموقع</h3><ul>
-      <li>«البلدة الغامضة» <b>موقع معجبين غير رسمي</b>، وما له أي علاقة بإدارة سيرفر ميستري تاون ولا يمثّلهم. الموقع الرسمي للسيرفر: <a href="https://mtrp.gg" target="_blank" rel="noopener">mtrp.gg</a>.</li>
+      <li>«البلدة الغامضة» <b>موقع معجبين غير رسمي</b>، وما له أي علاقة بإدارة سيرفر مستري تاون ولا يمثّلهم. الموقع الرسمي للسيرفر: <a href="https://mtrp.gg" target="_blank" rel="noopener">mtrp.gg</a>.</li>
       <li>الشخصيات والأحداث كلها <b>داخل اللعبة (رول بلاي)</b>، وما تعبّر عن اللاعبين في حياتهم الحقيقية.</li>
       <li>المقاطع والبثوث <b>ملك أصحابها</b>. نعرض مقاطع يوتيوب بمشغّل يوتيوب الرسمي، ونذكر صاحب كل بث وكل لقطة.</li>
       <li>المعلومات في الموسوعة والأخبار والوثائقيات من مصادر مذكورة، واللي ما له مصدر مكتوب عليه بوضوح. لو لقيت غلط بلّغنا.</li>
@@ -2977,7 +2977,7 @@ const hmsT = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 360
 const tDubai = iso => iso ? new Intl.DateTimeFormat('ar-AE-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dubai' }).format(new Date(iso)) : '';
 const TYPE_AR = { clip: '🎬 مقطع', reel: '⚡ ريل', vod: '🔴 بث محفوظ', moment: '🎥 من كل الزوايا' };
 async function pageEvents() {
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧩 أحداث البلدة</span>${head('كل حدث من كل الزوايا', 'الأحداث الكبيرة في ميستري تاون: مراحلها بالترتيب، والمقاطع والبثوث اللي صوّرتها، ومصادرها')}<div id="evL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div></section></div>`;
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🧩 أحداث البلدة</span>${head('كل حدث من كل الزوايا', 'الأحداث الكبيرة في مستري تاون: مراحلها بالترتيب، والمقاطع والبثوث اللي صوّرتها، ومصادرها')}<div id="evL"><div class="sk-w">${'<div class="sk-r"></div>'.repeat(3)}</div></div></section></div>`;
   let d; try { d = await get('events'); } catch { $('evL').innerHTML = '<div class="empty">ما قدرنا نجيب الأحداث، جرّب مرة ثانية</div>'; return; }
   $('evL').innerHTML = d.items.length ? `<div class="dcl">${d.items.map(e => `<a class="dcc" href="/e/${esc(e.id)}" data-go><span class="dcv">${e.thumb ? `<img src="${esc(thOk(e.thumb))}" alt="" loading="lazy">` : '<i>🧩</i>'}</span><span class="dcb"><small class="stp">${date(e.date)}</small><b>${esc(e.title)}</b><small>${nf.format(e.n)} مقطع وبث${e.stages ? ' · ' + nf.format(e.stages) + ' مراحل' : ''}</small>${e.people.length ? `<small>${e.people.slice(0, 4).map(p => esc(p.name)).join('، ')}</small>` : ''}</span></a>`).join('')}</div>`
     : '<div class="empty">للحين ما في أحداث منشورة. الأحداث تنبني من المقاطع والبثوث الحقيقية، وتنزل هني بعد ما تراجعها الإدارة</div>';
@@ -3075,7 +3075,7 @@ const LENS = { s: 'أقل من ساعة', m: 'من ساعة لـ ٣ ساعات',
 const strCard = (v, pos) => `<a class="dcc" href="/k/${esc(v.uuid)}" data-go><span class="dcv"><img src="/vod/${esc(v.uuid)}.jpg" alt="" loading="lazy"><em class="vdur">${hmsT(v.duration)}</em>${pos ? `<em class="vprog" style="width:${Math.min(100, pos.t / v.duration * 100).toFixed(1)}%"></em>` : ''}</span><span class="dcb"><small class="stp">🔴 ${esc(v.name)}${v.person ? ' · ' + esc(v.person.sector) : ''}</small><b>${esc(v.title)}</b><small>${date(v.date)}${v.chN ? ' · ' + nf.format(v.chN) + ' فصل' : ''}${v.subs ? ' · ترجمة' : ''}</small>${pos ? `<small class="dpr">▶ كمل من ${hmsT(pos.t)}</small>` : ''}</span></a>`;
 async function pageStreams() {
   const P = new URLSearchParams(location.search), st = { ch: P.get('ch') || '', sector: P.get('sector') || '', from: P.get('from') || '', to: P.get('to') || '', len: P.get('len') || '', sort: P.get('sort') || '', q: P.get('q') || '' };
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🔴 أرشيف البثوث</span>${head('بثوث ميستري المحفوظة', 'كل بث محفوظ في الموقع، بفصوله ولحظاته المهمة. البثوث ملك أصحابها')}
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🔴 أرشيف البثوث</span>${head('بثوث مستري المحفوظة', 'كل بث محفوظ في الموقع، بفصوله ولحظاته المهمة. البثوث ملك أصحابها')}
     <div id="stC"></div>
     <div class="fgrid fbox" id="stF"><label>ابحث<input data-f="q" type="search" placeholder="عنوان البث"></label><label>الستريمر<select data-f="ch"><option value="">الكل</option></select></label><label>القطاع<select data-f="sector"><option value="">الكل</option></select></label>
       <label>المدة<select data-f="len"><option value="">الكل</option>${Object.entries(LENS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>من تاريخ<input type="date" data-f="from"></label><label>إلى تاريخ<input type="date" data-f="to"></label>
@@ -3173,10 +3173,10 @@ async function pageObservatory() {
       ${d.spikes.length ? `<h4 class="hsh">📈 مواضيع ارتفعت فجأة (اكتشاف تلقائي)</h4><ul class="chg">${d.spikes.map(s => `<li><time>${date(s.first)}</time> «${esc(s.label)}»: ${nf.format(s.n)} مقطع من ${nf.format(s.chans)} قنوات · أهمية ${esc(s.level)}${s.status === 'suggested' ? ' · تنتظر مراجعة الإدارة' : ''}</li>`).join('')}</ul>` : ''}
       <h3 class="sh3">🗂️ السجل التاريخي اليومي ${csv('history')}</h3>${d.hist.length > 1 ? obsChart(d.hist.map(h => ({ ...h, lbl: h.day })), 'clips', 'إجمالي المقاطع') + `<p class="hint">لقطة كل يوم لإجمالي الأرشيف. عندنا ${nf.format(d.hist.length)} يوم مسجّل.</p>` : `<p class="hint">الموقع يسجّل لقطة يومية لأرقام الأرشيف من اليوم. عندنا ${nf.format(d.hist.length)} يوم للحين، والرسم يطلع من ثاني يوم.</p>`}
       <details class="fpanel"><summary>🧮 كيف نحسب؟ ومن وين الأرقام؟</summary><div style="padding:0 14px 14px" class="legal"><ul>
-        <li><b>المقاطع:</b> مقاطع يوتيوب المؤكدة إنها عن ميستري تاون في أرشيف الموقع، حسب تاريخ نزولها.</li>
+        <li><b>المقاطع:</b> مقاطع يوتيوب المؤكدة إنها عن مستري تاون في أرشيف الموقع، حسب تاريخ نزولها.</li>
         <li><b>المشاهدات المجمّعة:</b> مجموع أرقام المشاهدة اللي يعطيها يوتيوب للمقاطع. هي مو عدد أشخاص: نفس الشخص ممكن يشوف أكثر من مقطع. <b>ما عندنا عدد المشاهدين الفريدين.</b></li>
         <li><b>انتشار الشخصية:</b> عدد المقاطع اللي ينذكر اسمها (أو أسماؤها الثانية) في عنوانها.</li>
-        <li><b>البثوث المباشرة:</b> كل مرة ستريمر من ميستري يبدأ بث على كيك ونرصده (آخر ٤٥ يوم). <b>البثوث المحفوظة:</b> اللي انحفظت في الموقع ومدتها.</li>
+        <li><b>البثوث المباشرة:</b> كل مرة ستريمر من مستري يبدأ بث على كيك ونرصده (آخر ٤٥ يوم). <b>البثوث المحفوظة:</b> اللي انحفظت في الموقع ومدتها.</li>
         <li><b>التغيّر:</b> الفرق بالنسبة المئوية بين الفترة الحالية واللي قبلها بنفس الطول.</li></ul>
         <p>آخر تحديث: يوتيوب ${d.updated.youtube ? date(d.updated.youtube) + ' ' + tDubai(d.updated.youtube) : '—'} · كيك ${d.updated.kick ? date(d.updated.kick) + ' ' + tDubai(d.updated.kick) : '—'} · آخر لقطة يومية ${d.updated.snapshot ? date(d.updated.snapshot) : '—'}</p></div></details>`;
   }
@@ -3283,7 +3283,7 @@ async function pageMuseum() {
   let mode = !webgl ? '2d' : cfg.mode || (weak ? '2d' : '3d'), quality = cfg.quality || (navigator.deviceMemory && navigator.deviceMemory <= 4 || innerWidth < 700 ? 'low' : 'medium');
   let d; try { d = await get('museum'); } catch { view.innerHTML = '<div class="wrap"><div class="empty">ما قدرنا نفتح المتحف، جرّب مرة ثانية</div></div>'; return; }
   const empty = d.halls.every(h => !h.items.length);
-  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🏛️ متحف البلدة</span>${head('متحف البلدة الغامضة', 'تمشّى داخل قاعات تاريخ ميستري تاون. كل معروض من أرشيف الموقع، اضغط عليه تشوف تفاصيله ومصادره وتشغّل مقطعه')}
+  view.innerHTML = `<div class="wrap"><section class="sec"><span class="kicker">🏛️ متحف البلدة</span>${head('متحف البلدة الغامضة', 'تمشّى داخل قاعات تاريخ مستري تاون. كل معروض من أرشيف الموقع، اضغط عليه تشوف تفاصيله ومصادره وتشغّل مقطعه')}
     <div class="mubar"><div class="ftypes" id="muH"><button data-h="-1">🏛️ البهو</button>${d.halls.map((h, i) => `<button data-h="${i}">${esc(h.title)} <small>${nf.format(h.items.length)}</small></button>`).join('')}</div>
     <div class="muopt">${webgl ? `<button class="btn ghost" id="muMode">${mode === '3d' ? '📄 النسخة العادية' : '🧊 ثلاثي الأبعاد'}</button>` : ''}${mode === '3d' ? `<select id="muQ" aria-label="جودة الرسومات"><option value="low">جودة خفيفة</option><option value="medium">جودة متوسطة</option><option value="high">جودة عالية (ظلال)</option></select><button class="btn ghost" id="muFs">⛶ ملء الشاشة</button>` : ''}</div></div>
     ${!webgl ? '<p class="hint">جهازك أو متصفحك ما يدعم الرسوم ثلاثية الأبعاد، فهذي النسخة العادية من المتحف.</p>' : ''}
@@ -3341,7 +3341,7 @@ const nowItem = (n, ppl) => {
 async function pageNow() {
   const [d, ppl] = await Promise.all([get('now'), people().catch(() => [])]);
   let ids = new Set(d.items.map(n => n.id));
-  view.innerHTML = `<div class="wrap"><section class="sec nowp"><span class="kicker"><i class="ldot"></i> يحدث الآن</span>${head('يحدث الآن', 'أخبار أحداث ميستري تاون أول بأول من البثوث. الصفحة تتحدث بروحها كل دقيقة')}
+  view.innerHTML = `<div class="wrap"><section class="sec nowp"><span class="kicker"><i class="ldot"></i> يحدث الآن</span>${head('يحدث الآن', 'أخبار أحداث مستري تاون أول بأول من البثوث. الصفحة تتحدث بروحها كل دقيقة')}
     <p class="nw-upd" id="nwUpd" aria-live="polite">آخر تحديث: ${timeAr.format(new Date())}</p>
     <div class="nwl" id="nwL">${d.items.length ? d.items.map(n => nowItem(n, ppl)).join('') : '<div class="empty">للحين ما وصلت أخبار هني. أول ما ينزل خبر جديد بيطلع بروحه.</div>'}</div></section></div>`;
   const L = $('nwL');
@@ -3769,10 +3769,10 @@ async function pageToolKick() {
       const soc = { instagram: ['إنستقرام', 'https://instagram.com/'], twitter: ['إكس', 'https://x.com/'], youtube: ['يوتيوب', 'https://youtube.com/'], tiktok: ['تيك توك', 'https://tiktok.com/@'] };
       out.innerHTML = `<article class="tl-res fade">
         <div class="tl-hd">${c.pic ? `<img class="rnd" src="${esc(c.pic)}" alt="" referrerpolicy="no-referrer">` : '<span class="tl-ph">👤</span>'}
-          <div><h3>${esc(c.name)}${c.verified ? ' <span title="موثّق" class="tl-v">✔</span>' : ''}</h3><span class="tl-st ${c.live ? 'on' : 'off'}"><i></i>${c.live ? 'يبث الحين' : 'مو متصل الحين'}</span>${d.mystery ? ` <a class="chip gold" href="${esc(d.mystery.page)}" data-go>من ستريمرز ميستري${d.mystery.rank ? ' · ' + esc(d.mystery.rank) : ''}</a>` : ''}</div></div>
+          <div><h3>${esc(c.name)}${c.verified ? ' <span title="موثّق" class="tl-v">✔</span>' : ''}</h3><span class="tl-st ${c.live ? 'on' : 'off'}"><i></i>${c.live ? 'يبث الحين' : 'مو متصل الحين'}</span>${d.mystery ? ` <a class="chip gold" href="${esc(d.mystery.page)}" data-go>من ستريمرز مستري${d.mystery.rank ? ' · ' + esc(d.mystery.rank) : ''}</a>` : ''}</div></div>
         ${c.bio ? `<p class="tl-d">${esc(c.bio)}</p>` : ''}
         ${c.live ? `<div class="tl-live"><b>${esc(c.live.title)}</b><span>👁 ${nf.format(c.live.viewers)} يشاهدون · ${esc(c.live.category)} · صار له ${esc(tAgo(c.live.since))}</span><button class="btn" type="button" data-kick="${esc(c.slug)}" data-kname="${esc(c.name)}">▶ شاهد البث هنا</button></div>` : ''}
-        <div class="tl-num"><div><b>${nf.format(c.followers)}</b><span>متابع</span></div><div><b>${nf.format(s.count)}</b><span>بث محفوظ في كيك</span></div><div><b>${nf.format(s.hours)}</b><span>ساعة بث (المحفوظة)</span></div><div><b>${nf.format(s.avgHours)}</b><span>معدل البث بالساعات</span></div>${s.mt ? `<div><b>${nf.format(s.mt)}</b><span>بث ميستري منها</span></div>` : ''}</div>
+        <div class="tl-num"><div><b>${nf.format(c.followers)}</b><span>متابع</span></div><div><b>${nf.format(s.count)}</b><span>بث محفوظ في كيك</span></div><div><b>${nf.format(s.hours)}</b><span>ساعة بث (المحفوظة)</span></div><div><b>${nf.format(s.avgHours)}</b><span>معدل البث بالساعات</span></div>${s.mt ? `<div><b>${nf.format(s.mt)}</b><span>بث مستري منها</span></div>` : ''}</div>
         ${(() => { const cells = Array.from({ length: 7 }, () => Array(24).fill(0)); let n = 0;
           for (const [st, du] of d.sched || []) { let t = Date.parse(String(st).replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(st) ? '' : 'Z')); if (!t) continue; n++; const end = t + du * 1000; for (; t < end; t += 3600e3) { const x = new Date(t); cells[tDay(x)][x.getHours()]++; } }
           if (n < 3) return '';
@@ -3932,11 +3932,11 @@ async function pageToolVs() {
       ['معدل البث بالساعات', A.streams.avgHours, B.streams.avgHours],
       ['معدل المشاهدات لكل بث', avgV(A), avgV(B)],
       ['أعلى بث مشاهدة', maxV(A), maxV(B)],
-      ['بثوث ميستري', A.streams.mt, B.streams.mt],
+      ['بثوث مستري', A.streams.mt, B.streams.mt],
     ];
     let wa = 0, wb = 0;
     for (const [, x, y] of rows) { if (x > y) wa++; else if (y > x) wb++; }
-    const side = (d, win) => `<div class="vs-p${win ? ' win' : ''}">${d.channel.pic ? `<img class="rnd" src="${esc(d.channel.pic)}" alt="" referrerpolicy="no-referrer">` : '<span class="tl-ph">👤</span>'}<b>${esc(d.channel.name)}${d.channel.verified ? ' <span class="tl-v">✔</span>' : ''}</b><span class="tl-st ${d.channel.live ? 'on' : 'off'}"><i></i>${d.channel.live ? 'يبث الحين' : 'مو متصل'}</span>${d.mystery ? `<small class="chip gold">ميستري${d.mystery.rank ? ' · ' + esc(d.mystery.rank) : ''}</small>` : ''}</div>`;
+    const side = (d, win) => `<div class="vs-p${win ? ' win' : ''}">${d.channel.pic ? `<img class="rnd" src="${esc(d.channel.pic)}" alt="" referrerpolicy="no-referrer">` : '<span class="tl-ph">👤</span>'}<b>${esc(d.channel.name)}${d.channel.verified ? ' <span class="tl-v">✔</span>' : ''}</b><span class="tl-st ${d.channel.live ? 'on' : 'off'}"><i></i>${d.channel.live ? 'يبث الحين' : 'مو متصل'}</span>${d.mystery ? `<small class="chip gold">مستري${d.mystery.rank ? ' · ' + esc(d.mystery.rank) : ''}</small>` : ''}</div>`;
     out.innerHTML = `<article class="tl-res fade">
       <div class="vs-top">${side(A, wa > wb)}<div class="vs-sc"><b>${nf.format(wa)}</b><span>-</span><b>${nf.format(wb)}</b><small>${wa === wb ? 'تعادل' : 'فاز ' + esc((wa > wb ? A : B).channel.name)}</small></div>${side(B, wb > wa)}</div>
       <div class="vs-rows">${rows.map(([l, x, y]) => { const t = (x + y) || 1; return `<div class="vs-r"><div class="vs-n${x > y ? ' w' : ''}">${nf.format(x)}</div><div class="vs-m"><span>${l}</span><div class="vs-bar"><i style="width:${Math.round(x / t * 100)}%"></i><i style="width:${Math.round(y / t * 100)}%"></i></div></div><div class="vs-n${y > x ? ' w' : ''}">${nf.format(y)}</div></div>`; }).join('')}</div>
@@ -4239,7 +4239,7 @@ function pageToolCut() {
   const q0 = new URLSearchParams(location.search).get('url'); if (q0) { $('cxQ').value = q0; load(q0); }
 }
 
-// ===== هذا اليوم في ميستري =====
+// ===== هذا اليوم في مستري =====
 async function pageToday() {
   const q = new URLSearchParams(location.search).get('d');
   const now = new Date(), md = /^\d{2}-\d{2}$/.test(q || '') ? q : `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -4247,7 +4247,7 @@ async function pageToday() {
   const label = new Intl.DateTimeFormat('ar', { day: 'numeric', month: 'long' }).format(new Date(2024, m - 1, dd));
   view.innerHTML = `<div class="wrap"><section class="sec">
     <span class="kicker">📅 ذاكرة البلدة</span>
-    ${head(`هذا اليوم في ميستري: ${esc(label)}`, 'وش صار في البلدة بنفس هاليوم في السنين اللي فاتت، من مقاطع الأرشيف')}
+    ${head(`هذا اليوم في مستري: ${esc(label)}`, 'وش صار في البلدة بنفس هاليوم في السنين اللي فاتت، من مقاطع الأرشيف')}
     <div class="td-nav"><button class="btn ghost" type="button" data-dd="-1">‹ اليوم اللي قبل</button><input type="date" id="tdPick" aria-label="اختر يوم" value="2024-${md}"><button class="btn ghost" type="button" data-dd="1">اليوم اللي بعد ›</button></div>
     <div id="tdOut"><div class="tl-load"><i></i>نجيب الذكريات…</div></div>
   </section></div>`;

@@ -1,4 +1,4 @@
-// أرشيف ميستري تاون — خادم بدون أي مكتبات خارجية (Node 22)
+// أرشيف مستري تاون — خادم بدون أي مكتبات خارجية (Node 22)
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
@@ -29,13 +29,13 @@ const REJECT_RE = /roblox|rblx|blox|blocky|minecraft|fortnite\s*story|scratch\s*
 const FOREIGN_RE = /[\u0980-\u09FF\u0900-\u097F\u0E00-\u0E7F\u0B80-\u0BFF]/; // بنغالي/هندي/تايلندي/تاميل
 let db = {
   videos: {},
-  settings: { terms: DEFAULT_TERMS, match: DEFAULT_MATCH, channels: [], seedHandles: ['@MT_FiveM', '@1MysteryClips', '@MT_Clips7'], siteName: 'أرشيف ميستري تاون', tagline: 'كل مقاطع وأحداث السيرفر في مكان واحد.' },
+  settings: { terms: DEFAULT_TERMS, match: DEFAULT_MATCH, channels: [], seedHandles: ['@MT_FiveM', '@1MysteryClips', '@MT_Clips7'], siteName: 'أرشيف مستري تاون', tagline: 'كل مقاطع وأحداث السيرفر في مكان واحد.' },
   state: { lastFetch: null, lastError: null, backfill: null, backfillDone: false, log: [] },
   quota: { day: '', used: 0 },
 };
 try { const saved = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); db = { ...db, ...saved, settings: { ...db.settings, ...saved.settings }, state: { ...db.state, ...saved.state } }; } catch {}
 // بيانات المميزات الجديدة
-// أسماء من عناوين مقاطع ميستري الحقيقية. الموقع ما يعرض أي اسم إلا إذا عنده ٣ مقاطع أو أكثر عنوانها يذكر ميستري والاسم
+// أسماء من عناوين مقاطع مستري الحقيقية. الموقع ما يعرض أي اسم إلا إذا عنده ٣ مقاطع أو أكثر عنوانها يذكر مستري والاسم
 const DEFAULT_CHARS = [
   ['عبدالصمد القرشي', 'عبدالصمد,عبد الصمد,القرشي'], ['كيلر تشاندلر', 'كيلر,تشاندلر,chandler'],
   ['فلاديمير انتونيوس', 'فلاديمير,فلادمير,انتونيوس,انتنيوس'], ['ألفا', 'الفا,ألفا,الكساندر ماهون'],
@@ -56,11 +56,11 @@ db.hall ??= [];
 db.live ??= { at: null, items: [] };
 db.events ??= [];
 db.characters ??= DEFAULT_CHARS;
-db.characters = db.characters.filter(c => !/فواز|جناز|ماثيو|كافح|سايكو|ليون/.test(c.name)); // فواز جنازة (طلب صاحب الموقع) + شخصيات سيرفر ريسبكت مو ميستري
-// ستريمرز ميستري الكبار: قنواتهم فيها محتوى ثاني، فناخذ منها بس مقاطع القراند (حتى لو العنوان ما يذكر ميستري)
+db.characters = db.characters.filter(c => !/فواز|جناز|ماثيو|كافح|سايكو|ليون/.test(c.name)); // فواز جنازة (طلب صاحب الموقع) + شخصيات سيرفر ريسبكت مو مستري
+// ستريمرز مستري الكبار: قنواتهم فيها محتوى ثاني، فناخذ منها بس مقاطع القراند (حتى لو العنوان ما يذكر مستري)
 db.settings.gtaHandles ??= [];
 db.settings.gtaSeeded ??= [];
-// ما نعتمد على قنوات الستريمرز بدون اسم ميستري في العنوان (طلب صاحب الموقع: حقيقي ١٠٠٪ بس)
+// ما نعتمد على قنوات الستريمرز بدون اسم مستري في العنوان (طلب صاحب الموقع: حقيقي ١٠٠٪ بس)
 db.settings.gtaHandles = []; db.settings.gtaChannels = [];
 if (db.settings.kick) db.settings.kick = db.settings.kick.filter(n => n.toLowerCase() !== 'iabdullahh');
 // طلب صاحب الموقع (٢٠ ديسمبر): إضافة Fatima لقائمة ستريمرز كيك، مرة وحدة
@@ -107,7 +107,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/
 function quotaLeft() { if (db.quota.day !== today()) db.quota = { day: today(), used: 0 }; return DAILY_BUDGET - db.quota.used; }
 function matchRe() { try { return new RegExp(db.settings.match, 'i'); } catch { return new RegExp(DEFAULT_MATCH, 'i'); } }
 if (db.settings.match === OLD_MATCH) db.settings.match = DEFAULT_MATCH;
-// هل المقطع فعلاً عن سيرفر ميستري تاون؟ (فلتر صارم)
+// هل المقطع فعلاً عن سيرفر مستري تاون؟ (فلتر صارم)
 // الدليل لازم يكون في العنوان أو الوصف — الهاشتاقات المخفية واسم القناة وحدهم ما يكفون
 const AR_RE = /[\u0600-\u06FF]{2,}/;
 const MT_TITLE_RE = /mystery\s*town|mysterytown/i;
@@ -133,17 +133,17 @@ function isMT({ title = '', desc = '', tags = '', channelId = '', channelTitle =
   const all = `${title} ${desc} ${tags} ${channelTitle}`;
   if (REJECT_RE.test(all) || FOREIGN_RE.test(all)) return false;
   const arTitle = AR_RE.test(title);
-  // 1) العنوان نفسه فيه ميستري/مستري/MTRP
+  // 1) العنوان نفسه فيه مستري/مستري/MTRP
   if (strongIn(title)) return true;
   // 2) العنوان فيه Mystery Town ومعه سياق قراند أو كلام عربي
   if (MT_TITLE_RE.test(title) && (GTA_RE.test(title + ' ' + desc) || AR_RE.test(title + ' ' + desc))) return true;
   // من هني وطالع: لازم العنوان يكون عربي (الإنجليزي والإيموجي بس يترفض)
   if (!arTitle) return false;
-  // 3) عنوان عربي والوصف يذكر ميستري تاون
+  // 3) عنوان عربي والوصف يذكر مستري تاون
   if (strongIn(desc)) return true;
   // 4) عنوان عربي فيه MT/ام تي ومعه سياق قراند/سيرفر
   if (WEAK_RE.test(title) && CONTEXT_RE.test(title + ' ' + desc)) return true;
-  // 5) قناة معروفة إنها لميستري (متابَعة، أو اسمها فيه MT، أو عندها 3 مقاطع مؤكدة)
+  // 5) قناة معروفة إنها لمستري (متابَعة، أو اسمها فيه MT، أو عندها 3 مقاطع مؤكدة)
   if (trustedChannels().has(channelId) || MT_CHANNEL_RE.test(channelTitle)) return true;
   return false;
 }
@@ -262,7 +262,7 @@ async function resolveGta() {
   save();
 }
 
-// القنوات اللي الموقع اعتمدها تلقائي لميستري: نسحب كل مقاطعها القديمة والجديدة
+// القنوات اللي الموقع اعتمدها تلقائي لمستري: نسحب كل مقاطعها القديمة والجديدة
 function addTrustedChannels() {
   let n = 0;
   for (const id of portal.approvedIds()) {
@@ -272,7 +272,7 @@ function addTrustedChannels() {
     db.settings.channels.push({ id, title: v ? v.channelTitle : id, uploads: 'UU' + id.slice(2), done: false, auto: true });
     n++;
   }
-  if (n) { log(`انضافت ${n} قناة ميستري تلقائي، وبينسحب كل أرشيفها`); save(); }
+  if (n) { log(`انضافت ${n} قناة مستري تلقائي، وبينسحب كل أرشيفها`); save(); }
 }
 
 // ٢) قنوات الستريمرز: كل مقاطعهم (رخيص جداً) ونأخذ اللي له علاقة بـ MT
@@ -349,7 +349,7 @@ function purge() {
     if (v.source === 'manual' || v.pinned || (v.hidden && !v.dup)) continue; // اللي خفيته بيدك يظل مخفي وما يرجع
     if (!isMT(v)) { delete db.videos[id]; n++; }
   }
-  if (n) { log(`تنظيف: انشال ${n} مقطع ما له علاقة بميستري تاون`); save(); }
+  if (n) { log(`تنظيف: انشال ${n} مقطع ما له علاقة بمستري تاون`); save(); }
 }
 purge();
 
@@ -797,7 +797,7 @@ portal.setMoments(() => { try { return hl.moments(); } catch { return []; } });
 const fCache = new Map();
 const fCached = (k, ttl, fn) => { const c = fCache.get(k); if (c && Date.now() - c.at < ttl) return c.v; if (fCache.size > 400) fCache.clear(); const v = fn(); fCache.set(k, { v, at: Date.now() }); return v; };
 const ch = require('./channel.js')({ db, save, log, DATA_DIR, FONTS: path.join(__dirname, 'media', 'fonts'), puzzle: pz });
-// سجل البثوث: كل بث ميستري بدأ (عشان «جديد من آخر زيارة»)
+// سجل البثوث: كل بث مستري بدأ (عشان «جديد من آخر زيارة»)
 db.streamLog ??= {};
 function logStreams(items) {
   const cut = Date.now() - 45 * 864e5;
@@ -820,7 +820,7 @@ function sinceInfo(t) {
 let hlPb = {};
 const kick = require('./kick.js')({ db, save, log, DATA_DIR, onStream: kclips.markStream, onPoll: (items, pb) => { hlPb = pb; hl.sample(items, pb); logStreams(items); }, extra: sec.slugs, onLive: (k, main) => {
   // قنوات الأرشيف: تنبيه لكل الأجهزة. أعضاء القطاعات: بس للي ضغط «نبّهني لما يبث» في صفحته
-  if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث ميستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
+  if (main) push.broadcast({ title: `🔴 ${k.name} بدأ بث مستري`, body: k.title, url: '/live?kick=' + encodeURIComponent(k.slug), tag: 'live-' + k.slug });
   else { const m = sec.slugs().find(x => x.slug === k.slug); push.sendWhere(s => (s.live || []).includes(k.slug), { title: `🔴 ${m ? m.name : k.name} بدأ يبث الحين`, body: k.title, url: '/p/' + encodeURIComponent(k.slug), tag: 'live-' + k.slug }); }
 } });
 
@@ -917,7 +917,7 @@ const server = http.createServer(async (req, res) => {
     // ---- روابط المشاركة ----
     if (/^\/v\/[\w-]{11}$/.test(p)) {
       const v = db.videos[p.slice(3)];
-      if (v && portal.verified(v)) return sharePage(req, res, { type: 'video.other', ld: [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: cleanTitle(v.title), description: `${v.channelTitle} · مقطع من سيرفر ميستري تاون`, thumbnailUrl: v.thumb, uploadDate: v.publishedAt, embedUrl: 'https://www.youtube-nocookie.com/embed/' + v.id, interactionStatistic: { '@type': 'InteractionCounter', interactionType: { '@type': 'WatchAction' }, userInteractionCount: v.views || 0 } }], title: cleanTitle(v.title), desc: `${v.channelTitle} · مقطع من سيرفر ميستري تاون`, image: v.thumb, path: p });
+      if (v && portal.verified(v)) return sharePage(req, res, { type: 'video.other', ld: [{ '@context': 'https://schema.org', '@type': 'VideoObject', name: cleanTitle(v.title), description: `${v.channelTitle} · مقطع من سيرفر مستري تاون`, thumbnailUrl: v.thumb, uploadDate: v.publishedAt, embedUrl: 'https://www.youtube-nocookie.com/embed/' + v.id, interactionStatistic: { '@type': 'InteractionCounter', interactionType: { '@type': 'WatchAction' }, userInteractionCount: v.views || 0 } }], title: cleanTitle(v.title), desc: `${v.channelTitle} · مقطع من سيرفر مستري تاون`, image: v.thumb, path: p });
     }
     if (/^\/k\/[0-9a-f-]{36}$/.test(p)) {
       const v = (db.kickVods || {})[p.slice(3)];
@@ -932,7 +932,7 @@ const server = http.createServer(async (req, res) => {
     if (/^\/p\/[a-z0-9_-]{2,40}$/.test(p)) {
       const slug = p.slice(3), m = sec.slugs().find(x => x.slug === slug);
       if (m) { const ogf = path.join(PUB, 'og', 'p', slug + '.jpg'); const row = sec.list().sectors.flatMap(s => s.members.map(x => ({ ...x, sector: s.name }))).find(x => x.slug === slug) || {};
-        return sharePage(req, res, { title: m.name + (row.rank ? ' — ' + row.rank : ''), desc: `${row.sector || 'ميستري تاون'} · صفحته في البلدة الغامضة: بثوثه وأخباره، وتنبيه لما يبث`, image: fs.existsSync(ogf) ? `/og/p/${slug}.jpg` : '/img/og-frame.png', path: p }); }
+        return sharePage(req, res, { title: m.name + (row.rank ? ' — ' + row.rank : ''), desc: `${row.sector || 'مستري تاون'} · صفحته في البلدة الغامضة: بثوثه وأخباره، وتنبيه لما يبث`, image: fs.existsSync(ogf) ? `/og/p/${slug}.jpg` : '/img/og-frame.png', path: p }); }
     }
     if (p === '/dostour') return sharePage(req, res, { title: 'دستور العدل — وزارة العدل · لوس سانتوس', desc: 'الدستور كامل: 13 باباً و85 مادة. اقرأه وقلّب صفحاته مثل الكتاب في البلدة الغامضة.', image: '/dostour/og.jpg', path: p });
     // نشر الأخبار من خارج الموقع (بمفتاح سري) + صفحة «يحدث الآن»
@@ -1353,7 +1353,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`أرشيف ميستري تاون شغّال على المنفذ ${PORT} — اللوحة على ${ADMIN_PATH}`);
+  console.log(`أرشيف مستري تاون شغّال على المنفذ ${PORT} — اللوحة على ${ADMIN_PATH}`);
   if (!ADMIN_PASSWORD) console.log('تنبيه: ما في ADMIN_PASSWORD، اللوحة مقفلة');
   setTimeout(() => runFetch('تشغيل'), 5000);
   setInterval(() => runFetch('تلقائي'), FETCH_EVERY_MIN * 60e3);

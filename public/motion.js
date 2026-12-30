@@ -89,7 +89,7 @@
     const st = [...view.querySelectorAll('.hm-stats b')].map(b => b.textContent.trim());
     const lines = [
       ['البلدة الغامضة', 'big'],
-      ['كل شي عن ميستري تاون، في مكان واحد.'],
+      ['كل شي عن مستري تاون، في مكان واحد.'],
       st[0] ? [`${st[0]} مقطع في الأرشيف${st[1] ? `، من ${st[1]} قناة` : ''}.`] : null,
       ['أخبار البلدة، البثوث المباشرة، الموسوعة، والألعاب.'],
       ['وأنت؟ جزء من الحكاية.', 'acc']
@@ -106,7 +106,7 @@
   function cine() {
     if (view.querySelector('.cn')) return;
     if (window.mtStory) return window.mtStory(view);
-    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=12'; s.onload = r; s.onerror = r; document.head.append(s); });
+    if (!cineP) cineP = new Promise(r => { const s = document.createElement('script'); s.src = '/story.js?v=13'; s.onload = r; s.onerror = r; document.head.append(s); });
     cineP.then(() => window.mtStory && window.mtStory(view));
   }
 
