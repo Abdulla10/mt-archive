@@ -35,6 +35,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
     '/tools/rp': ['مولّد شخصية RP بالعربي', 'ولّد شخصية رول بلاي كاملة لسيرفرات FiveM: الاسم، اللقب، الدور، الخلفية، الهدف، ونقطة الضعف. ثبّت اللي يعجبك وغيّر الباقي.'],
     '/tools/leak': ['كاشف التسريب — هل إيميلك مسرّب؟', 'افحص إذا إيميلك ظهر في تسريبات بيانات معروفة، وإذا كلمة مرورك مكشوفة، بطريقة آمنة ما ترسل كلمة المرور نفسها. مع خطوات تحمي حسابك.'],
     '/privacy': ['سياسة الخصوصية', 'كيف يتعامل موقع البلدة الغامضة مع بياناتك.'],
+    '/xp': ['فريق XP', 'فريق XP لأخبار مستري تاون: حسابات المؤسسين في إكس.'],
     '/terms': ['شروط الاستخدام وطلبات الإزالة', 'شروط استخدام موقع البلدة الغامضة، وطريقة طلب إزالة محتوى.'],
   };
   const NOINDEX = /^\/(me|search|theme|id|match|badges|invite|puzzle|watch|team)(\/|$)/;
@@ -79,7 +80,7 @@ module.exports = function seo({ db, portal, tr, ins, sec, peopleList, hl, evx, m
       let h; try { h = ins.history(m[1].replace(/^p-/, 'p:')); } catch {} if (!h) return null;
       o.title = `${h.name} — إحصائيات الانتشار`; o.desc = cut(`${h.name}: ${h.total} مقطع و${h.views} مشاهدة في أرشيف البلدة. يقيس الانتشار في المقاطع، مو القوة داخل اللعبة.`);
       o.ld = [crumbs([['مؤشر النفوذ', '/influence'], [h.name, p]])];
-    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|teams|museum|studio|reels|live|sectors|sections|cases|moments|privacy|terms|dostour|tools|tools\/(fivem|kick|kick-live|vs|rp|leak|top|link|cut)|today)$/.test(p)) { /* STATIC */ }
+    } else if (/^\/(news|wiki|facts|docs|influence|promotions|relations|events|streams|observatory|teams|museum|studio|reels|live|sectors|sections|cases|moments|privacy|xp|terms|dostour|tools|tools\/(fivem|kick|kick-live|vs|rp|leak|top|link|cut)|today)$/.test(p)) { /* STATIC */ }
     if (!o.title) { o.title = SITE; o.desc = STATIC['/'][1]; o.generic = true; }
     return o;
   }

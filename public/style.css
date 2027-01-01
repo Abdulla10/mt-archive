@@ -3163,3 +3163,21 @@ input:focus,textarea:focus,select:focus{border-color:var(--dt-red)!important;box
 /* الفوتر */
 .foot::before{background:none!important;border-top:1px dashed rgba(201,164,106,.4);height:0!important}
 .xlink{border-radius:4px!important}
+
+/* صفحة فريق XP */
+.xp-team{max-width:620px;margin-inline:auto}
+.xp-hero{display:flex;align-items:center;gap:18px;padding:22px 20px;border-radius:6px;background:linear-gradient(180deg,#2a1d12,#1c130b);border:1px solid rgba(201,164,106,.25);box-shadow:0 20px 40px -24px rgba(0,0,0,.9)}
+.xp-logo{flex:0 0 auto;width:78px;height:78px;display:grid;place-items:center;border-radius:14px;background:var(--dt-red,#c0261b);color:#fff;font:800 32px Alexandria,sans-serif;box-shadow:4px 4px 0 var(--dt-paper,#efe3c6)}
+.xp-hero-t{display:grid;gap:4px}
+.xp-hero-t h1{margin:0;font:800 clamp(26px,7vw,34px)/1.2 Alexandria,sans-serif;color:var(--ink)}
+.xp-hero-t p{margin:0;font:500 14px/1.7 Alexandria,sans-serif;color:var(--mute)}
+.xp-sub{display:flex;align-items:center;gap:8px;margin:26px 0 12px;font:800 18px Alexandria,sans-serif;color:var(--ink)}
+.xp-sub small{font:700 12px Alexandria,sans-serif;padding:2px 9px;border-radius:999px;background:rgba(201,164,106,.15);color:var(--dt-kraft,#c9a46a)}
+.xp-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.xp-row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:6px;background:linear-gradient(180deg,#2a1d12,#20160d);border:1px solid rgba(201,164,106,.22)}
+.xp-av{flex:0 0 auto;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#0b0705;color:var(--dt-paper,#efe3c6);border:3px solid var(--dt-paper,#efe3c6)}
+.xp-av svg{width:20px;height:20px}
+.xp-info{flex:1;min-width:0;display:grid;gap:2px;text-align:start}
+.xp-info b{font:800 17px Alexandria,sans-serif;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end}
+.xp-info small{font:500 12.5px Alexandria,sans-serif;color:var(--mute)}
+.xp-follow{flex:0 0 auto;height:40px!important;padding:0 20px!important;display:inline-flex!important;align-items:center;text-decoration:none;font-size:14px!important}

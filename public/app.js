@@ -1750,6 +1750,7 @@ const routes = [
   [/^\/puzzle$/, 'play', pagePuzzle, 'لغز اليوم — البلدة الغامضة'],
   [/^\/history\/([cf]\d{1,5}|p-[a-z0-9_-]{2,40})$/, 'wiki', pageHistory, 'السجل التاريخي — البلدة الغامضة'],
   [/^\/privacy$/, 'home', pagePrivacy, 'سياسة الخصوصية — البلدة الغامضة'],
+  [/^\/xp$/, 'more', pageXP, 'فريق XP — البلدة الغامضة'],
   [/^\/terms$/, 'home', pageTerms, 'شروط الاستخدام — البلدة الغامضة'],
   [/^\/studio$/, 'wiki', pageStudio, 'استوديو التصاميم — البلدة الغامضة'],
   [/^\/me$/, 'wiki', pageMe, 'بلدتي — البلدة الغامضة'],
@@ -2931,6 +2932,28 @@ async function pageStudio() {
 }
 
 // ================= الخصوصية والشروط =================
+// ---------- فريق XP: حسابات المؤسسين في إكس ----------
+async function pageXP() {
+  const X = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.9 2H22l-7.2 8.2L23 22h-6.6l-5.2-6.8L5.3 22H2.2l7.7-8.8L1.8 2h6.8l4.7 6.2L18.9 2Zm-1.2 18h1.8L7.4 3.9H5.5L17.7 20Z"/></svg>';
+  const people = [
+    { handle: 'xp_mtnews', url: 'https://x.com/xp_mtnews', role: 'مؤسس' },
+    { handle: 'MT2_24', url: 'https://x.com/mt2_24', role: 'مؤسس' }
+  ];
+  view.innerHTML = `<div class="wrap"><section class="sec xp-team">
+    <div class="xp-hero">
+      <div class="xp-logo">XP</div>
+      <div class="xp-hero-t"><span class="kicker">فريق أخبار مستري تاون</span><h1>فريق XP</h1><p>تابع المؤسسين في إكس وخلك أول من يعرف وش يصير في البلدة.</p></div>
+    </div>
+    <h2 class="xp-sub">المؤسسون <small>${nf.format(people.length)}</small></h2>
+    <ul class="xp-list">${people.map(p => `
+      <li class="xp-row">
+        <span class="xp-av">${X}</span>
+        <span class="xp-info"><b dir="ltr">@${esc(p.handle)}</b><small>${esc(p.role)} · فريق XP</small></span>
+        <a class="btn xp-follow" href="${esc(p.url)}" target="_blank" rel="noopener">تابع</a>
+      </li>`).join('')}
+    </ul></section></div>`;
+}
+
 async function pagePrivacy() {
   view.innerHTML = `<div class="wrap"><section class="sec legal"><span class="kicker">🔒 الخصوصية</span>${head('سياسة الخصوصية', 'باختصار: ما نطلب منك أي بيانات شخصية، وكل شي يخصك محفوظ في جهازك')}
     <h3 class="sh3">وش نحفظ؟</h3><ul>
