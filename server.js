@@ -729,6 +729,7 @@ setInterval(async () => {
   } catch (e) { console.error('watch', e.message); }
 }, 10 * 60e3);
 // تنبيه «عاجل» لكل خبر جديد ينزل في قسم الأخبار (مرة وحدة لكل خبر، والأخبار القديمة ما تنبّه)
+{ const k = db.news.length; db.news = db.news.filter(n => n.id !== '7979e349e1'); if (db.news.length !== k) save(); } // حذف خبر «حسابنا الجديد على X» (طلب صاحب الموقع)
 db.state.newsPushed ??= db.news.map(n => n.id);
 setInterval(async () => {
   try {
